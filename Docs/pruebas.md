@@ -6,10 +6,10 @@
 ## Niveles
 | Nivel | Qué cubre | Comando | Cuándo se corre |
 |---|---|---|---|
-| Unitarias | Lógica aislada | `...` | En cada cambio |
-| Integración | Módulos juntos, archivos, servicios | `...` | Antes de cerrar una tarea |
-| Sistema o banco | El producto completo, o la placa en banco | `...` | Al cerrar una fase |
-| Aceptación | Los criterios de éxito o del cliente | `...` | Antes de entregar |
+| Unitarias | Lógica aislada (motor de cálculo en `src/**/*.test.ts`, Vitest) | `npm test` | En cada cambio |
+| Integración | Base de datos, RLS y rutas contra Supabase local en Docker | `...` (se define en T-05) | Antes de cerrar una tarea |
+| Sistema | La app completa en local (`npm run build && npm start`) recorriendo el hito de la fase | Manual, guion en el plan | Al cerrar una fase |
+| Aceptación | Criterios E-01 a E-04 (tabla de casos, cronometrados en celular) | `npm test` + mediciones manuales | Antes de entregar |
 
 ## Convenciones
 - Cada prueba nombra el requisito que cubre (por ejemplo, en su nombre o su docstring: `R-01`).

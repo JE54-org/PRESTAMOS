@@ -1,8 +1,35 @@
-.env
-.DS_Store
-__pycache__/
-.claude/settings.local.json
-.venv/
+# Dependencias
 node_modules/
+
+# Next.js y compilación
+/.next/
+/out/
+/build/
 dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Pruebas
+/coverage
+
+# Variables de entorno y secretos (solo se versiona .env.example)
+.env*
+!.env.example
+*.pem
+
+# Vercel y Supabase local
+.vercel
+supabase/.temp/
+supabase/.branches/
+
+# Logs
+npm-debug.log*
+
+# Sistema y editor
+.DS_Store
 .vscode/
+__pycache__/
+.venv/
+
+# Arnés
+.claude/settings.local.json

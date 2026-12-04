@@ -1,0 +1,7 @@
+# Prettier ya respeta .gitignore; aquí solo lo que no está allí.
+package-lock.json
+
+# Documentos del arnés: los escribe arnes.py y se editan a mano, sin reformatear
+CLAUDE.md
+AGENTS.md
+Docs/

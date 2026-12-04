@@ -11,13 +11,20 @@ Plataforma web instalable para administrar una cartera de préstamos de dinero: 
 
 ## Reglas propias del proyecto
 <!-- Lo que vale solo aquí: estilo, librerías permitidas o prohibidas, límites, convenciones. -->
-- ...
+- Stack: Next.js 16 (App Router) + TypeScript; base de datos en Supabase; despliegue en Vercel. Ver `Docs/decisiones.md`.
+- El dinero se maneja en pesos enteros (COP, sin decimales); nada de números con decimales para montos guardados.
+- Se trabaja y se revisa en local (`npm run dev`). **No se despliega hasta que el responsable lo diga.**
+- Next.js 16 cambia APIs: antes de escribir código de Next, leer la guía en `node_modules/next/dist/docs/` (ver `AGENTS.md`).
+- `CLAUDE.md`, `AGENTS.md` y `Docs/` no pasan por Prettier (están en `.prettierignore`).
 
 ## Comandos
 <!-- Rellenar con los comandos reales del proyecto: los usa el agente verificador. -->
-- Compilar: `...`
-- Pruebas: `...`
-- Lint y formato: `...`
+- Instalar: `npm ci`
+- Desarrollo local: `npm run dev` (http://localhost:3000)
+- Compilar: `npm run build`
+- Pruebas: `npm test`
+- Lint y formato: `npm run lint` y `npm run format:check` (corregir formato: `npm run format`)
+- Tipos: `npm run typecheck`
 
 ## Definición de terminado
 - Pruebas según `Docs/pruebas.md`, con la tabla requisito → prueba al día; lint y formato en verde.
@@ -26,19 +33,19 @@ Plataforma web instalable para administrar una cartera de préstamos de dinero: 
 
 ## Carpetas que no se tocan
 <!-- Por ejemplo: código de terceros, archivos generados, drivers del fabricante. -->
-- ...
+- `node_modules/`, `.next/` y `package-lock.json` (este último lo regenera npm, no se edita a mano).
 
 ## Revisión: software
 
 ### Comandos de software
 <!-- Rellenar: los usa el agente verificador. Migrar o desplegar solo con OK del responsable. -->
-- Pruebas: `...`
-- Lint y formato: `...`
-- Tipos (si aplica): `...`
-- Base de datos de pruebas (cómo se levanta y se borra): `...`
-- Migraciones (subir / bajar, solo con OK fuera de pruebas): `...`
-- Desplegar (solo con OK): `...` · Vuelta atrás: `...` · Chequeo de salud: `...`
-- Entornos y a qué base apunta cada uno: `...`
+- Pruebas: `npm test`
+- Lint y formato: `npm run lint` y `npm run format:check`
+- Tipos (si aplica): `npm run typecheck`
+- Base de datos de pruebas (cómo se levanta y se borra): `...` (se define en T-05: Supabase local en Docker)
+- Migraciones (subir / bajar, solo con OK fuera de pruebas): `...` (T-05)
+- Desplegar (solo con OK): `...` · Vuelta atrás: `...` · Chequeo de salud: `...` (T-08, cuando el responsable lo diga)
+- Entornos y a qué base apunta cada uno: hoy solo local; se completa en T-05 y T-08.
 
 ### Lista de revisión
 - **Datos:** el SQL destructivo tiene `WHERE` y se dijo contra qué base corre; los cambios de esquema van en una migración nueva, con su vuelta atrás; ninguna migración ya aplicada se editó.
