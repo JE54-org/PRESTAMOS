@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "claude-code-harness": {
+      "source": {
+        "source": "github",
+        "repo": "jhogarciacu/claude-code-harness"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "software@claude-code-harness": true
+  }
+}
