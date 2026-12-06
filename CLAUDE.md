@@ -15,6 +15,7 @@ Plataforma web instalable para administrar una cartera de préstamos de dinero: 
 - El dinero se maneja en pesos enteros (COP, sin decimales); nada de números con decimales para montos guardados.
 - Se trabaja y se revisa en local (`npm run dev`). **No se despliega hasta que el responsable lo diga.**
 - Next.js 16 cambia APIs: antes de escribir código de Next, leer la guía en `node_modules/next/dist/docs/` (ver `AGENTS.md`).
+- **Toda pantalla se ve bien en PC y en celular:** se diseña primero para el celular (desde 360 px de ancho, sin desplazamiento horizontal, botones de al menos 44 px) y se aprovecha el ancho en PC (desde 900 px). Una pantalla no está terminada si no se revisó en los dos tamaños.
 - `CLAUDE.md`, `AGENTS.md` y `Docs/` no pasan por Prettier (están en `.prettierignore`).
 
 ## Comandos

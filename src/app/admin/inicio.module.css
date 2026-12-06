@@ -1,0 +1,82 @@
+.rejilla {
+  display: grid;
+  gap: 20px;
+}
+
+@media (min-width: 900px) {
+  .rejilla {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+
+.ejemplo {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+
+.ejemplo :global(.boton) {
+  justify-self: start;
+}
+
+.etiqueta {
+  color: var(--tinta-suave);
+  font-weight: 500;
+}
+
+.total {
+  display: grid;
+  gap: 4px;
+}
+
+.total :global(.cifra) {
+  font-size: clamp(44px, 8vw, 72px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.total small {
+  font-size: 15px;
+  color: var(--tinta-suave);
+}
+
+.cuotas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(230 245 200 / 0.2);
+}
+
+.cuotas b {
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.cuotas span {
+  color: var(--tinta-suave);
+}
+
+.condiciones {
+  margin: 14px 0 0;
+  display: grid;
+}
+
+.condiciones div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--borde);
+}
+
+.condiciones dt {
+  font-weight: 600;
+}
+
+.condiciones dd {
+  margin: 0;
+  color: var(--tinta-suave);
+}

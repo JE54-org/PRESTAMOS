@@ -1,0 +1,75 @@
+/* Celular: barra fija abajo, al alcance del pulgar. */
+.nav {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 20;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  height: calc(var(--alto-nav) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--fondo);
+  border-top: 1px solid var(--borde);
+}
+
+.enlace {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+  text-decoration: none;
+}
+
+.enlace[aria-current="page"] {
+  color: var(--principal);
+}
+
+.enlace[aria-current="page"] svg {
+  background: color-mix(in oklab, var(--principal) 14%, transparent);
+  border-radius: 999px;
+  padding: 2px 14px;
+  width: 54px;
+  box-sizing: content-box;
+}
+
+/* Pantalla grande: enlaces en la barra de marca. */
+@media (min-width: 900px) {
+  .nav {
+    position: static;
+    height: auto;
+    padding: 0;
+    display: flex;
+    gap: 4px;
+    background: none;
+    border: 0;
+  }
+
+  .enlace {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radio-chico);
+    font-size: 15px;
+    color: var(--lima);
+  }
+
+  .enlace:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+
+  .enlace[aria-current="page"] {
+    color: var(--verde);
+    background: var(--lima);
+  }
+
+  .enlace[aria-current="page"] svg {
+    background: none;
+    padding: 0;
+    width: 22px;
+  }
+}

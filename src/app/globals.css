@@ -1,24 +1,250 @@
+/* Préstamos JE · sistema de diseño (T-09)
+   VOZ     trabajo: herramienta de dinero, sobria y exacta
+   IDEA    el billete y la libreta de cobro: verde profundo, cifras grandes, renglones finos
+   IMAGEN  el resultado del préstamo dibujado en grande (capital frente a interés)
+   COLOR   verde billete dominante, lima de apoyo, coral solo para mora y errores
+   TIPO    Inter Tight (títulos y cifras) + Inter (texto)
+   CAPAS   barra de marca verde arriba; en celular, navegación fija abajo */
+
+:root {
+  color-scheme: light dark;
+  --verde: #00463c;
+  --verde-hondo: #00342d;
+  --lima: #e6f5c8;
+  --lima-fuerte: #b9e27a;
+  --coral: #ff6f59;
+
+  --fondo: light-dark(#ffffff, #071a16);
+  --superficie: light-dark(#f3f7f4, #0d2621);
+  --superficie-2: light-dark(#e9f1ec, #123129);
+  --tinta: light-dark(#0f1f1b, #e9f3ee);
+  --tinta-suave: light-dark(#4d5f59, #a9bdb5);
+  --borde: light-dark(#d5e0da, #24433b);
+  --principal: light-dark(#00463c, #7fd6a8);
+  --principal-tinta: light-dark(#ffffff, #052019);
+  --capital: light-dark(#00463c, #3fa57f);
+  --interes: #b9e27a;
+  --error-fondo: light-dark(#fff0ed, #3a1712);
+  --error-tinta: light-dark(#9c2a17, #ffb4a6);
+
+  --letra-titulo: "Inter Tight Variable", "Inter Variable", system-ui, sans-serif;
+  --letra-texto: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --radio: 14px;
+  --radio-chico: 10px;
+  --ancho: 1180px;
+  --margen: max(16px, 4vw, env(safe-area-inset-left, 0px));
+  --alto-nav: 64px;
+}
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  min-width: 0;
 }
 
-html,
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
-  color: #1a1a1a;
-  background: #fafafa;
+  min-height: 100%;
+  background: var(--fondo);
+  color: var(--tinta);
+  font: 16px/1.55 var(--letra-texto);
+  overflow-x: clip;
 }
 
-.contenedor {
-  max-width: 40rem;
+h1,
+h2,
+h3 {
+  font-family: var(--letra-titulo);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(32px, 5vw, 46px);
+  font-weight: 700;
+}
+
+h2 {
+  font-size: 22px;
+  font-weight: 650;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--principal);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid light-dark(var(--verde), var(--lima-fuerte));
+  outline-offset: 2px;
+}
+
+.cifra {
+  font-family: var(--letra-titulo);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
+/* Estructura de la app */
+
+.contenido {
+  width: 100%;
+  max-width: var(--ancho);
   margin: 0 auto;
-  padding: 1rem;
+  padding: clamp(20px, 3.5vw, 40px) var(--margen) calc(var(--alto-nav) + 32px);
+}
+
+@media (min-width: 900px) {
+  .contenido {
+    padding-bottom: 56px;
+  }
+}
+
+.encabezado-pagina {
+  display: grid;
+  gap: 8px;
+  margin-bottom: clamp(20px, 3vw, 32px);
+}
+
+.encabezado-pagina p {
+  color: var(--tinta-suave);
+  max-width: 60ch;
+}
+
+/* Componentes base */
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: var(--radio-chico);
+  border: 1px solid transparent;
+  background: var(--principal);
+  color: var(--principal-tinta);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    transform 0.1s;
+}
+
+.boton:hover {
+  background: color-mix(in oklab, var(--principal) 88%, var(--tinta));
+}
+
+.boton:active {
+  transform: translateY(1px);
+}
+
+.boton-secundario {
+  background: transparent;
+  color: var(--principal);
+  border-color: var(--borde);
+}
+
+.boton-secundario:hover {
+  background: var(--superficie);
+}
+
+/* Bloque verde: resultado y ejemplo con la paleta invertida */
+.bloque-verde {
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: var(--radio);
+  background: var(--verde);
+  color: #ffffff;
+  --capital: #e6f5c8;
+  --interes: #b9e27a;
+  --tinta: #ffffff;
+  --tinta-suave: #b8d4c8;
+}
+
+.bloque-verde .boton {
+  background: var(--lima);
+  color: var(--verde);
+}
+
+.bloque-verde .boton:hover {
+  background: #ffffff;
+}
+
+/* Campos de formulario */
+.campo {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.campo label,
+.campo legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.campo input:not([type="radio"], [type="range"]) {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 17px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  background: var(--fondo);
+}
+
+.campo input:not([type="radio"], [type="range"]):focus {
+  border-color: var(--principal);
+  outline: 3px solid color-mix(in oklab, var(--principal) 25%, transparent);
+  outline-offset: 0;
+}
+
+.panel {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: clamp(16px, 2.4vw, 24px);
+}
+
+.aviso-error {
+  padding: 12px 14px;
+  border-radius: var(--radio-chico);
+  background: var(--error-fondo);
+  color: var(--error-tinta);
+  font-weight: 500;
+}
+
+.desplazable {
+  overflow-x: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

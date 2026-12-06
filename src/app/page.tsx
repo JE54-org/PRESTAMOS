@@ -1,13 +1,20 @@
-import Link from "next/link";
+import { Monograma } from "@/components/marca";
+import Ingreso from "./ingreso";
+import estilos from "./ingreso.module.css";
 
-export default function Inicio() {
+export default function PaginaIngreso() {
   return (
-    <main className="contenedor">
-      <h1>Préstamos</h1>
-      <p>Administración de la cartera. En construcción.</p>
-      <p>
-        <Link href="/simulador">Simulador de préstamo →</Link>
-      </p>
+    <main className={estilos.pagina}>
+      <section className={estilos.marca}>
+        <Monograma tamano={64} />
+        <h1>
+          Préstamos <b>JE</b>
+        </h1>
+        <p>Consulta el estado de tu crédito o administra la cartera.</p>
+      </section>
+      <section className={estilos.lado}>
+        <Ingreso />
+      </section>
     </main>
   );
 }

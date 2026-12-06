@@ -1,0 +1,131 @@
+/* Celular: marca en banda verde arriba, tarjeta debajo.
+   Pantalla grande: marca a la izquierda en todo el alto, tarjeta a la derecha. */
+.pagina {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+@media (min-width: 900px) {
+  .pagina {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+}
+
+.marca {
+  display: grid;
+  align-content: end;
+  gap: 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 40px) var(--margen) 72px;
+  background:
+    radial-gradient(circle at 85% 15%, rgb(185 226 122 / 0.16), transparent 45%), var(--verde);
+  color: #ffffff;
+}
+
+.marca h1 {
+  font-size: clamp(40px, 6vw, 64px);
+}
+
+.marca h1 b {
+  color: var(--lima-fuerte);
+}
+
+.marca p {
+  max-width: 28ch;
+  font-size: 18px;
+  color: #cfe3d9;
+}
+
+@media (min-width: 900px) {
+  .marca {
+    align-content: center;
+    padding: 64px clamp(40px, 6vw, 96px);
+  }
+}
+
+.lado {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding: 0 var(--margen) 40px;
+  margin-top: -44px;
+}
+
+@media (min-width: 900px) {
+  .lado {
+    align-content: center;
+    margin-top: 0;
+    padding: 48px clamp(32px, 5vw, 80px);
+  }
+}
+
+.tarjeta {
+  width: 100%;
+  max-width: 440px;
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  box-shadow: 0 12px 32px rgb(0 52 45 / 0.12);
+}
+
+.pestanas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 22px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+}
+
+.pestanas button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tinta-suave);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pestanas button[aria-selected="true"] {
+  background: var(--fondo);
+  color: var(--principal);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.formulario {
+  display: grid;
+  gap: 18px;
+}
+
+.formulario h2 {
+  margin-bottom: 4px;
+}
+
+.pin {
+  letter-spacing: 0.5em;
+  font-family: var(--letra-titulo);
+  font-weight: 700;
+}
+
+.ayuda {
+  font-size: 14px;
+  color: var(--tinta-suave);
+}
+
+.pendiente {
+  padding: 12px 14px;
+  border-radius: var(--radio-chico);
+  background: color-mix(in oklab, var(--lima) 60%, var(--fondo));
+  color: light-dark(#21412f, #e6f5c8);
+  font-weight: 500;
+}
+
+.entrar {
+  width: 100%;
+  min-height: 52px;
+  font-size: 17px;
+}

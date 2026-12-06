@@ -34,7 +34,7 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 - Abonos libres que cubren la cuota más antigua primero, con saldo e historial
 - Marcar mora (cuotas vencidas y días de atraso) sin recargo
 - Renovación sobre el mismo préstamo: capital nuevo = saldo pendiente + dinero entregado
-- Portal del cliente con cédula + PIN: una o varias cuentas, saldo, cuotas e historial
+- Portal del cliente con cédula + PIN (el PIN son los últimos 4 dígitos de la cédula): una o varias cuentas, saldo, cuotas e historial
 - Panel de cartera: prestado, cobrado, por cobrar, cuotas del día y clientes en mora
 - Web instalable en el celular (PWA)
 - Roles preparados para agregar cobradores después
@@ -63,13 +63,13 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 |---|---|---|---|
 | E-01 | Cálculos exactos | Pruebas automáticas contra una tabla de casos de referencia (100.000 a 1 mes → 110.000; 1.000.000 a 3 meses → 1.300.000; renovación 300.000 con saldo 170.000 + 130.000 entregados → 330.000) | 100% de casos correctos |
 | E-02 | Adiós cuaderno/Excel | Clientes activos registrados en la plataforma y semanas sin registro paralelo | 100% de clientes activos y 4 semanas seguidas sin registro paralelo |
-| E-03 | Cliente consulta solo | Prueba cronometrada en celular de un cliente entrando con cédula + PIN; pruebas automáticas de acceso cruzado | Menos de 1 minuto y 0 accesos a datos de otro cliente |
+| E-03 | Cliente consulta solo | Prueba cronometrada en celular de un cliente entrando con cédula + PIN; pruebas automáticas de acceso cruzado | Menos de 1 minuto; 0 accesos sin la cédula y el PIN correctos, y ninguna sesión de cliente ve datos de otro cliente |
 | E-04 | Abono rápido | Medición cronometrada en celular, 5 intentos, desde abrir la app hasta abono guardado | Menos de 30 s en cada intento |
 
 ## Principios no negociables
 <!-- Lo que no se cambia aunque cueste: seguridad, privacidad, calidad, estilo del producto. -->
 - El dinero se calcula con enteros y cada regla de cálculo tiene prueba automática
-- Un cliente nunca ve datos de otro
+- Un cliente nunca ve datos de otro **desde su propia sesión**. Excepción aceptada por el responsable: como el PIN son los últimos 4 dígitos de la cédula, quien conozca la cédula de otra persona puede entrar a su cuenta
 - Primero lo que permite operar; lo demás después
 
 
@@ -77,3 +77,4 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 | Fecha | Cambio | Motivo |
 |---|---|---|
 | 2026-12-04 | Contexto inicial | Arranque con /arnes:iniciar |
+| 2026-12-06 | El PIN del cliente son los últimos 4 dígitos de su cédula; se ajustan Alcance, E-03, R-08 y el principio de privacidad, con el riesgo explícito | Decisión del responsable (OK explícito el 2026-12-06), informado de que el PIN deja de proteger frente a quien conozca la cédula |

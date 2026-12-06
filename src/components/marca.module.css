@@ -1,0 +1,24 @@
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.monograma {
+  flex: none;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgb(230 245 200 / 0.25);
+}
+
+.nombre {
+  font-family: var(--letra-titulo);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.nombre b {
+  font-weight: 800;
+  color: var(--lima-fuerte);
+}

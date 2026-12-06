@@ -1,0 +1,363 @@
+/* Celular: resultado arriba, formulario con barra fija, calendario al final.
+   Pantalla grande: formulario a la izquierda (fijo al desplazar), resultado y calendario a la derecha. */
+.simulador {
+  display: grid;
+  gap: 20px;
+  grid-template-areas:
+    "resultado"
+    "formulario"
+    "calendario";
+}
+
+@media (min-width: 900px) {
+  .simulador {
+    grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+    grid-template-areas:
+      "formulario resultado"
+      "formulario calendario";
+    align-items: start;
+    gap: 24px 32px;
+  }
+}
+
+/* Resultado: la imagen principal */
+
+.resultado {
+  grid-area: resultado;
+  display: grid;
+  gap: 14px;
+}
+
+.etiqueta {
+  color: var(--tinta-suave);
+  font-weight: 500;
+}
+
+.total {
+  font-size: clamp(44px, 9vw, 76px);
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.vacio {
+  color: var(--tinta-suave);
+}
+
+.cifras {
+  margin: 6px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr));
+  gap: 14px 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(230 245 200 / 0.2);
+}
+
+.cifras dt {
+  font-size: 14px;
+  color: var(--tinta-suave);
+}
+
+.cifras dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 650;
+  display: grid;
+}
+
+.cifras small {
+  font-family: var(--letra-texto);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--tinta-suave);
+}
+
+.nota {
+  font-size: 13px;
+  color: var(--tinta-suave);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--lima);
+}
+
+.acciones :global(.boton-secundario) {
+  background: transparent;
+  color: var(--lima);
+  border-color: rgb(230 245 200 / 0.35);
+}
+
+.acciones :global(.boton-secundario):hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+/* Formulario */
+
+.columnaFormulario {
+  grid-area: formulario;
+}
+
+@media (min-width: 900px) {
+  .columnaFormulario {
+    position: sticky;
+    top: 20px;
+  }
+}
+
+.barraFija {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 calc(-1 * var(--margen)) 12px;
+  padding: 10px var(--margen);
+  background: var(--verde-hondo);
+  color: var(--lima);
+  font-weight: 650;
+}
+
+@media (min-width: 900px) {
+  .barraFija {
+    display: none;
+  }
+}
+
+.formulario {
+  display: grid;
+  gap: 22px;
+}
+
+.conPrefijo,
+.conSufijo {
+  position: relative;
+}
+
+.conPrefijo span,
+.conSufijo span {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--tinta-suave);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.conPrefijo span {
+  left: 14px;
+}
+
+.conPrefijo input {
+  padding-left: 30px !important;
+  font-family: var(--letra-titulo);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.conSufijo span {
+  right: 14px;
+}
+
+.conSufijo input {
+  padding-right: 34px !important;
+}
+
+.rapidos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rapidos button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--borde);
+  background: var(--fondo);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rapidos button:hover {
+  border-color: var(--principal);
+  color: var(--principal);
+}
+
+.etiquetaValor {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.etiquetaValor b {
+  font-size: 18px;
+  color: var(--principal);
+}
+
+.rango {
+  --avance: 0%;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rango::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--principal) var(--avance),
+    var(--superficie-2) var(--avance)
+  );
+}
+
+.rango::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--superficie-2);
+}
+
+.rango::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--principal);
+}
+
+.rango::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: var(--fondo);
+  border: 3px solid var(--principal);
+}
+
+.rango::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--fondo);
+  border: 3px solid var(--principal);
+}
+
+.marcas {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -8px;
+  font-size: 13px;
+  color: var(--tinta-suave);
+}
+
+.segmentos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+}
+
+.segmentos label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--tinta-suave);
+  cursor: pointer;
+}
+
+.segmentos label:focus-within {
+  outline: 3px solid var(--lima-fuerte);
+}
+
+.segmentos input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmentos .segmentoActivo {
+  background: var(--fondo);
+  color: var(--principal);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.dosCampos {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 12px;
+}
+
+/* Calendario */
+
+.calendario {
+  grid-area: calendario;
+  display: grid;
+  gap: 12px;
+}
+
+.calendario table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendario th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.calendario td {
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--borde);
+  white-space: nowrap;
+}
+
+.calendario th:nth-child(n + 3),
+.calendario td:nth-child(n + 3) {
+  text-align: right;
+}
+
+.calendario td:first-child {
+  color: var(--tinta-suave);
+  width: 2.5em;
+}
+
+.calendario td:nth-child(3) {
+  font-weight: 600;
+}
+
+.calendario td:last-child {
+  color: var(--tinta-suave);
+}
+
+@media (max-width: 600px) {
+  .calendario table {
+    font-size: 14px;
+  }
+
+  .calendario th,
+  .calendario td {
+    padding-inline: 4px;
+  }
+}

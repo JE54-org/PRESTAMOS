@@ -27,3 +27,16 @@
 | 2026-12-06 | La tasa no tiene tope de negocio; solo se rechaza si el cálculo perdería exactitud | Protección técnica; el responsable no fijó una tasa máxima (R-02) |
 | 2026-12-06 | El punto en el monto solo se acepta como separador de miles ("1.000.000"); "1000.50" se rechaza | Evita leer centavos como pesos (100 veces más) (R-02) |
 | 2026-12-06 | La fecha de hoy en Colombia se arma por partes (`formatToParts`) | No depender del formato regional de cada navegador (R-03) |
+| 2026-12-06 | Nombre comercial: **Préstamos JE**; monograma "JE" como logotipo e ícono | Decisión del responsable (T-09) |
+| 2026-12-06 | Colores "verde billete": verde #00463C dominante, lima #E6F5C8 / #B9E27A de apoyo, coral #FF6F59 solo para mora y errores; modo claro y oscuro con `light-dark()` | Elección del responsable entre las opciones propuestas (T-09). `light-dark()` exige navegadores de 2024 en adelante (Chrome 123, Safari 17.5, Firefox 120) |
+| 2026-12-06 | Tipografía Inter Tight (títulos y cifras) + Inter (texto), servidas desde la app con `@fontsource-variable` (licencia OFL) | Elección del responsable: sin pedidos a Google y compila sin red (T-09) |
+| 2026-12-06 | Navegación: barra fija abajo en el celular; en pantalla grande va en la barra de marca | Uso con una mano en el celular (R-10) |
+| 2026-12-06 | El simulador muestra el saldo después de cada cuota y permite copiar un resumen en texto; no envía nada por WhatsApp ni SMS | Útil para el cliente sin chocar con "No entra: envío de SMS o WhatsApp" |
+| 2026-12-06 | Un solo portal: `/` es el ingreso con dos accesos; el dueño trabaja en `/admin` y el cliente consulta en `/mi-cuenta` (solo lectura) | Pedido del responsable (R-07, R-12) |
+| 2026-12-06 | Cliente entra con cédula + PIN de 4 dígitos; administrador con correo + contraseña (Supabase Auth) | Decisión del responsable; el PIN protege los datos personales (R-08, Ley 1581) |
+| 2026-12-06 | Nuevo orden: T-09 → T-05 → T-06 → T-07 → T-10; el portal del cliente (R-07, R-08) pasa a la fase 1 | Aprobado por el responsable |
+| 2026-12-06 | Mientras no exista T-06, `/admin` se abre sin ingreso solo en local; T-06 lo protege antes de cualquier despliegue | Permite seguir puliendo en local; no se despliega sin T-06 |
+| 2026-12-06 | Redirección temporal (307) de `/simulador` a `/admin/simulador` en `next.config.ts` | El responsable tenía abierta la dirección vieja; no se rompe el enlace |
+| 2026-12-06 | El PIN del cliente es siempre los últimos 4 dígitos de su cédula | Decisión del responsable, informado del riesgo: quien conozca la cédula de un cliente puede ver su cuenta, así que en la práctica el PIN no protege (afecta R-08 y la protección de datos de la Ley 1581). Se implementa en T-06; la cédula debe tener al menos 4 dígitos |
+| 2026-12-06 | Toda pantalla debe verse bien en PC y en celular (desde 360 px; diseño primero para celular); regla en `CLAUDE.md` | Pedido del responsable; aplica también al agente de frontend |
+| 2026-12-06 | Se cambia el contexto por la decisión del PIN (Alcance, E-03, R-08 y principio de privacidad) | OK explícito del responsable tras la revisión de T-09; ver historial de `Docs/contexto.md` |
