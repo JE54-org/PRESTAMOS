@@ -6,8 +6,8 @@
 | ID | Requisito | Tipo | Prioridad | Origen | Cómo se verifica | Estado |
 |---|---|---|---|---|---|---|
 | R-01 | Registrar clientes con datos de identificación y contacto; la cédula es única | Funcional | Debe | alcance | Prueba automática: alta correcta y rechazo de cédula duplicada | Pendiente |
-| R-02 | Crear préstamo con monto, plazo en meses, frecuencia y tasa mensual (10% por defecto, editable); total = capital × (1 + tasa × meses); número de cuotas = meses × 4/2/1; valor de cuota en pesos enteros | Funcional | Debe | E-01 | Pruebas automáticas con la tabla de casos de referencia | Pendiente |
-| R-03 | Generar el calendario de cuotas con fechas de vencimiento según la frecuencia, desde la fecha de desembolso | Funcional | Debe | E-01 | Pruebas automáticas de fechas para cada frecuencia | Pendiente |
+| R-02 | Crear préstamo con monto, plazo en meses, frecuencia y tasa mensual (10% por defecto, editable); total = capital × (1 + tasa × meses); número de cuotas = meses × 4/2/1; valor de cuota en pesos enteros | Funcional | Debe | E-01 | Pruebas automáticas con la tabla de casos de referencia | En curso (cálculo verificado en T-02; falta crear y guardar el préstamo) |
+| R-03 | Generar el calendario de cuotas con fechas de vencimiento según la frecuencia, desde la fecha de desembolso | Funcional | Debe | E-01 | Pruebas automáticas de fechas para cada frecuencia | Verificado (T-02) |
 | R-04 | Registrar abonos de cualquier valor, aplicados a la cuota más antigua primero, actualizando saldo e historial | Funcional | Debe | E-01 | Pruebas automáticas de abonos parciales, exactos y adelantados | Pendiente |
 | R-05 | Marcar en mora las cuotas vencidas con sus días de atraso, sin recargo | Funcional | Debe | alcance | Pruebas automáticas con fecha simulada | Pendiente |
 | R-06 | Renovar un préstamo sobre el mismo préstamo: capital nuevo = saldo pendiente + dinero entregado; se recalculan total y cuotas y el evento queda en el historial | Funcional | Debe | E-01 | Prueba automática del caso 300.000 / 170.000 / 130.000 → 330.000 | Pendiente |

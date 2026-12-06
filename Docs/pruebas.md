@@ -22,8 +22,8 @@
 | Requisito | Prueba(s) | Nivel | Estado |
 |---|---|---|---|
 | R-01 | ... | ... | Pendiente |
-| R-02 | ... | ... | Pendiente |
-| R-03 | ... | ... | Pendiente |
+| R-02 | `src/lib/prestamo.test.ts`: "R-02 · E-01: tabla de casos de referencia", "R-02: redondeo de la cuota" (90 combinaciones), "R-02: validación de entradas", "R-02: bordes del cálculo" (redondeo del interés, última cuota en 0 y en 1 peso, NaN/infinito, mínimo), "R-02: topes de monto y plazo", "R-02: el punto del monto solo separa miles", lectura de tasa y monto | Unitarias | Pasa (cálculo); crear y guardar el préstamo pendiente (T-05, T-07) |
+| R-03 | `src/lib/prestamo.test.ts`: "R-03: calendario de cuotas", "R-03: bordes del calendario" (mensual con cambio de año y 12 cuotas desde el 31, 29 de febrero, quincenal y semanal con bisiesto, fechas inválidas), "R-03: fecha de hoy en Colombia" | Unitarias | Pasa |
 | R-04 | ... | ... | Pendiente |
 | R-05 | ... | ... | Pendiente |
 | R-06 | ... | ... | Pendiente |
@@ -38,3 +38,4 @@
 ## No verificable automáticamente
 | Requisito | Por qué | Cómo se verifica | Quién |
 |---|---|---|---|
+| R-02, R-03 | La pantalla `src/app/simulador` no tiene pruebas automáticas: no hay herramienta de pruebas de componentes instalada (agregarla requiere OK del responsable) | A mano con `npm run dev`, en `/simulador`: escribir monto, plazo, frecuencia, tasa y fecha de un caso de la tabla de referencia y comparar total, cuotas y fechas; probar entradas inválidas y ver el mensaje de error | Responsable |

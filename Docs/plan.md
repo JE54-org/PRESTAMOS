@@ -15,7 +15,7 @@ Capas del arnés: software.
 | ID | Tarea | Fase | Requisito | Estado | Verificación |
 |---|---|---|---|---|---|
 | T-01 | Base del proyecto: Next.js + TypeScript, Vitest, ESLint, Prettier; decisión de stack; `.env.example`; comandos en `CLAUDE.md` y niveles en `Docs/pruebas.md` | F-1 | R-13 | Hecha | `format:check`, `lint`, `typecheck`, `test` y `build` en verde; `next start` local sirve `/` en `es-CO`. R-13 no se verifica aquí (sin cuentas creadas todavía) |
-| T-02 | Motor de cálculo: total, número y valor de cuotas (redondeo a la centena, la última ajusta) y calendario | F-1 | R-02, R-03 | Pendiente | — |
+| T-02 | Motor de cálculo: total, número y valor de cuotas (redondeo a la centena, la última ajusta) y calendario; **simulador de préstamo** en `/simulador` para verlo en local | F-1 | R-02, R-03 | Hecha | 184 pruebas unitarias en verde (con mutaciones del probador) (`src/lib/prestamo.test.ts`), con la tabla de casos de referencia de E-01; lint, formato, tipos y build en verde; `next start` sirve `/simulador` con el caso 1.000.000 a 3 meses semanal → 1.300.000 en 12 cuotas de 108.400 (última 107.600). El calendario en el navegador no se verificó en un navegador real |
 | T-03 | Abonos (a la cuota más vieja), saldo y mora con días de atraso | F-1 | R-04, R-05 | Pendiente | — |
 | T-04 | Renovación en el motor (capital nuevo = saldo + entregado; plazo y frecuencia se eligen de nuevo) | F-1 | R-06 | Pendiente | — |
 | T-05 | Base de datos: migraciones de Supabase, RLS y pruebas contra Supabase local | F-1 | R-01, R-12 | Pendiente | — |
