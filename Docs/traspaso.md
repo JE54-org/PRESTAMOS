@@ -11,11 +11,14 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | Rama | Contenido | ¿En GitHub? |
 |---|---|---|
 | `T-01/base-proyecto` → `T-02/motor-calculo` → `T-09/diseno-marca` → `T-05/base-datos` → `T-06/ingreso` | Base, motor de cálculo, identidad visual, base de datos, ingreso | Sí (`origin`) |
-| `T-07a/clientes` | Sobre T-06: commits T-03 (abonos y mora en el motor), T-09 (mejora visual), T-11 (alertas de cobro con datos de ejemplo) y T-07a (alta y lista de clientes) | **No** (solo local) |
-| `T-07b/cliente-con-prestamo` | Sobre T-07a: alta de cliente con su préstamo | **No** |
-| `T-12/caja` | Sobre T-07b: caja y resumen financiero (commit "T-12: caja y resumen financiero") | **No** |
+| `T-07a/clientes` | Sobre T-06: commits T-03 (abonos y mora en el motor), T-09 (mejora visual), T-11 (alertas de cobro con datos de ejemplo) y T-07a (alta y lista de clientes) | Sí (desde 2026-12-07) |
+| `T-07b/cliente-con-prestamo` | Sobre T-07a: alta de cliente con su préstamo | Sí (desde 2026-12-07) |
+| `T-12/caja` | Sobre T-07b: caja y resumen financiero (commit "T-12: caja y resumen financiero") y este traspaso | Sí (desde 2026-12-07) |
+| `T-13/trabajadores` | Sobre T-12: trabajo de otro agente, en curso (sin commit al escribir esto) | No |
 
-Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida.
+Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía).
+
+**Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
 ## 2. Qué se hizo en esta sesión (2026-12-07)
 
@@ -25,7 +28,8 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 - Archivos: `src/lib/nuevo-prestamo.ts` (validación), `src/app/admin/clientes/acciones.ts`, `src/lib/servidor/clientes.ts`, `src/app/admin/clientes/nuevo/formulario-cliente.tsx`.
 - **`crear_prestamo(cliente_id, …)` ya sirve para dar un préstamo a un cliente existente**: falta solo la pantalla.
 
-### T-12 · Caja y resumen financiero (R-14) — Hecha, con commit
+### T-12 · Caja y resumen financiero (R-14) — Hecha, con commit y en GitHub
+- **Cómo se llegó al modelo actual:** la primera versión restaba de la caja todo lo prestado. Con la cartera del seed y un ingreso de 1.000.000 daba −1.172.100 disponibles, porque los préstamos se hicieron con dinero que nunca se registró. El responsable decidió que la caja empieza con su primer ingreso (abajo). El revisor revisó ese ajuste y no encontró nada importante. Se corrigieron sus hallazgos menores: solo un ingreso abre la caja, y los eventos de creación del seed llevan `desembolso` (antes la fecha salía un día antes por la zona horaria UTC de la base local). Pendiente como propuesta: avisar al registrar un ingreso con fecha anterior al inicio.
 - Pantalla `/admin/caja` (en la navegación), tarjeta en el panel (`src/app/admin/tarjeta-caja.tsx`) y aviso no bloqueante al prestar más de lo disponible (en el alta de cliente).
 - **La caja empieza el día del primer ingreso** (decisión del responsable; un retiro solo no la abre): lo prestado antes es capital previo y no sale de la caja; los abonos de antes ya están en ese ingreso. Desde ese día, préstamos y renovaciones restan lo entregado y los abonos suman. La vista `ciclos_caja` da `desembolso`, `en_caja` y `abonado_en_caja`. Al guardar una renovación, el evento debe llevar también `desembolso` (fecha) para que los ciclos viejos sepan su fecha.
 - Cifras: disponible para prestar, total con ganancia, total sin ganancia, capital en la calle (invertido), por cobrar, rentabilidad esperada y ya ganada. Reglas exactas en el encabezado de `src/lib/caja.ts` y en `Docs/decisiones.md` (2026-12-07).
