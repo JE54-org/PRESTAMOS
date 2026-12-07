@@ -26,6 +26,7 @@ Plataforma web instalable para administrar una cartera de préstamos de dinero: 
 - Pruebas: `npm test`
 - Lint y formato: `npm run lint` y `npm run format:check` (corregir formato: `npm run format`)
 - Tipos: `npm run typecheck`
+- Base de datos local (Docker): `npm run db:iniciar` · `npm run db:reiniciar` (migraciones + datos de prueba) · `npm run db:probar` (pgTAP) · `npm run db:parar`
 
 ## Definición de terminado
 - Pruebas según `Docs/pruebas.md`, con la tabla requisito → prueba al día; lint y formato en verde.
@@ -43,10 +44,10 @@ Plataforma web instalable para administrar una cartera de préstamos de dinero: 
 - Pruebas: `npm test`
 - Lint y formato: `npm run lint` y `npm run format:check`
 - Tipos (si aplica): `npm run typecheck`
-- Base de datos de pruebas (cómo se levanta y se borra): `...` (se define en T-05: Supabase local en Docker)
-- Migraciones (subir / bajar, solo con OK fuera de pruebas): `...` (T-05)
+- Base de datos de pruebas (cómo se levanta y se borra): Supabase local en Docker. Levantar: `npm run db:iniciar`; dejarla limpia con migraciones y datos sintéticos: `npm run db:reiniciar`; apagar: `npm run db:parar` (`npx supabase stop --no-backup` borra sus datos)
+- Migraciones (subir / bajar, solo con OK fuera de pruebas): archivos en `supabase/migrations/`; subir en local: `npx supabase migration up --local`; bajar: el script de `supabase/rollback/` con el mismo nombre (y borrar su fila de `supabase_migrations.schema_migrations`). Pruebas de base: `npm run db:probar`
 - Desplegar (solo con OK): `...` · Vuelta atrás: `...` · Chequeo de salud: `...` (T-08, cuando el responsable lo diga)
-- Entornos y a qué base apunta cada uno: hoy solo local; se completa en T-05 y T-08.
+- Entornos y a qué base apunta cada uno: **local** → Supabase en Docker (API 127.0.0.1:54321, Postgres 127.0.0.1:54322, panel 127.0.0.1:54323). Producción: no existe todavía (T-08).
 
 ### Lista de revisión
 - **Datos:** el SQL destructivo tiene `WHERE` y se dijo contra qué base corre; los cambios de esquema van en una migración nueva, con su vuelta atrás; ninguna migración ya aplicada se editó.

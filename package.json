@@ -11,7 +11,12 @@
     "format:check": "prettier --check .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "db:iniciar": "supabase start",
+    "db:reiniciar": "supabase db reset",
+    "db:probar": "supabase test db",
+    "db:parar": "supabase stop",
+    "db:estado": "supabase status"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.1",
@@ -28,6 +33,7 @@
     "eslint-config-next": "16.5.0",
     "eslint-config-prettier": "10.1.9",
     "prettier": "3.10.2",
+    "supabase": "3.5.0",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },
