@@ -1,0 +1,121 @@
+/**
+ * Datos del préstamo que se crea junto con el cliente (R-02, R-03). Se validan aquí, en el navegador
+ * y otra vez en el servidor; el cálculo es el del motor (`calcularPrestamo`, `calendarioCuotas`) y la
+ * base lo vuelve a comprobar con sus restricciones.
+ */
+
+import { leerFechaIso } from "./fechas";
+import {
+  calcularPrestamo,
+  calendarioCuotas,
+  ErrorPrestamo,
+  FRECUENCIAS,
+  leerPesos,
+  leerTasa,
+  PLAZO_MAXIMO,
+  type CalculoPrestamo,
+  type Cuota,
+  type DatosPrestamo,
+  type Frecuencia,
+} from "./prestamo";
+
+/** Nombre de la casilla "Crear el préstamo ahora" del alta de clientes (vale "si" si está marcada). */
+export const CAMPO_CON_PRESTAMO = "con_prestamo";
+
+export interface FormularioPrestamo {
+  monto: string;
+  meses: string;
+  frecuencia: string;
+  tasa: string;
+  desembolso: string;
+}
+
+export type CampoPrestamo = keyof FormularioPrestamo;
+
+export type ErroresPrestamo = Partial<Record<CampoPrestamo, string>>;
+
+export const CAMPOS_PRESTAMO: readonly CampoPrestamo[] = [
+  "monto",
+  "meses",
+  "frecuencia",
+  "tasa",
+  "desembolso",
+];
+
+export interface PrestamoNuevo {
+  datos: DatosPrestamo;
+  /** Fecha de desembolso AAAA-MM-DD. */
+  desembolso: string;
+  calculo: CalculoPrestamo;
+  cuotas: Cuota[];
+}
+
+export type ResultadoPrestamo =
+  { ok: true; valor: PrestamoNuevo } | { ok: false; errores: ErroresPrestamo };
+
+function mensaje(e: unknown): string {
+  if (e instanceof ErrorPrestamo) return e.message;
+  throw e;
+}
+
+/**
+ * Valida el préstamo y lo calcula. `hoy` es la fecha de hoy en Colombia (AAAA-MM-DD): el desembolso
+ * puede ser de antes (préstamos que ya estaban en el cuaderno) pero no de un día que no ha llegado.
+ */
+export function validarPrestamo(entrada: FormularioPrestamo, hoy: string): ResultadoPrestamo {
+  const errores: ErroresPrestamo = {};
+
+  let capital = 0;
+  try {
+    capital = leerPesos(entrada.monto);
+    if (capital <= 0) errores.monto = "El monto debe ser mayor que cero.";
+  } catch (e) {
+    errores.monto = entrada.monto.trim() === "" ? "Escribe el monto a prestar." : mensaje(e);
+  }
+
+  const textoMeses = entrada.meses.trim();
+  const meses = /^[0-9]{1,2}$/.test(textoMeses) ? Number(textoMeses) : NaN;
+  if (!(meses >= 1 && meses <= PLAZO_MAXIMO)) {
+    errores.meses = `El plazo es de 1 a ${PLAZO_MAXIMO} meses.`;
+  }
+
+  const frecuencia = entrada.frecuencia as Frecuencia;
+  if (!FRECUENCIAS.includes(frecuencia)) errores.frecuencia = "Elige la frecuencia de pago.";
+
+  let tasa = 0;
+  try {
+    tasa = leerTasa(entrada.tasa);
+  } catch (e) {
+    errores.tasa = entrada.tasa.trim() === "" ? "Escribe el interés mensual." : mensaje(e);
+  }
+
+  const desembolso = entrada.desembolso.trim();
+  if (!leerFechaIso(desembolso)) errores.desembolso = "Elige la fecha de desembolso.";
+  else if (desembolso > hoy) errores.desembolso = "El desembolso no puede ser después de hoy.";
+
+  if (Object.keys(errores).length > 0) return { ok: false, errores };
+
+  const datos: DatosPrestamo = { capital, meses, frecuencia, tasa };
+  try {
+    const calculo = calcularPrestamo(datos);
+    return {
+      ok: true,
+      valor: { datos, desembolso, calculo, cuotas: calendarioCuotas(datos, desembolso) },
+    };
+  } catch (e) {
+    // Lo que queda por revisar en el motor: monto máximo, monto muy pequeño para tantas cuotas y una
+    // tasa tan alta que el cálculo pierde exactitud.
+    const texto = mensaje(e);
+    return { ok: false, errores: texto.startsWith("La tasa") ? { tasa: texto } : { monto: texto } };
+  }
+}
+
+/** Lee los campos del préstamo de un formulario; lo que no sea texto (o falte) cuenta como vacío. */
+export function leerFormularioPrestamo(formulario: FormData): FormularioPrestamo {
+  const leido = {} as FormularioPrestamo;
+  for (const campo of CAMPOS_PRESTAMO) {
+    const v = formulario.get(campo);
+    leido[campo] = typeof v === "string" ? v : "";
+  }
+  return leido;
+}

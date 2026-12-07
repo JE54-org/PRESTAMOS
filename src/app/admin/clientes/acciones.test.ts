@@ -1,11 +1,13 @@
-// R-01: la acción del servidor del alta de clientes, con la capa de acceso simulada (sin base).
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// R-01, R-02: la acción del servidor del alta de clientes (con préstamo o sin él), con la capa de
+// acceso simulada (sin base).
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { crearCliente, requerirAdministrador } = vi.hoisted(() => ({
+const { crearCliente, crearClienteConPrestamo, requerirAdministrador } = vi.hoisted(() => ({
   crearCliente: vi.fn(),
+  crearClienteConPrestamo: vi.fn(),
   requerirAdministrador: vi.fn(),
 }));
-vi.mock("@/lib/servidor/clientes", () => ({ crearCliente }));
+vi.mock("@/lib/servidor/clientes", () => ({ crearCliente, crearClienteConPrestamo }));
 vi.mock("@/lib/servidor/sesion", () => ({ requerirAdministrador }));
 
 import { crearClienteAccion } from "./acciones";
@@ -28,6 +30,7 @@ const BUENO = {
 
 beforeEach(() => {
   crearCliente.mockReset();
+  crearClienteConPrestamo.mockReset();
   requerirAdministrador.mockReset();
 });
 
@@ -108,5 +111,218 @@ describe("R-01: crearClienteAccion", () => {
     requerirAdministrador.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
     await expect(crearClienteAccion(INICIAL, formulario({}))).rejects.toThrow("NEXT_REDIRECT");
     expect(crearCliente).not.toHaveBeenCalled();
+  });
+});
+
+// Préstamo del caso E-01: 300.000 a 1 mes semanal al 10 %, entregado el 1 de diciembre.
+const PRESTAMO = {
+  con_prestamo: "si",
+  monto: "300.000",
+  meses: "1",
+  frecuencia: "semanal",
+  tasa: "10",
+  desembolso: "2026-12-01",
+};
+
+describe("R-02: crearClienteAccion con préstamo", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // 7 de diciembre de 2026, 10:00 en Colombia (UTC−5).
+    vi.setSystemTime(new Date("2026-12-07T15:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("R-02: guarda cliente y préstamo juntos con el cálculo del motor y sus cuotas", async () => {
+    crearClienteConPrestamo.mockResolvedValue({ ok: true, id: "id-p" });
+    const r = await crearClienteAccion(INICIAL, formulario({ ...BUENO, ...PRESTAMO }));
+    expect(crearCliente).not.toHaveBeenCalled();
+    expect(crearClienteConPrestamo).toHaveBeenCalledTimes(1);
+    const [cliente, prestamo] = crearClienteConPrestamo.mock.calls[0];
+    expect(cliente).toMatchObject({ cedula: "1053456789", nombre: "Rosa Benítez" });
+    expect(prestamo).toMatchObject({
+      datos: { capital: 300_000, meses: 1, frecuencia: "semanal", tasa: 1000 },
+      desembolso: "2026-12-01",
+      calculo: { total: 330_000, numeroCuotas: 4, valorCuota: 82_500, ultimaCuota: 82_500 },
+    });
+    expect(prestamo.cuotas.map((c: { vence: string }) => c.vence)).toEqual([
+      "2026-12-08",
+      "2026-12-15",
+      "2026-12-22",
+      "2026-12-29",
+    ]);
+    expect(r).toEqual({
+      estado: "creado",
+      id: "id-p",
+      nombre: "Rosa Benítez",
+      pin: "6789",
+      prestamo: {
+        total: 330_000,
+        numeroCuotas: 4,
+        valorCuota: 82_500,
+        ultimaCuota: 82_500,
+        frecuencia: "semanal",
+        primeraCuota: "2026-12-08",
+      },
+    });
+  });
+
+  it("R-02: sin la casilla marcada no crea préstamo aunque lleguen sus campos", async () => {
+    crearCliente.mockResolvedValue({ ok: true, id: "id-s" });
+    const sinCasilla: Record<string, string> = { ...PRESTAMO };
+    delete sinCasilla.con_prestamo;
+    const r = await crearClienteAccion(INICIAL, formulario({ ...BUENO, ...sinCasilla }));
+    expect(crearClienteConPrestamo).not.toHaveBeenCalled();
+    expect(r).toEqual({ estado: "creado", id: "id-s", nombre: "Rosa Benítez", pin: "6789" });
+  });
+
+  it("R-02: errores del cliente y del préstamo juntos, sin guardar nada", async () => {
+    const r = await crearClienteAccion(
+      INICIAL,
+      formulario({ ...BUENO, barrio: "", ...PRESTAMO, monto: "", meses: "13" }),
+    );
+    expect(r).toEqual({
+      estado: "error",
+      errores: {
+        barrio: "Escribe el barrio.",
+        monto: "Escribe el monto a prestar.",
+        meses: "El plazo es de 1 a 12 meses.",
+      },
+    });
+    expect(crearCliente).not.toHaveBeenCalled();
+    expect(crearClienteConPrestamo).not.toHaveBeenCalled();
+  });
+
+  it("R-02: el desembolso no puede ser después de hoy en Colombia", async () => {
+    // 8 de diciembre a las 3:00 UTC todavía es 7 de diciembre en Colombia.
+    vi.setSystemTime(new Date("2026-12-08T03:00:00Z"));
+    const r = await crearClienteAccion(
+      INICIAL,
+      formulario({ ...BUENO, ...PRESTAMO, desembolso: "2026-12-08" }),
+    );
+    expect(r).toEqual({
+      estado: "error",
+      errores: { desembolso: "El desembolso no puede ser después de hoy." },
+    });
+    expect(crearClienteConPrestamo).not.toHaveBeenCalled();
+  });
+
+  it("R-01: con préstamo, la cédula repetida sigue siendo error de la cédula", async () => {
+    crearClienteConPrestamo.mockResolvedValue({ ok: false, motivo: "cedula-repetida" });
+    const r = await crearClienteAccion(INICIAL, formulario({ ...BUENO, ...PRESTAMO }));
+    expect(r).toEqual({ estado: "error", errores: { cedula: "Esa cédula ya está registrada." } });
+  });
+
+  it("R-02: una falla al guardar dice que no quedó ni el cliente ni el préstamo", async () => {
+    crearClienteConPrestamo.mockResolvedValue({ ok: false, motivo: "falla" });
+    const r = await crearClienteAccion(INICIAL, formulario({ ...BUENO, ...PRESTAMO }));
+    expect(r).toEqual({
+      estado: "error",
+      errores: {},
+      mensaje: "No se pudo guardar el cliente ni el préstamo. Intenta de nuevo en un momento.",
+    });
+  });
+});
+
+describe("R-02: crearClienteAccion con préstamo, bordes (probador T-07b)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T15:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("R-02: la casilla solo cuenta con el valor 'si' (no 'on' ni 'no')", async () => {
+    crearCliente.mockResolvedValue({ ok: true, id: "id-c" });
+    for (const valor of ["on", "no", ""]) {
+      await crearClienteAccion(INICIAL, formulario({ ...BUENO, ...PRESTAMO, con_prestamo: valor }));
+    }
+    expect(crearCliente).toHaveBeenCalledTimes(3);
+    expect(crearClienteConPrestamo).not.toHaveBeenCalled();
+  });
+
+  it("R-02: guarda el cliente con todos sus datos limpios junto al préstamo", async () => {
+    crearClienteConPrestamo.mockResolvedValue({ ok: true, id: "id-p" });
+    await crearClienteAccion(INICIAL, formulario({ ...BUENO, ...PRESTAMO }));
+    expect(crearClienteConPrestamo.mock.calls[0][0]).toEqual({
+      cedula: "1053456789",
+      nombre: "Rosa Benítez",
+      telefono: "3001234567",
+      direccion: "Calle 10 # 4-20",
+      barrio: "La Esperanza",
+    });
+  });
+
+  it("R-02 · E-01: el resumen distingue la cuota de la última ajustada (1.000.000 a 3 meses)", async () => {
+    crearClienteConPrestamo.mockResolvedValue({ ok: true, id: "id-q" });
+    const r = await crearClienteAccion(
+      INICIAL,
+      formulario({ ...BUENO, ...PRESTAMO, monto: "1.000.000", meses: "3" }),
+    );
+    expect(r).toMatchObject({
+      estado: "creado",
+      prestamo: {
+        total: 1_300_000,
+        numeroCuotas: 12,
+        valorCuota: 108_400,
+        ultimaCuota: 107_600,
+        frecuencia: "semanal",
+        primeraCuota: "2026-12-08",
+      },
+    });
+  });
+
+  it("R-02: el resumen lleva la frecuencia elegida (mensual)", async () => {
+    crearClienteConPrestamo.mockResolvedValue({ ok: true, id: "id-m" });
+    const r = await crearClienteAccion(
+      INICIAL,
+      formulario({ ...BUENO, ...PRESTAMO, frecuencia: "mensual" }),
+    );
+    expect(r).toMatchObject({
+      prestamo: { frecuencia: "mensual", numeroCuotas: 1, primeraCuota: "2027-01-01" },
+    });
+  });
+
+  it("R-02: cliente válido y préstamo inválido → solo errores del préstamo, sin guardar", async () => {
+    const r = await crearClienteAccion(
+      INICIAL,
+      formulario({ ...BUENO, ...PRESTAMO, frecuencia: "diaria", tasa: "" }),
+    );
+    expect(r).toEqual({
+      estado: "error",
+      errores: {
+        frecuencia: "Elige la frecuencia de pago.",
+        tasa: "Escribe el interés mensual.",
+      },
+    });
+    expect(crearCliente).not.toHaveBeenCalled();
+    expect(crearClienteConPrestamo).not.toHaveBeenCalled();
+  });
+
+  it("R-02: el desembolso de hoy en Colombia se acepta aunque en UTC ya sea mañana", async () => {
+    vi.setSystemTime(new Date("2026-12-08T04:59:00Z"));
+    crearClienteConPrestamo.mockResolvedValue({ ok: true, id: "id-h" });
+    const r = await crearClienteAccion(
+      INICIAL,
+      formulario({ ...BUENO, ...PRESTAMO, desembolso: "2026-12-07" }),
+    );
+    expect(r.estado).toBe("creado");
+  });
+
+  it("R-02: con préstamo, si la capa de acceso lanza el error sube", async () => {
+    crearClienteConPrestamo.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(
+      crearClienteAccion(INICIAL, formulario({ ...BUENO, ...PRESTAMO })),
+    ).rejects.toThrow("NEXT_REDIRECT");
+  });
+
+  it("R-02 · R-12: sin administrador no se guarda el préstamo", async () => {
+    requerirAdministrador.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    await expect(
+      crearClienteAccion(INICIAL, formulario({ ...BUENO, ...PRESTAMO })),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(crearClienteConPrestamo).not.toHaveBeenCalled();
   });
 });

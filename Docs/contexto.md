@@ -36,6 +36,7 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 - Renovación sobre el mismo préstamo: capital nuevo = saldo pendiente + dinero entregado
 - Portal del cliente con cédula + PIN (el PIN son los últimos 4 dígitos de la cédula): una o varias cuentas, saldo, cuotas e historial
 - Panel de cartera: prestado, cobrado, por cobrar, cuotas del día y clientes en mora
+- Caja: ingresos y retiros de dinero del prestamista; se ve el efectivo disponible, el capital en la calle (invertido) y el total con ganancias. Es un control de efectivo de la cartera, no contabilidad
 - Web instalable en el celular (PWA)
 - Roles preparados para agregar cobradores después
 
@@ -78,3 +79,4 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 |---|---|---|
 | 2026-12-04 | Contexto inicial | Arranque con /arnes:iniciar |
 | 2026-12-06 | El PIN del cliente son los últimos 4 dígitos de su cédula; se ajustan Alcance, E-03, R-08 y el principio de privacidad, con el riesgo explícito | Decisión del responsable (OK explícito el 2026-12-06), informado de que el PIN deja de proteger frente a quien conozca la cédula |
+| 2026-12-07 | Entra la caja (R-14): ingresos y retiros, efectivo disponible, capital en la calle y total con ganancias | Decisión del responsable (OK explícito el 2026-12-07, T-12) |

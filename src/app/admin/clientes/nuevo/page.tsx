@@ -7,7 +7,10 @@ export default function NuevoCliente() {
     <main className="contenido">
       <header className="encabezado-pagina">
         <h1>Nuevo cliente</h1>
-        <p>Con la cédula el cliente podrá consultar su cuenta. Después le creas el préstamo.</p>
+        <p>
+          Con la cédula el cliente podrá consultar su cuenta. Si ya le vas a prestar, crea el
+          préstamo en el mismo paso.
+        </p>
       </header>
       <FormularioCliente />
     </main>

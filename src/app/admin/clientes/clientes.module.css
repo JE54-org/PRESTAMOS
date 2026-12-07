@@ -89,21 +89,177 @@
 
 .formulario {
   display: grid;
-  gap: 18px;
-  align-items: start;
+  gap: 22px;
   max-width: 760px;
 }
 
+/* Cada bloque (datos del cliente, préstamo) es una rejilla: una columna en celular, dos en PC. */
+.grupo {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.grupo > legend {
+  padding: 0;
+  margin-bottom: 14px;
+  font-family: var(--letra-titulo);
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
 @media (min-width: 900px) {
-  .formulario {
+  .grupo {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 20px;
   }
 
-  .formulario > :global(.aviso-error),
-  .formulario > .acciones {
+  .grupo > .ancho {
     grid-column: 1 / -1;
   }
+}
+
+/* Casilla "Crear el préstamo ahora": toda la fila se puede tocar (mínimo 44 px). */
+.casilla {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+  cursor: pointer;
+}
+
+.casilla input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--principal);
+}
+
+.casilla span {
+  display: grid;
+  gap: 2px;
+}
+
+.casilla small {
+  color: var(--tinta-suave);
+}
+
+.conPrefijo,
+.conSufijo {
+  position: relative;
+}
+
+.conPrefijo span,
+.conSufijo span {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--tinta-suave);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.conPrefijo span {
+  left: 14px;
+}
+
+.conPrefijo input {
+  padding-left: 30px !important;
+  font-family: var(--letra-titulo);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.conSufijo span {
+  right: 14px;
+}
+
+.conSufijo input {
+  padding-right: 34px !important;
+}
+
+.selector {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 17px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  background: var(--fondo);
+}
+
+.segmentos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+}
+
+.segmentos label {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--tinta-suave);
+  cursor: pointer;
+}
+
+.segmentos label:focus-within {
+  outline: 3px solid var(--lima-fuerte);
+}
+
+.segmentos input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmentos .segmentoActivo {
+  background: var(--fondo);
+  color: var(--principal);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+/* Resumen en vivo del préstamo, con los números del motor. */
+.vistaPrevia {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding: 14px 16px;
+  border-radius: var(--radio-chico);
+  border: 1px dashed var(--borde);
+}
+
+.vistaPrevia p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.vistaPrevia small {
+  color: var(--tinta-suave);
+}
+
+.vistaPrevia b.cifra {
+  font-size: 1.25rem;
+}
+
+.formulario :is(input, select)[aria-invalid="true"] {
+  border-color: var(--error-tinta);
 }
 
 .cedula {
@@ -122,10 +278,6 @@
   color: var(--error-tinta);
   font-weight: 500;
   font-size: 0.92rem;
-}
-
-.formulario input[aria-invalid="true"] {
-  border-color: var(--error-tinta);
 }
 
 .acciones {
@@ -148,4 +300,36 @@
 
 .creado p {
   max-width: 60ch;
+}
+
+.resumen {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.resumen div {
+  display: grid;
+  gap: 2px;
+}
+
+.resumen dt {
+  color: var(--tinta-suave);
+  font-size: 0.9rem;
+}
+
+.resumen dd {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.resumen dd small {
+  color: var(--tinta-suave);
+}
+
+@media (min-width: 900px) {
+  .resumen {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

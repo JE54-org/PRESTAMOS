@@ -2,6 +2,7 @@
 // propia sesión de Supabase, así que RLS también lo exige en la base.
 import "server-only";
 import type { DatosCliente } from "@/lib/cliente";
+import type { PrestamoNuevo } from "@/lib/nuevo-prestamo";
 import { requerirAdministrador } from "./sesion";
 import { supabaseConSesion } from "./supabase";
 
@@ -28,16 +29,54 @@ export async function listarClientes(): Promise<ClienteListado[]> {
 export type ResultadoCrearCliente =
   { ok: true; id: string } | { ok: false; motivo: "cedula-repetida" | "falla" };
 
+/** Traduce el error de la base al motivo que entiende la pantalla. */
+function fallaAlGuardar(codigo: string | undefined, que: string): ResultadoCrearCliente {
+  // 23505 = unique_violation (PostgreSQL, apéndice A): la única restricción única es la cédula.
+  if (codigo === "23505") return { ok: false, motivo: "cedula-repetida" };
+  console.error(`${que}: falla al guardar`, codigo);
+  return { ok: false, motivo: "falla" };
+}
+
 /** Guarda un cliente ya validado. La base calcula el PIN (últimos 4 dígitos) con un trigger. */
 export async function crearCliente(datos: DatosCliente): Promise<ResultadoCrearCliente> {
   await requerirAdministrador();
   const supabase = await supabaseConSesion();
   const { data, error } = await supabase.from("clientes").insert(datos).select("id").single();
-  if (error) {
-    // 23505 = unique_violation (PostgreSQL, apéndice A): la única restricción única es la cédula.
-    if (error.code === "23505") return { ok: false, motivo: "cedula-repetida" };
-    console.error("Alta de cliente: falla al guardar", error.code);
-    return { ok: false, motivo: "falla" };
-  }
+  if (error) return fallaAlGuardar(error.code, "Alta de cliente");
   return { ok: true, id: data.id };
+}
+
+/**
+ * Guarda un cliente y su primer préstamo (con cuotas y evento de creación) en una sola transacción,
+ * con la función `crear_cliente_con_prestamo` de la base. Si algo falla no queda nada a medias.
+ */
+export async function crearClienteConPrestamo(
+  cliente: DatosCliente,
+  prestamo: PrestamoNuevo,
+): Promise<ResultadoCrearCliente> {
+  await requerirAdministrador();
+  const supabase = await supabaseConSesion();
+  const { datos, calculo, desembolso, cuotas } = prestamo;
+  const { data, error } = await supabase
+    .rpc("crear_cliente_con_prestamo", {
+      p_cedula: cliente.cedula,
+      p_nombre: cliente.nombre,
+      p_telefono: cliente.telefono,
+      p_direccion: cliente.direccion,
+      p_barrio: cliente.barrio,
+      p_capital: calculo.capital,
+      p_meses: datos.meses,
+      p_frecuencia: datos.frecuencia,
+      p_tasa: datos.tasa,
+      p_interes: calculo.interes,
+      p_total: calculo.total,
+      p_numero_cuotas: calculo.numeroCuotas,
+      p_valor_cuota: calculo.valorCuota,
+      p_ultima_cuota: calculo.ultimaCuota,
+      p_desembolso: desembolso,
+      p_cuotas: cuotas,
+    })
+    .single<{ cliente_id: string; prestamo_id: string }>();
+  if (error) return fallaAlGuardar(error.code, "Alta de cliente con préstamo");
+  return { ok: true, id: data.cliente_id };
 }
