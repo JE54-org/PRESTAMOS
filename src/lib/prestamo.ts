@@ -13,6 +13,8 @@
  *   mensual = mismo día del mes, ajustado al último día si el mes es más corto.
  */
 
+import { leerFechaIso } from "./fechas";
+
 export type Frecuencia = "semanal" | "quincenal" | "mensual";
 
 export const FRECUENCIAS: readonly Frecuencia[] = ["semanal", "quincenal", "mensual"];
@@ -118,19 +120,13 @@ export function calcularPrestamo(datos: DatosPrestamo): CalculoPrestamo {
   return { capital, interes, total, numeroCuotas, valorCuota, ultimaCuota };
 }
 
-const FECHA_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
-
 /** Convierte AAAA-MM-DD a una fecha UTC; falla si la fecha no existe (p. ej. 2026-02-30). */
 function leerFecha(texto: string): Date {
-  const partes = FECHA_ISO.exec(texto);
-  if (!partes) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
     throw new ErrorPrestamo("La fecha de desembolso debe tener el formato AAAA-MM-DD.");
   }
-  const [anio, mes, dia] = [Number(partes[1]), Number(partes[2]), Number(partes[3])];
-  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-  if (fecha.getUTCFullYear() !== anio || fecha.getUTCMonth() !== mes - 1) {
-    throw new ErrorPrestamo("La fecha de desembolso no existe.");
-  }
+  const fecha = leerFechaIso(texto);
+  if (!fecha) throw new ErrorPrestamo("La fecha de desembolso no existe.");
   return fecha;
 }
 
