@@ -1,9 +1,10 @@
-/* Celular: marca en banda verde arriba, tarjeta debajo.
-   Pantalla grande: marca a la izquierda en todo el alto, tarjeta a la derecha. */
+/* Celular: banda verde con la marca, la tarjeta montada encima y los puntos debajo.
+   Pantalla grande: lado verde tipo billete (roseta, microtexto, puntos) y tarjeta a la derecha. */
 .pagina {
   min-height: 100svh;
   display: grid;
   grid-template-rows: auto 1fr;
+  background: var(--fondo);
 }
 
 @media (min-width: 900px) {
@@ -13,43 +14,194 @@
   }
 }
 
+/* Lado verde */
+
 .marca {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   align-content: end;
-  gap: 14px;
-  padding: calc(env(safe-area-inset-top, 0px) + 40px) var(--margen) 72px;
+  gap: 40px;
+  padding: calc(env(safe-area-inset-top, 0px) + 36px) var(--margen) 76px;
   background:
-    radial-gradient(circle at 85% 15%, rgb(185 226 122 / 0.16), transparent 45%), var(--verde);
+    radial-gradient(90% 70% at 90% 10%, rgb(185 226 122 / 0.14), transparent 60%),
+    linear-gradient(165deg, var(--verde) 0%, var(--verde-hondo) 100%);
   color: #ffffff;
 }
 
+/* Marco fino del billete. */
+.marca::before {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  z-index: -1;
+  border: 1px solid rgb(230 245 200 / 0.16);
+  border-radius: 18px;
+  pointer-events: none;
+}
+
+.roseta {
+  position: absolute;
+  z-index: -1;
+  width: 340px;
+  top: -70px;
+  right: -110px;
+  color: var(--lima-fuerte);
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+/* El resto del estilo viene de Microtexto (components/billete). */
+.marca .microtexto {
+  left: 26px;
+  right: 26px;
+  bottom: 18px;
+  opacity: 0.3;
+}
+
+/* Fajo de billetes: la imagen de la marca. En celular, a la derecha de la banda verde. */
+.fajo {
+  position: absolute;
+  z-index: -1;
+  width: 190px;
+  top: 18px;
+  right: -26px;
+  rotate: 8deg;
+  filter: drop-shadow(0 14px 22px rgb(0 0 0 / 0.3));
+  pointer-events: none;
+}
+
+.marcaTexto {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
 .marca h1 {
-  font-size: clamp(40px, 6vw, 64px);
+  font-size: clamp(40px, 6.4vw, 72px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
 }
 
 .marca h1 b {
   color: var(--lima-fuerte);
 }
 
-.marca p {
-  max-width: 28ch;
+.marcaTexto p {
+  max-width: 34ch;
   font-size: 18px;
   color: #cfe3d9;
 }
 
 @media (min-width: 900px) {
   .marca {
-    align-content: center;
-    padding: 64px clamp(40px, 6vw, 96px);
+    align-content: space-between;
+    gap: clamp(20px, 3.5vh, 40px);
+    padding: clamp(36px, 6vh, 80px) clamp(40px, 6vw, 96px);
+  }
+
+  .marca::before {
+    inset: 14px;
+    border-radius: 24px;
+  }
+
+  .marcaTexto {
+    margin-top: auto;
+  }
+
+  /* Detrás del fajo, para que su medallón no compita con el nombre. */
+  .roseta {
+    width: min(560px, 80%);
+    top: clamp(-40px, 2vh, 20px);
+    right: -14%;
+    opacity: 0.2;
+  }
+
+  .marca .microtexto {
+    left: 40px;
+    right: 40px;
+    bottom: 26px;
+  }
+
+  .fajo {
+    position: relative;
+    z-index: 0;
+    top: auto;
+    right: auto;
+    rotate: none;
+    width: min(380px, 72%);
+    justify-self: center;
   }
 }
+
+/* Puntos: renglones con línea fina, como una libreta. */
+.puntos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  max-width: 460px;
+}
+
+.puntos li {
+  display: grid;
+  gap: 2px;
+  padding: 14px 0;
+  border-top: 1px solid var(--renglon);
+}
+
+.puntos b {
+  font-family: var(--letra-titulo);
+  font-weight: 650;
+  font-size: 17px;
+}
+
+.puntos span {
+  font-size: 15px;
+  color: var(--tinta-suave);
+}
+
+.marca .puntos li {
+  border-top-color: rgb(230 245 200 / 0.18);
+}
+
+.marca .puntos b {
+  color: var(--lima);
+}
+
+.marca .puntos span {
+  color: #b8d4c8;
+}
+
+.soloGrande {
+  display: none;
+}
+
+.soloCelular {
+  width: 100%;
+  max-width: 440px;
+  margin-top: 28px;
+}
+
+@media (min-width: 900px) {
+  .soloGrande {
+    display: grid;
+  }
+
+  .soloCelular {
+    display: none;
+  }
+}
+
+/* Lado del formulario */
 
 .lado {
   display: grid;
   align-content: start;
   justify-items: center;
-  padding: 0 var(--margen) 40px;
-  margin-top: -44px;
+  padding: 0 var(--margen) 32px;
+  margin-top: -48px;
 }
 
 @media (min-width: 900px) {
@@ -61,13 +213,20 @@
 }
 
 .tarjeta {
+  position: relative;
   width: 100%;
   max-width: 440px;
-  padding: clamp(18px, 3vw, 28px);
-  border-radius: var(--radio);
+  padding: clamp(20px, 3vw, 30px);
+  border-radius: var(--radio-grande);
   background: var(--fondo);
   border: 1px solid var(--borde);
-  box-shadow: 0 12px 32px rgb(0 52 45 / 0.12);
+  box-shadow: var(--sombra-2);
+}
+
+@media (min-width: 900px) {
+  .tarjeta {
+    box-shadow: var(--sombra-1);
+  }
 }
 
 .pestanas {
@@ -75,7 +234,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
-  margin-bottom: 22px;
+  margin-bottom: 24px;
   border-radius: var(--radio-chico);
   background: var(--superficie-2);
 }
@@ -88,6 +247,9 @@
   color: var(--tinta-suave);
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .pestanas button[aria-selected="true"] {
@@ -103,12 +265,88 @@
 
 .formulario h2 {
   margin-bottom: 4px;
+  font-size: 24px;
 }
 
-.pin {
-  letter-spacing: 0.5em;
+.cedula {
   font-family: var(--letra-titulo);
-  font-weight: 700;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.cedula::placeholder {
+  color: color-mix(in oklab, var(--tinta-suave) 45%, transparent);
+  font-weight: 500;
+}
+
+/* PIN: un solo campo real, transparente, sobre cuatro casillas que muestran el avance. */
+.pin {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 60px);
+  gap: 10px;
+  width: max-content;
+}
+
+.pin input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+  cursor: text;
+}
+
+.casilla {
+  display: grid;
+  place-items: center;
+  height: 56px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  background: var(--fondo);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.casilla[data-llena]::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--principal);
+}
+
+.pin:focus-within .casilla[data-actual] {
+  border-color: var(--principal);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--principal) 25%, transparent);
+}
+
+/* Contraseña con botón para mostrarla. */
+.conBoton {
+  position: relative;
+}
+
+.conBoton input {
+  padding-right: 96px !important;
+}
+
+.conBoton button {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  translate: 0 -50%;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--superficie-2);
+  color: var(--principal);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .ayuda {
@@ -128,4 +366,12 @@
   width: 100%;
   min-height: 52px;
   font-size: 17px;
+}
+
+.pie {
+  max-width: 440px;
+  margin-top: 18px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--tinta-suave);
 }

@@ -1,0 +1,59 @@
+/* El billete: marco interior a 8 px, roseta en la esquina y microtexto en el borde inferior. */
+.billete {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--radio-grande);
+  padding: clamp(22px, 3.4vw, 36px);
+  padding-bottom: calc(clamp(22px, 3.4vw, 36px) + 10px);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(185 226 122 / 0.13), transparent 55%),
+    linear-gradient(160deg, var(--verde) 0%, var(--verde-hondo) 100%);
+  box-shadow: var(--sombra-2);
+}
+
+/* Marco fino, como el borde impreso de un billete. */
+.billete::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  z-index: -1;
+  border: 1px solid rgb(230 245 200 / 0.18);
+  border-radius: calc(var(--radio-grande) - 6px);
+  pointer-events: none;
+}
+
+.roseta {
+  position: absolute;
+  z-index: -1;
+  /* Medallón en la esquina inferior derecha, lejos de las cifras. */
+  width: 480px;
+  right: -150px;
+  bottom: -190px;
+  color: var(--lima-fuerte);
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.microtexto {
+  position: absolute;
+  z-index: -1;
+  left: 22px;
+  right: 22px;
+  bottom: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 6.5px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--lima);
+  opacity: 0.32;
+  user-select: none;
+}
+
+.contenido {
+  display: grid;
+  gap: inherit;
+  align-content: start;
+}

@@ -34,10 +34,11 @@
 }
 
 .total {
-  font-size: clamp(44px, 9vw, 76px);
-  font-weight: 700;
-  line-height: 1;
-  margin-bottom: 6px;
+  font-size: clamp(46px, 9vw, 84px);
+  font-weight: 750;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  margin-bottom: 8px;
 }
 
 .vacio {
@@ -47,7 +48,7 @@
 .cifras {
   margin: 6px 0 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
   gap: 14px 20px;
   padding-top: 16px;
   border-top: 1px solid rgb(230 245 200 / 0.2);
@@ -58,7 +59,9 @@
   color: var(--tinta-suave);
 }
 
+/* La fecha puede partirse en dos líneas; los montos no, porque usan espacio duro. */
 .cifras dd {
+  white-space: normal;
   margin: 2px 0 0;
   font-size: 22px;
   font-weight: 650;
@@ -88,16 +91,6 @@
   color: var(--lima);
 }
 
-.acciones :global(.boton-secundario) {
-  background: transparent;
-  color: var(--lima);
-  border-color: rgb(230 245 200 / 0.35);
-}
-
-.acciones :global(.boton-secundario):hover {
-  background: rgb(255 255 255 / 0.08);
-}
-
 /* Formulario */
 
 .columnaFormulario {
@@ -111,18 +104,40 @@
   }
 }
 
+/* Celular: al bajar al formulario, el resultado sigue a la vista en una franja verde. */
 .barraFija {
   position: sticky;
-  top: 0;
+  top: 8px;
   z-index: 5;
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 12px;
-  margin: 0 calc(-1 * var(--margen)) 12px;
-  padding: 10px var(--margen);
-  background: var(--verde-hondo);
+  margin-bottom: 12px;
+  padding: 10px 16px;
+  border-radius: var(--radio);
+  background: linear-gradient(160deg, var(--verde), var(--verde-hondo));
+  box-shadow: var(--sombra-2);
+  color: #ffffff;
+}
+
+.barraFija > span {
+  display: grid;
+}
+
+.barraFija > span:last-child {
+  text-align: right;
+}
+
+.barraFija small {
+  font-size: 12px;
+  color: #b8d4c8;
+}
+
+.barraFija b {
+  font-size: 18px;
+  font-weight: 700;
   color: var(--lima);
-  font-weight: 650;
 }
 
 @media (min-width: 900px) {
@@ -306,10 +321,16 @@
 
 /* Calendario */
 
+/* Calendario como libreta de cobro: renglones finos sobre papel, margen a la izquierda. */
 .calendario {
   grid-area: calendario;
   display: grid;
-  gap: 12px;
+  gap: 4px;
+  padding: 18px 12px 8px;
+}
+
+.calendario h2 {
+  padding-left: calc(clamp(36px, 5vw, 48px) - 4px);
 }
 
 .calendario table {
@@ -324,13 +345,27 @@
   color: var(--tinta-suave);
   text-align: left;
   padding: 8px;
-  border-bottom: 1px solid var(--borde);
+  border-bottom: 1px solid var(--renglon);
 }
 
 .calendario td {
   padding: 11px 8px;
-  border-bottom: 1px solid var(--borde);
+  border-bottom: 1px solid var(--renglon);
   white-space: nowrap;
+}
+
+.calendario tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.calendario tbody tr:hover td {
+  background: color-mix(in oklab, var(--lima) 30%, transparent);
+}
+
+.calendario th:first-child,
+.calendario td:first-child {
+  width: calc(clamp(36px, 5vw, 48px) - 12px);
+  text-align: center;
 }
 
 .calendario th:nth-child(n + 3),
@@ -340,15 +375,34 @@
 
 .calendario td:first-child {
   color: var(--tinta-suave);
-  width: 2.5em;
+  font-size: 13px;
 }
 
 .calendario td:nth-child(3) {
-  font-weight: 600;
+  font-family: var(--letra-titulo);
+  font-weight: 650;
 }
 
 .calendario td:last-child {
   color: var(--tinta-suave);
+}
+
+/* Saldo con su barra: muestra cuánto falta frente al total. */
+.saldo {
+  display: inline-grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+.saldo i {
+  width: 72px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--capital) var(--saldo),
+    var(--superficie-2) var(--saldo)
+  );
 }
 
 @media (max-width: 600px) {

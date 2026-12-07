@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { ingresarAdministrador, ingresarCliente } from "./acciones-ingreso";
 import {
+  cedulaAlEditar,
   validarCedula,
   validarContrasena,
   validarCorreo,
@@ -16,18 +17,26 @@ type Perfil = "cliente" | "admin";
 const primerError = (...r: ResultadoValidacion<string>[]) =>
   r.find((x): x is { ok: false; error: string } => !x.ok)?.error ?? null;
 
+/** En el PIN las casillas se llenan en orden: el cursor (invisible) siempre va al final. */
+function cursorAlFinal(e: React.SyntheticEvent<HTMLInputElement>) {
+  const campo = e.currentTarget;
+  campo.setSelectionRange(campo.value.length, campo.value.length);
+}
+
 export default function Ingreso() {
   const [perfil, setPerfil] = useState<Perfil>("cliente");
   const [cedula, setCedula] = useState("");
   const [pin, setPin] = useState("");
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
+  const [verClave, setVerClave] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enviando, startTransition] = useTransition();
 
   function cambiarPerfil(p: Perfil) {
     setPerfil(p);
     setError(null);
+    setVerClave(false);
   }
 
   function enviar(e: React.FormEvent) {
@@ -93,25 +102,50 @@ export default function Ingreso() {
               <label htmlFor="cedula">Número de cédula</label>
               <input
                 id="cedula"
+                className={estilos.cedula}
                 inputMode="numeric"
                 autoComplete="username"
+                placeholder="1.053.456.789"
                 value={cedula}
-                onChange={(e) => setCedula(e.target.value)}
+                onChange={(e) =>
+                  setCedula(
+                    cedulaAlEditar(
+                      cedula,
+                      e.target.value,
+                      e.target.selectionStart ?? e.target.value.length,
+                      (e.nativeEvent as InputEvent).inputType === "deleteContentForward",
+                    ),
+                  )
+                }
               />
             </div>
             <div className="campo">
               <label htmlFor="pin">PIN de 4 números</label>
-              <input
-                id="pin"
-                className={estilos.pin}
-                type="password"
-                inputMode="numeric"
-                autoComplete="current-password"
-                maxLength={4}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-              />
-              <p className={estilos.ayuda}>Son los últimos 4 números de tu cédula.</p>
+              <div className={estilos.pin}>
+                <input
+                  id="pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="current-password"
+                  aria-describedby="ayuda-pin"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  onFocus={cursorAlFinal}
+                  onClick={cursorAlFinal}
+                />
+                {[0, 1, 2, 3].map((i) => (
+                  <span
+                    key={i}
+                    className={estilos.casilla}
+                    data-llena={i < pin.length || undefined}
+                    data-actual={i === Math.min(pin.length, 3) || undefined}
+                    aria-hidden="true"
+                  />
+                ))}
+              </div>
+              <p id="ayuda-pin" className={estilos.ayuda}>
+                Son los últimos 4 números de tu cédula.
+              </p>
             </div>
           </>
         ) : (
@@ -133,13 +167,23 @@ export default function Ingreso() {
             </div>
             <div className="campo">
               <label htmlFor="clave">Contraseña</label>
-              <input
-                id="clave"
-                type="password"
-                autoComplete="current-password"
-                value={clave}
-                onChange={(e) => setClave(e.target.value)}
-              />
+              <div className={estilos.conBoton}>
+                <input
+                  id="clave"
+                  type={verClave ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={clave}
+                  onChange={(e) => setClave(e.target.value)}
+                />
+                <button
+                  type="button"
+                  aria-pressed={verClave}
+                  aria-controls="clave"
+                  onClick={() => setVerClave((v) => !v)}
+                >
+                  {verClave ? "Ocultar" : "Mostrar"}
+                </button>
+              </div>
             </div>
           </>
         )}

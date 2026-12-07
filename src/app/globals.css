@@ -1,6 +1,9 @@
 /* Préstamos JE · sistema de diseño (T-09)
    VOZ     trabajo: herramienta de dinero, sobria y exacta
    IDEA    el billete y la libreta de cobro: verde profundo, cifras grandes, renglones finos
+   FIRMA   el billete (components/billete): marco fino, roseta de guilloché y microtexto; solo
+           para el resultado principal de cada pantalla. Lo demás queda sobrio.
+   LIBRETA tablas de cuotas como renglones de cuaderno sobre papel
    IMAGEN  el resultado del préstamo dibujado en grande (capital frente a interés)
    COLOR   verde billete dominante, lima de apoyo, coral solo para mora y errores
    TIPO    Inter Tight (títulos y cifras) + Inter (texto)
@@ -26,10 +29,17 @@
   --interes: #b9e27a;
   --error-fondo: light-dark(#fff0ed, #3a1712);
   --error-tinta: light-dark(#9c2a17, #ffb4a6);
+  --papel: light-dark(#fafbf5, #0a201b);
+  --renglon: light-dark(#e2eae4, #1b3a32);
+  --margen-libreta: light-dark(#c9e3a3, #2f5a3e);
+
+  --sombra-1: 0 1px 2px rgb(0 52 45 / 0.06), 0 2px 8px rgb(0 52 45 / 0.05);
+  --sombra-2: 0 2px 6px rgb(0 52 45 / 0.1), 0 18px 40px -12px rgb(0 52 45 / 0.35);
 
   --letra-titulo: "Inter Tight Variable", "Inter Variable", system-ui, sans-serif;
   --letra-texto: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
+  --radio-grande: 22px;
   --radio: 14px;
   --radio-chico: 10px;
   --ancho: 1180px;
@@ -190,6 +200,16 @@ select {
   background: #ffffff;
 }
 
+.bloque-verde .boton-secundario {
+  background: rgb(0 52 45 / 0.7);
+  color: var(--lima);
+  border-color: rgb(230 245 200 / 0.35);
+}
+
+.bloque-verde .boton-secundario:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
 /* Campos de formulario */
 .campo {
   display: grid;
@@ -228,6 +248,25 @@ select {
   padding: clamp(16px, 2.4vw, 24px);
 }
 
+/* Libreta de cobro: papel con renglones finos y la línea de margen a la izquierda. */
+.libreta {
+  position: relative;
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra-1);
+  overflow: hidden;
+}
+
+.libreta::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 clamp(36px, 5vw, 48px);
+  width: 2px;
+  background: var(--margen-libreta);
+  pointer-events: none;
+}
+
 .aviso-error {
   padding: 12px 14px;
   border-radius: var(--radio-chico);
@@ -240,6 +279,34 @@ select {
   overflow-x: auto;
 }
 
+/* Movimiento: solo responde a lo que hace la persona (una cifra que cambia) y un único dibujo de
+   la roseta al cargar el ingreso. */
+@keyframes cifra-entra {
+  from {
+    opacity: 0.25;
+    translate: 0 0.12em;
+  }
+}
+
+.cifra-cambia {
+  display: inline-block;
+  animation: cifra-entra 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes trazo-dibuja {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+svg[data-dibujar] path {
+  stroke-dasharray: 1;
+  animation: trazo-dibuja 2.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -247,4 +314,17 @@ select {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Texto solo para lectores de pantalla. */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }

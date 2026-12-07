@@ -37,3 +37,34 @@ export function validarContrasena(texto: string): ResultadoValidacion<string> {
   if (texto.length === 0) return { ok: false, error: "Escribe tu contraseña." };
   return { ok: true, valor: texto };
 }
+
+/**
+ * Formato de la cédula mientras se escribe (T-09): deja solo los dígitos ASCII y los agrupa de a
+ * tres con puntos desde la derecha ("1053456789" → "1.053.456.789"). Conserva los ceros a la
+ * izquierda; `validarCedula` acepta el resultado tal cual.
+ */
+export function formatearCedula(texto: string): string {
+  const digitos = texto.replace(/[^0-9]/g, "");
+  return digitos.replace(/\B(?=(\d{3})+$)/g, ".");
+}
+
+/**
+ * Nuevo valor de la cédula tras una edición en el campo. Si la persona borró solo un punto
+ * (los dígitos no cambiaron), se borra también el dígito vecino en la dirección del borrado:
+ * el de antes con retroceso y el de después con Supr. Si no, el punto volvería a aparecer y no se
+ * podría seguir borrando. `cursor` es la posición del cursor en `nuevo` tras la edición.
+ */
+export function cedulaAlEditar(
+  anterior: string,
+  nuevo: string,
+  cursor: number,
+  haciaAdelante = false,
+): string {
+  const digitos = (t: string) => t.replace(/[^0-9]/g, "");
+  if (nuevo.length < anterior.length && digitos(nuevo) === digitos(anterior)) {
+    const antes = digitos(nuevo.slice(0, cursor));
+    const despues = digitos(nuevo.slice(cursor));
+    return formatearCedula(haciaAdelante ? antes + despues.slice(1) : antes.slice(0, -1) + despues);
+  }
+  return formatearCedula(nuevo);
+}

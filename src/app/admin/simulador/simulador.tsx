@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Billete } from "@/components/billete";
 import { Composicion } from "@/components/composicion";
 import {
   calcularPrestamo,
@@ -125,18 +126,24 @@ export default function Simulador() {
 
   return (
     <div className={estilos.simulador}>
-      <section className={`bloque-verde ${estilos.resultado}`} aria-label="Resultado">
+      <Billete etiqueta="Resultado" className={estilos.resultado}>
         <p className={estilos.etiqueta}>Total a pagar</p>
         {calculo ? (
           <>
             <p className={`cifra ${estilos.total}`} aria-live="polite">
-              {formatearPesos(calculo.total)}
+              <span key={calculo.total} className="cifra-cambia">
+                {formatearPesos(calculo.total)}
+              </span>
             </p>
             <Composicion capital={calculo.capital} interes={calculo.interes} />
             <dl className={estilos.cifras}>
               <div>
                 <dt>Cuota {NOMBRE_FRECUENCIA[frecuencia].toLowerCase()}</dt>
-                <dd className="cifra">{formatearPesos(calculo.valorCuota)}</dd>
+                <dd className="cifra">
+                  <span key={calculo.valorCuota} className="cifra-cambia">
+                    {formatearPesos(calculo.valorCuota)}
+                  </span>
+                </dd>
               </div>
               <div>
                 <dt>Número de cuotas</dt>
@@ -183,15 +190,19 @@ export default function Simulador() {
             </p>
           </>
         )}
-      </section>
+      </Billete>
 
       <div className={estilos.columnaFormulario}>
         <div className={estilos.barraFija} aria-hidden="true">
           {calculo ? (
             <>
-              <span className="cifra">{formatearPesos(calculo.total)}</span>
-              <span className="cifra">
-                {calculo.numeroCuotas} × {formatearPesos(calculo.valorCuota)}
+              <span>
+                <small>Total</small>
+                <b className="cifra">{formatearPesos(calculo.total)}</b>
+              </span>
+              <span>
+                <small>{calculo.numeroCuotas} cuotas de</small>
+                <b className="cifra">{formatearPesos(calculo.valorCuota)}</b>
               </span>
             </>
           ) : (
@@ -296,8 +307,8 @@ export default function Simulador() {
         </form>
       </div>
 
-      {cuotas.length > 0 && (
-        <section className={estilos.calendario} aria-labelledby="titulo-calendario">
+      {calculo && cuotas.length > 0 && (
+        <section className={`libreta ${estilos.calendario}`} aria-labelledby="titulo-calendario">
           <h2 id="titulo-calendario">Calendario de pagos</h2>
           <div className="desplazable">
             <table>
@@ -315,7 +326,19 @@ export default function Simulador() {
                     <td>{c.numero}</td>
                     <td>{formatearFecha(c.vence, FECHA_CORTA)}</td>
                     <td>{formatearPesos(c.valor)}</td>
-                    <td>{c.saldo === 0 ? "Pagado" : formatearPesos(c.saldo)}</td>
+                    <td>
+                      <span className={estilos.saldo}>
+                        {c.saldo === 0 ? "Pagado" : formatearPesos(c.saldo)}
+                        <i
+                          aria-hidden="true"
+                          style={
+                            {
+                              "--saldo": `${(c.saldo / calculo.total) * 100}%`,
+                            } as React.CSSProperties
+                          }
+                        />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
