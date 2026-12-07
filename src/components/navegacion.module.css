@@ -35,6 +35,28 @@
   box-sizing: content-box;
 }
 
+/* Cuántas personas hay que cobrar hoy (atrasados y de hoy). En celular, sobre el ícono. */
+.enlace {
+  position: relative;
+}
+
+.contador {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 8px);
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--coral);
+  color: #2b0b05;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 /* Pantalla grande: enlaces en la barra de marca. */
 @media (min-width: 900px) {
   .nav {
@@ -71,5 +93,9 @@
     background: none;
     padding: 0;
     width: 22px;
+  }
+
+  .contador {
+    position: static;
   }
 }

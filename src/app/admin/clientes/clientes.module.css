@@ -1,0 +1,151 @@
+/* Clientes (R-01): lista con buscador y formulario de alta. Celular primero (360 px); en PC la
+   lista se abre en dos columnas y el formulario en dos campos por fila. */
+
+.cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: clamp(20px, 3vw, 28px);
+}
+
+.cabeza :global(.encabezado-pagina) {
+  margin-bottom: 0;
+}
+
+@media (max-width: 599px) {
+  .nuevo {
+    width: 100%;
+  }
+}
+
+/* Lista */
+
+.buscador {
+  margin-bottom: 8px;
+}
+
+.cuenta {
+  margin-bottom: 12px;
+  color: var(--tinta-suave);
+  font-size: 0.9rem;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+@media (min-width: 900px) {
+  .lista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  box-shadow: var(--sombra-1);
+}
+
+.persona {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.persona b {
+  overflow-wrap: anywhere;
+}
+
+.persona > span {
+  color: var(--tinta-suave);
+  font-size: 0.92rem;
+}
+
+.llamar {
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.vacio {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+
+/* Formulario */
+
+.formulario {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  max-width: 760px;
+}
+
+@media (min-width: 900px) {
+  .formulario {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+
+  .formulario > :global(.aviso-error),
+  .formulario > .acciones {
+    grid-column: 1 / -1;
+  }
+}
+
+.cedula {
+  font-family: var(--letra-titulo);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.ayuda {
+  color: var(--tinta-suave);
+  font-size: 0.88rem;
+}
+
+.error {
+  color: var(--error-tinta);
+  font-weight: 500;
+  font-size: 0.92rem;
+}
+
+.formulario input[aria-invalid="true"] {
+  border-color: var(--error-tinta);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 599px) {
+  .acciones > * {
+    flex: 1 1 100%;
+  }
+}
+
+.creado {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+}
+
+.creado p {
+  max-width: 60ch;
+}

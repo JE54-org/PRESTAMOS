@@ -2,10 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { cobrosPendientesHoy } from "@/lib/cobros";
 import estilos from "./navegacion.module.css";
+import { useCobros } from "./use-cobros";
 
 const ICONOS = {
   inicio: <path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />,
+  clientes: (
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M15.5 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.8c1.6.6 2.6 2.2 3 4.7" />
+    </>
+  ),
   simulador: (
     <>
       <rect x="5" y="3" width="14" height="18" rx="2.5" />
@@ -16,11 +24,14 @@ const ICONOS = {
 
 const SECCIONES = [
   { ruta: "/admin", nombre: "Panel", icono: ICONOS.inicio },
+  { ruta: "/admin/clientes", nombre: "Clientes", icono: ICONOS.clientes },
   { ruta: "/admin/simulador", nombre: "Simulador", icono: ICONOS.simulador },
 ];
 
 export default function Navegacion() {
   const ruta = usePathname();
+  const datos = useCobros();
+  const pendientes = datos ? cobrosPendientesHoy(datos.alertas) : 0;
 
   return (
     <nav className={estilos.nav} aria-label="Secciones">
@@ -47,6 +58,12 @@ export default function Navegacion() {
               {s.icono}
             </svg>
             {s.nombre}
+            {s.ruta === "/admin" && pendientes > 0 && (
+              <span className={estilos.contador}>
+                {pendientes}
+                <span className="solo-lector"> por cobrar hoy</span>
+              </span>
+            )}
           </Link>
         );
       })}

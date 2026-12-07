@@ -1,3 +1,129 @@
+/* Panel: cabecera con la fecha, franja de totales tipo renglón, billete de ejemplo y columna
+   con el tarifario. */
+
+.cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: clamp(20px, 3vw, 28px);
+}
+
+.cabeza :global(.encabezado-pagina) {
+  margin-bottom: 0;
+}
+
+.fecha {
+  min-height: 1.55em;
+}
+
+.atajos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 599px) {
+  .atajos {
+    width: 100%;
+  }
+
+  /* Uno al lado del otro si caben en una línea; si no, cada uno ocupa toda la fila. */
+  .atajos > * {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+}
+
+/* Totales: una sola franja dividida, no cuatro tarjetas. */
+.cartera {
+  margin-bottom: 20px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  box-shadow: var(--sombra-1);
+}
+
+.totales {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 760px) {
+  .totales {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.totales > div {
+  display: grid;
+  gap: 6px;
+  padding: clamp(14px, 2vw, 20px);
+  border-bottom: 1px solid var(--renglon);
+}
+
+.totales > div:nth-child(odd) {
+  border-right: 1px solid var(--renglon);
+}
+
+@media (min-width: 760px) {
+  .totales > div {
+    border-bottom: 0;
+  }
+
+  .totales > div:not(:last-child) {
+    border-right: 1px solid var(--renglon);
+  }
+}
+
+.totales dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.totales dt::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--principal);
+}
+
+.totales [data-mora] dt::before {
+  background: var(--coral);
+}
+
+.totales dd {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.totales dd :global(.cifra) {
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 700;
+  color: color-mix(in oklab, var(--tinta-suave) 55%, transparent);
+}
+
+.totales small {
+  font-size: 13px;
+  color: var(--tinta-suave);
+}
+
+.notaCartera {
+  padding: 10px clamp(14px, 2vw, 20px);
+  font-size: 14px;
+  color: var(--tinta-suave);
+  background: var(--superficie);
+  border-radius: 0 0 var(--radio) var(--radio);
+}
+
+/* Rejilla principal */
 .rejilla {
   display: grid;
   gap: 20px;
@@ -6,18 +132,13 @@
 @media (min-width: 900px) {
   .rejilla {
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-    align-items: stretch;
+    align-items: start;
   }
 }
 
 .ejemplo {
   display: grid;
   gap: 18px;
-  align-content: start;
-}
-
-.ejemplo :global(.boton) {
-  justify-self: start;
 }
 
 .etiqueta {
@@ -27,13 +148,14 @@
 
 .total {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
 .total :global(.cifra) {
-  font-size: clamp(44px, 8vw, 72px);
-  font-weight: 700;
-  line-height: 1;
+  font-size: clamp(48px, 8.5vw, 84px);
+  font-weight: 750;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
 }
 
 .total small {
@@ -57,6 +179,11 @@
 
 .cuotas span {
   color: var(--tinta-suave);
+}
+
+.lateral {
+  display: grid;
+  gap: 20px;
 }
 
 .condiciones {
