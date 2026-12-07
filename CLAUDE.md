@@ -26,7 +26,7 @@ Plataforma web instalable para administrar una cartera de préstamos de dinero: 
 - Pruebas: `npm test`
 - Lint y formato: `npm run lint` y `npm run format:check` (corregir formato: `npm run format`)
 - Tipos: `npm run typecheck`
-- Base de datos local (Docker): `npm run db:iniciar` · `npm run db:reiniciar` (migraciones + datos de prueba) · `npm run db:probar` (pgTAP) · `npm run db:parar`
+- Base de datos local (Docker): `npm run db:iniciar` · `npm run db:reiniciar` (migraciones + datos de prueba) · `npm run db:probar` (pgTAP) · `npm run db:parar` · `npm run db:admin` (crea el administrador local con los datos de `.env.local`; `-- --simulacro` para ver qué haría)
 
 ## Definición de terminado
 - Pruebas según `Docs/pruebas.md`, con la tabla requisito → prueba al día; lint y formato en verde.

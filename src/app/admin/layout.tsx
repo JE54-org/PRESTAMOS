@@ -1,20 +1,37 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { salir } from "@/app/acciones-ingreso";
 import { Marca } from "@/components/marca";
 import Navegacion from "@/components/navegacion";
+import { requerirAdministrador } from "@/lib/servidor/sesion";
 import estilos from "./layout.module.css";
+
+/**
+ * Si no hay administrador, vuelve al ingreso (R-12). Corre en paralelo con las páginas y no
+ * protege su contenido: cada lectura de datos y acción de /admin usa la capa de acceso.
+ */
+async function SoloAdministrador() {
+  await requerirAdministrador();
+  return null;
+}
 
 export default function LayoutAdmin({ children }: LayoutProps<"/admin">) {
   return (
     <>
+      <Suspense fallback={null}>
+        <SoloAdministrador />
+      </Suspense>
       <header className={estilos.barra}>
         <div className={estilos.interior}>
           <Link href="/admin" className={estilos.inicio} aria-label="Préstamos JE, panel">
             <Marca />
           </Link>
           <Navegacion />
-          <Link href="/" className={estilos.salir}>
-            Salir
-          </Link>
+          <form action={salir}>
+            <button type="submit" className={estilos.salir}>
+              Salir
+            </button>
+          </form>
         </div>
       </header>
       {children}

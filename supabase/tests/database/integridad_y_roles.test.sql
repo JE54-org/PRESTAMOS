@@ -180,10 +180,14 @@ select is((select rol::text from perfiles where id = '00000000-0000-4000-a000-00
   'R-12: el cobrador no puede cambiarse a administrador');
 
 -- Administrador: gestiona la cartera, pero no toca credenciales ------------------------------------
+-- Total real de perfiles (la base local puede tener el administrador de `npm run db:admin`).
+create temp table total_perfiles as select count(*)::int as n from public.perfiles;
+grant select on total_perfiles to authenticated;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-4000-a000-000000000011", "role": "authenticated"}';
 select is((select count(*)::int from public.prestamos), 6, 'R-12: el administrador ve todos los préstamos (5 del seed + 1 de esta prueba)');
-select is((select count(*)::int from public.perfiles), 2, 'R-12: el administrador ve todos los perfiles');
+select is((select count(*)::int from public.perfiles), (select n from total_perfiles),
+  'R-12: el administrador ve todos los perfiles');
 select lives_ok(
   $$insert into public.clientes (id, cedula, nombre, telefono, direccion, barrio)
     values ('00000000-0000-4000-8000-0000000000e3', '55556666', 'Alta por admin', '300', 'Calle', 'Barrio')$$,

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { ingresarAdministrador, ingresarCliente } from "./acciones-ingreso";
 import {
   validarCedula,
   validarContrasena,
@@ -23,12 +23,11 @@ export default function Ingreso() {
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [enviado, setEnviado] = useState(false);
+  const [enviando, startTransition] = useTransition();
 
   function cambiarPerfil(p: Perfil) {
     setPerfil(p);
     setError(null);
-    setEnviado(false);
   }
 
   function enviar(e: React.FormEvent) {
@@ -38,7 +37,15 @@ export default function Ingreso() {
         ? primerError(validarCedula(cedula), validarPin(pin))
         : primerError(validarCorreo(correo), validarContrasena(clave));
     setError(fallo);
-    setEnviado(fallo === null);
+    if (fallo !== null) return;
+    // Si entra, la acción redirige; si no, devuelve el mensaje para mostrar.
+    startTransition(async () => {
+      const r =
+        perfil === "cliente"
+          ? await ingresarCliente(cedula, pin)
+          : await ingresarAdministrador(correo, clave);
+      setError(r.error);
+    });
   }
 
   return (
@@ -142,22 +149,14 @@ export default function Ingreso() {
             {error}
           </p>
         )}
-        {enviado && (
-          <p className={estilos.pendiente} role="status">
-            El ingreso todavía no está activo: se conecta con la base de datos en la próxima
-            entrega.
-          </p>
-        )}
-
-        <button type="submit" className={`boton ${estilos.entrar}`}>
-          Entrar
+        <button
+          type="submit"
+          className={`boton ${estilos.entrar}`}
+          disabled={enviando}
+          aria-busy={enviando}
+        >
+          {enviando ? "Entrando…" : "Entrar"}
         </button>
-
-        {perfil === "admin" && process.env.NODE_ENV === "development" && (
-          <p className={estilos.ayuda}>
-            Mientras tanto, en tu equipo: <Link href="/admin">abrir el panel sin ingreso</Link>.
-          </p>
-        )}
       </form>
     </div>
   );

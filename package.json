@@ -16,11 +16,14 @@
     "db:reiniciar": "supabase db reset",
     "db:probar": "supabase test db",
     "db:parar": "supabase stop",
-    "db:estado": "supabase status"
+    "db:estado": "supabase status",
+    "db:admin": "node --env-file=.env.local scripts/crear-admin.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.1",
     "@fontsource-variable/inter-tight": "5.3.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

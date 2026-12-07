@@ -27,8 +27,12 @@
   padding: 0 12px;
   border-radius: var(--radio-chico);
   color: var(--lima);
+  font: inherit;
   font-weight: 600;
   text-decoration: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
 .salir:hover {
