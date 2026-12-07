@@ -1,0 +1,295 @@
+/**
+ * Caja y resumen financiero de la cartera (R-14). Funciones puras, pesos enteros.
+ *
+ * Reglas (ver Docs/decisiones.md, T-12):
+ * - La caja empieza el día del primer movimiento (el primer ingreso del prestamista). Lo prestado
+ *   antes de ese día es capital que ya estaba invertido ("capital previo"): no sale de la caja. Los
+ *   abonos de antes de ese día tampoco entran: ya están dentro del primer ingreso. Desde ese día,
+ *   lo prestado resta y lo abonado suma. La vista `ciclos_caja` dice qué pasó por la caja.
+ * - Disponible para prestar = ingresos − retiros − lo prestado desde que abrió la caja + lo abonado
+ *   desde que abrió la caja.
+ * - Cada abono se reparte entre capital e interés en la proporción del ciclo: la parte de capital
+ *   es abono × (capital real del ciclo / total del ciclo). El capital real es el dinero que de
+ *   verdad salió de la caja y no ha vuelto: en el ciclo 1 el capital; en una renovación, el capital
+ *   real que quedaba más lo entregado. Así el interés que se "rueda" a una renovación no se cuenta
+ *   como capital. Si el ciclo se paga completo, se recupera todo su capital real (sin redondeos).
+ * - Capital en la calle = capital real que queda en los préstamos activos.
+ * - Por cobrar = saldo del ciclo vigente de los préstamos activos.
+ * - Total sin ganancia = disponible + capital en la calle; total con ganancia = disponible + por
+ *   cobrar.
+ * - Ganancia esperada = cobrado + por cobrar − entregado; ganancia cobrada = cobrado − capital
+ *   recuperado. Rentabilidad = ganancia / dinero entregado (esperada y ya ganada). La ganancia es
+ *   solo lo que dejan los préstamos (todos, de antes o después de abrir la caja); los ingresos del
+ *   prestamista son capital, no ganancia.
+ * - Los préstamos anulados no cuentan (fueron un error). Un préstamo "pagado" ya no tiene nada por
+ *   cobrar ni capital en la calle, aunque le faltara plata: ese capital perdido baja la ganancia
+ *   esperada y también la cobrada.
+ */
+
+import { leerFechaIso } from "./fechas";
+import { ErrorPrestamo, formatearPesos, leerPesos } from "./prestamo";
+
+export type EstadoPrestamoCaja = "activo" | "pagado" | "anulado";
+
+/** Un ciclo de un préstamo, como lo da la vista `ciclos_caja`. */
+export interface CicloCaja {
+  prestamoId: string;
+  estado: EstadoPrestamoCaja;
+  ciclo: number;
+  /** Total del ciclo (suma de sus cuotas). */
+  total: number;
+  /** Lo abonado en este ciclo. */
+  abonado: number;
+  /** Dinero que se entregó al empezar el ciclo; null si no quedó registrado. */
+  entregado: number | null;
+  /** El ciclo empezó con la caja abierta (su dinero salió de la caja). */
+  enCaja: boolean;
+  /** Lo abonado en este ciclo desde el día en que abrió la caja (entró a la caja). */
+  abonadoEnCaja: number;
+}
+
+export type TipoMovimiento = "ingreso" | "retiro";
+
+export interface MovimientoCaja {
+  tipo: TipoMovimiento;
+  valor: number;
+}
+
+export interface ResumenCaja {
+  ingresos: number;
+  retiros: number;
+  /** Dinero entregado en préstamos (capitales y lo entregado en renovaciones), de siempre. */
+  entregado: number;
+  /** Lo entregado antes de abrir la caja: capital que ya estaba invertido. */
+  capitalPrevio: number;
+  /** Lo prestado desde que abrió la caja (salió de ella). */
+  prestadoEnCaja: number;
+  /** Lo abonado desde que abrió la caja (entró a ella). */
+  cobradoEnCaja: number;
+  /** Abonos recibidos. */
+  cobrado: number;
+  /** Efectivo disponible para prestar (puede ser negativo si falta registrar ingresos). */
+  disponible: number;
+  porCobrar: number;
+  capitalEnCalle: number;
+  interesPorCobrar: number;
+  totalSinGanancia: number;
+  totalConGanancia: number;
+  gananciaEsperada: number;
+  gananciaCobrada: number;
+  /** Ganancia esperada / entregado (0,3 = 30 %); null si no se ha prestado nada. */
+  rentabilidadEsperada: number | null;
+  /** Ganancia cobrada / entregado; null si no se ha prestado nada. */
+  rentabilidadCobrada: number | null;
+  /** Préstamos activos. */
+  prestamosActivos: number;
+}
+
+/** Error en los datos de la caja; el mensaje se puede mostrar. */
+export class ErrorCaja extends Error {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = "ErrorCaja";
+  }
+}
+
+const esPesos = (n: number) => Number.isSafeInteger(n) && n >= 0;
+
+function revisarCiclo(c: CicloCaja): number {
+  if (
+    !esPesos(c.total) ||
+    c.total === 0 ||
+    !esPesos(c.abonado) ||
+    !esPesos(c.abonadoEnCaja) ||
+    c.abonadoEnCaja > c.abonado
+  ) {
+    throw new ErrorCaja(
+      `El ciclo ${c.ciclo} de un préstamo tiene valores que no son pesos enteros.`,
+    );
+  }
+  if (c.entregado === null || !esPesos(c.entregado)) {
+    throw new ErrorCaja(
+      `Falta el dinero entregado en el ciclo ${c.ciclo} de un préstamo; revisa su historial.`,
+    );
+  }
+  return c.entregado;
+}
+
+/** Resumen de la caja con los ciclos de todos los préstamos y los movimientos de dinero. */
+export function resumenCaja(ciclos: CicloCaja[], movimientos: MovimientoCaja[]): ResumenCaja {
+  let ingresos = 0;
+  let retiros = 0;
+  for (const m of movimientos) {
+    if (!esPesos(m.valor) || m.valor === 0) {
+      throw new ErrorCaja(
+        "Cada movimiento de caja debe ser un número entero de pesos mayor que cero.",
+      );
+    }
+    if (m.tipo === "ingreso") ingresos += m.valor;
+    else if (m.tipo === "retiro") retiros += m.valor;
+    else throw new ErrorCaja("Un movimiento de caja no es ingreso ni retiro.");
+  }
+
+  const porPrestamo = new Map<string, CicloCaja[]>();
+  for (const c of ciclos) {
+    if (c.estado === "anulado") continue;
+    const lista = porPrestamo.get(c.prestamoId) ?? [];
+    lista.push(c);
+    porPrestamo.set(c.prestamoId, lista);
+  }
+
+  let entregado = 0;
+  let capitalPrevio = 0;
+  /** Lo que salió de la caja (prestado desde que abrió) y lo que volvió a ella (abonos desde entonces). */
+  let salioDeCaja = 0;
+  let volvioACaja = 0;
+  let cobrado = 0;
+  let recuperado = 0;
+  /** Capital que no volvió de préstamos cerrados como pagados con faltante (pérdida). */
+  let perdido = 0;
+  let porCobrar = 0;
+  let capitalEnCalle = 0;
+  let prestamosActivos = 0;
+
+  for (const lista of porPrestamo.values()) {
+    lista.sort((a, b) => a.ciclo - b.ciclo);
+    lista.forEach((c, i) => {
+      if (c.ciclo !== i + 1) {
+        throw new ErrorCaja(
+          "Los ciclos de un préstamo no van seguidos desde el 1; revisa su historial.",
+        );
+      }
+    });
+
+    let real = 0;
+    for (const c of lista) {
+      const salio = revisarCiclo(c);
+      entregado += salio;
+      if (c.enCaja) salioDeCaja += salio;
+      else capitalPrevio += salio;
+      real += salio;
+      cobrado += c.abonado;
+      volvioACaja += c.abonadoEnCaja;
+      const parte =
+        c.abonado >= c.total ? real : Math.min(real, Math.round((c.abonado * real) / c.total));
+      recuperado += parte;
+      real -= parte;
+    }
+
+    const vigente = lista[lista.length - 1];
+    if (vigente.estado === "activo") {
+      prestamosActivos += 1;
+      porCobrar += Math.max(0, vigente.total - vigente.abonado);
+      capitalEnCalle += real;
+    } else {
+      perdido += real;
+    }
+  }
+
+  const disponible = ingresos - retiros - salioDeCaja + volvioACaja;
+  const gananciaEsperada = cobrado + porCobrar - entregado;
+  // La pérdida baja también la ganancia cobrada: así ganancia cobrada + interés por cobrar =
+  // ganancia esperada, también con préstamos cerrados con faltante.
+  const gananciaCobrada = cobrado - recuperado - perdido;
+  return {
+    ingresos,
+    retiros,
+    entregado,
+    capitalPrevio,
+    prestadoEnCaja: salioDeCaja,
+    cobradoEnCaja: volvioACaja,
+    cobrado,
+    disponible,
+    porCobrar,
+    capitalEnCalle,
+    interesPorCobrar: porCobrar - capitalEnCalle,
+    totalSinGanancia: disponible + capitalEnCalle,
+    totalConGanancia: disponible + porCobrar,
+    gananciaEsperada,
+    gananciaCobrada,
+    rentabilidadEsperada: entregado > 0 ? gananciaEsperada / entregado : null,
+    rentabilidadCobrada: entregado > 0 ? gananciaCobrada / entregado : null,
+    prestamosActivos,
+  };
+}
+
+/** Rentabilidad como texto: 0,3 → "30 %"; 0,1234 → "12,3 %". */
+export function formatearRentabilidad(valor: number | null): string {
+  if (valor === null) return "—";
+  // Redondeado a un decimal; "+ 0" evita mostrar "-0 %" con una pérdida muy pequeña.
+  const porcentaje = Math.round(valor * 1000) / 10 + 0;
+  return `${porcentaje.toLocaleString("es-CO", { maximumFractionDigits: 1 })} %`;
+}
+
+export interface FormularioMovimiento {
+  tipo: string;
+  monto: string;
+  fecha: string;
+  nota: string;
+}
+
+export type CampoMovimiento = keyof FormularioMovimiento;
+
+export type ErroresMovimiento = Partial<Record<CampoMovimiento, string>>;
+
+export interface MovimientoNuevo {
+  tipo: TipoMovimiento;
+  valor: number;
+  fecha: string;
+  nota: string | null;
+}
+
+/** Tope de un movimiento: protege de un cero de más (la base tiene el mismo límite). */
+export const MOVIMIENTO_MAXIMO = 1_000_000_000;
+
+/** Largo máximo de la nota de un movimiento (la base tiene el mismo límite). */
+export const NOTA_MAXIMA = 120;
+
+export type ResultadoMovimiento =
+  { ok: true; valor: MovimientoNuevo } | { ok: false; errores: ErroresMovimiento };
+
+/**
+ * Valida un ingreso o retiro. `hoy` es la fecha de hoy en Colombia (AAAA-MM-DD): la fecha puede
+ * ser de antes (dinero que se metió y no se había registrado) pero no futura.
+ */
+export function validarMovimiento(entrada: FormularioMovimiento, hoy: string): ResultadoMovimiento {
+  const errores: ErroresMovimiento = {};
+
+  const tipo = entrada.tipo as TipoMovimiento;
+  if (tipo !== "ingreso" && tipo !== "retiro") errores.tipo = "Elige si es un ingreso o un retiro.";
+
+  let valor = 0;
+  if (entrada.monto.trim() === "") {
+    errores.monto = "Escribe el monto.";
+  } else {
+    try {
+      valor = leerPesos(entrada.monto);
+      if (valor <= 0) errores.monto = "El monto debe ser mayor que cero.";
+      else if (valor > MOVIMIENTO_MAXIMO) {
+        errores.monto = `El monto máximo es ${formatearPesos(MOVIMIENTO_MAXIMO)}.`;
+      }
+    } catch (e) {
+      if (!(e instanceof ErrorPrestamo)) throw e;
+      errores.monto = e.message;
+    }
+  }
+
+  const fecha = entrada.fecha.trim();
+  if (!leerFechaIso(fecha)) errores.fecha = "Elige la fecha.";
+  else if (fecha > hoy) errores.fecha = "La fecha no puede ser después de hoy.";
+
+  const nota = entrada.nota.trim().replace(/\s+/g, " ");
+  if (nota.length > NOTA_MAXIMA) errores.nota = `La nota tiene máximo ${NOTA_MAXIMA} letras.`;
+
+  if (Object.keys(errores).length > 0) return { ok: false, errores };
+  return { ok: true, valor: { tipo, valor, fecha, nota: nota === "" ? null : nota } };
+}
+
+/** Lee el formulario de un movimiento; lo que no sea texto (o falte) cuenta como vacío. */
+export function leerFormularioMovimiento(formulario: FormData): FormularioMovimiento {
+  const leer = (campo: CampoMovimiento) => {
+    const v = formulario.get(campo);
+    return typeof v === "string" ? v : "";
+  };
+  return { tipo: leer("tipo"), monto: leer("monto"), fecha: leer("fecha"), nota: leer("nota") };
+}

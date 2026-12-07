@@ -1,3 +1,4 @@
+import { disponibleEnCaja } from "@/lib/servidor/caja";
 import { FormularioCliente } from "./formulario-cliente";
 
 export const metadata = { title: "Nuevo cliente" };
@@ -12,7 +13,8 @@ export default function NuevoCliente() {
           préstamo en el mismo paso.
         </p>
       </header>
-      <FormularioCliente />
+      {/* Sin await: el formulario se muestra ya y el aviso de caja llega después (use + Suspense). */}
+      <FormularioCliente disponible={disponibleEnCaja()} />
     </main>
   );
 }

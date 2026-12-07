@@ -1,0 +1,73 @@
+# Traspaso: estado del proyecto y cómo seguir
+
+Última actualización: 2026-12-07 (tras T-07b y T-12). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+
+La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
+
+## 1. Dónde está el código (ramas)
+
+Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene el esqueleto inicial; el responsable hace los merges en GitHub.
+
+| Rama | Contenido | ¿En GitHub? |
+|---|---|---|
+| `T-01/base-proyecto` → `T-02/motor-calculo` → `T-09/diseno-marca` → `T-05/base-datos` → `T-06/ingreso` | Base, motor de cálculo, identidad visual, base de datos, ingreso | Sí (`origin`) |
+| `T-07a/clientes` | Sobre T-06: commits T-03 (abonos y mora en el motor), T-09 (mejora visual), T-11 (alertas de cobro con datos de ejemplo) y T-07a (alta y lista de clientes) | **No** (solo local) |
+| `T-07b/cliente-con-prestamo` | Sobre T-07a: alta de cliente con su préstamo | **No** |
+| `T-12/caja` | Sobre T-07b: caja y resumen financiero (commit "T-12: caja y resumen financiero") | **No** |
+
+Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida.
+
+## 2. Qué se hizo en esta sesión (2026-12-07)
+
+### T-07b · Alta de cliente con su préstamo (R-01, R-02, R-03) — Hecha, con commit
+- `/admin/clientes/nuevo`: casilla **"Crear el préstamo ahora"** (marcada por defecto). Campos: monto, plazo (1–12), frecuencia, tasa (10 % editable), desembolso (hoy por defecto, nunca futuro). Resumen en vivo con el motor.
+- Todo se guarda en **una transacción**: función SQL `crear_cliente_con_prestamo`, que usa `crear_prestamo` (migración `supabase/migrations/20261207120000_alta_con_prestamo.sql`, `security invoker`: RLS exige administrador). La base rechaza cálculos distintos al motor, cuotas que no siguen la frecuencia y desembolsos futuros.
+- Archivos: `src/lib/nuevo-prestamo.ts` (validación), `src/app/admin/clientes/acciones.ts`, `src/lib/servidor/clientes.ts`, `src/app/admin/clientes/nuevo/formulario-cliente.tsx`.
+- **`crear_prestamo(cliente_id, …)` ya sirve para dar un préstamo a un cliente existente**: falta solo la pantalla.
+
+### T-12 · Caja y resumen financiero (R-14) — Hecha, con commit
+- Pantalla `/admin/caja` (en la navegación), tarjeta en el panel (`src/app/admin/tarjeta-caja.tsx`) y aviso no bloqueante al prestar más de lo disponible (en el alta de cliente).
+- **La caja empieza el día del primer ingreso** (decisión del responsable; un retiro solo no la abre): lo prestado antes es capital previo y no sale de la caja; los abonos de antes ya están en ese ingreso. Desde ese día, préstamos y renovaciones restan lo entregado y los abonos suman. La vista `ciclos_caja` da `desembolso`, `en_caja` y `abonado_en_caja`. Al guardar una renovación, el evento debe llevar también `desembolso` (fecha) para que los ciclos viejos sepan su fecha.
+- Cifras: disponible para prestar, total con ganancia, total sin ganancia, capital en la calle (invertido), por cobrar, rentabilidad esperada y ya ganada. Reglas exactas en el encabezado de `src/lib/caja.ts` y en `Docs/decisiones.md` (2026-12-07).
+- Base: migración `supabase/migrations/20261207160000_caja.sql`, con la tabla `movimientos_caja` (ingresos y retiros, sin update ni delete; un error se corrige con el movimiento contrario) y la vista `ciclos_caja` (total, abonado y entregado de cada ciclo de cada préstamo, `security_invoker`).
+- Archivos: `src/lib/caja.ts` (lógica pura), `src/lib/servidor/caja.ts` (lecturas y guardado), `src/app/admin/caja/` (página, formulario, acción).
+- **Ojo al leer tablas enteras:** PostgREST corta cada respuesta en 1000 filas sin avisar. Para totales de dinero, usar `leerTodas` de `src/lib/servidor/caja.ts`, que lee por páginas con conteo exacto y orden fijo, o sumar en SQL.
+- Estilos de campo compartidos en `src/components/campos.module.css` (alta de clientes y caja).
+
+## 3. Lo que falta (en orden sugerido)
+
+Cada tarea nueva se explica al responsable y espera su OK antes de construirla (reglas en `~/.claude/CLAUDE.md` y `CLAUDE.md`).
+
+1. **Resto de T-07 (R-04, R-06, R-10):**
+   - **Abono rápido desde el celular (< 30 s).** El motor ya está: `estadoPrestamo` y `validarAbono` en `src/lib/cartera.ts`. Falta una función SQL que guarde el abono **dentro de una transacción**, revalidando que no pase del saldo (dos abonos simultáneos), y la pantalla. Cuando existan abonos, la caja ya los cuenta.
+   - **Ficha del cliente** con sus préstamos y "Nuevo préstamo" para un cliente existente (usar `crear_prestamo`). Si se agrega `/admin/clientes/[id]`, envolver `<Navegacion />` en `<Suspense>` (ver propuestas del plan).
+   - **Renovación (T-04 + pantalla).** Capital nuevo = saldo + entregado. El evento `renovacion` debe guardar en `datos`: `ciclo`, `saldo_anterior`, `entregado`, `capital_nuevo` y `desembolso`. La vista `ciclos_caja` lee `entregado`, `ciclo` y `desembolso` de ahí (sin `desembolso`, usa el día en que se registró el evento). La renovación también debe actualizar `prestamos.desembolso` (la vista lo usa para el ciclo vigente) y avanzar `prestamos.ciclo`.
+2. **R-09, panel con datos reales:** la franja "Prestado / Cobrado / Por cobrar / En mora" del panel sigue vacía (`src/app/admin/page.tsx`). Puede usar `leerResumenCaja()` para lo prestado, lo cobrado y lo por cobrar, y `estadoPrestamo` para la mora.
+3. **T-11, alertas de cobro con datos reales:** hoy usan créditos de ejemplo (`src/lib/ejemplo-cobros.ts`, `src/components/use-cobros.ts`). En el plan sigue como "Pendiente" aunque el código está hecho; hay que conectarlo a la base y cerrarla formalmente.
+4. **T-10:** portal del cliente completo en `/mi-cuenta`.
+5. **R-11 (PWA)** y **T-08 (despliegue en Vercel)**: T-08 solo cuando el responsable lo diga.
+
+## 4. Decisiones pendientes del responsable
+
+- Límite hacia atrás de la fecha de desembolso (hoy no tiene; un año mal escrito deja todas las cuotas en mora). Ver propuestas del plan.
+- Cédulas con ceros a la izquierda ("0012345" y "12345" son clientes distintos).
+- Qué pasa en la caja si se anula un préstamo ya entregado. Hoy los anulados no cuentan.
+
+## 5. Problemas conocidos
+
+- En `npm run dev`, todas las rutas de `/admin` muestran "1 Issue": Next ve `Date.now()` durante el prerender. Es anterior a T-07b y `npm run build` pasa. Está en propuestas.
+- No hay herramienta de pruebas de componentes: las pantallas se prueban a mano o con Chromium sin interfaz (ver abajo).
+- **Nada se ha probado en un celular real ni en producción**, que todavía no existe.
+
+## 6. Cómo trabajar en local
+
+- Base: `npm run db:iniciar` (Docker). `npm run db:reiniciar` deja la base limpia con migraciones y datos **sintéticos** de `supabase/seed.sql` (5 préstamos, uno renovado). `npm run db:admin` crea el administrador con `ADMIN_CORREO` y `ADMIN_CONTRASENA` de `.env.local` (no versionado).
+- App: `npm run dev` en http://localhost:3000. A menudo el responsable ya lo tiene abierto: no levantar otro.
+- Verificar: `npm test`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npx supabase test db` (pgTAP) y `npm run build`. **Un comando pesado a la vez: el PC se cuelga.**
+- Migración nueva: archivo en `supabase/migrations/`, su vuelta atrás en `supabase/rollback/` y pruebas en `supabase/tests/database/`. Se prueba en local con `npx supabase migration up --local`; para bajarla, se ejecuta el script de rollback con `docker exec -i supabase_db_Prestamos psql -U postgres` y se borra su fila de `supabase_migrations.schema_migrations`; luego se vuelve a subir.
+- Pantallas en el navegador: se usó el Chromium que trae la caché de Playwright (`~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome --headless=new --remote-debugging-port=…`), manejado por DevTools (CDP) con un script de Node. El script ingresa con las variables de `.env.local` sin imprimirlas, llena formularios y toma capturas a 360, 390 y 1366 px, en claro y oscuro. También comprueba que no haya desborde horizontal ni objetivos de menos de 44 px. Los scripts quedaron en el scratchpad de la sesión, que no es durable: se rehacen así.
+- Datos de prueba creados a mano en la base local: se borran al terminar, con `WHERE` y diciendo contra qué base corre. Las cédulas `9000000x` y las notas "PRUEBA T-12" se usaron como marca.
+
+## 7. Cierre de cada tarea
+
+Probador → verificador → simplificador → revisor (agentes `arnes:*`). Luego se actualizan el plan (estado y verificación), los requisitos, las pruebas, las decisiones **y este documento**. El commit va solo cuando el responsable lo pide (`T-xx: descripción`), en una rama `T-xx/descripcion`.

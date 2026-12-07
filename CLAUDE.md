@@ -5,6 +5,7 @@ Plataforma web instalable para administrar una cartera de préstamos de dinero: 
 **Capas del arnés activas:** software. Las reglas generales están en `~/.claude/CLAUDE.md` y las de cada capa llegan al empezar la sesión. **Lo que diga este archivo manda** sobre las reglas generales. Para cambiar las capas: `/arnes:capas`.
 
 ## Contexto del proyecto
+- **Para retomar el trabajo, leer primero `Docs/traspaso.md`** (ramas, qué se hizo, qué falta y cómo probar en local); se actualiza al cerrar cada tarea.
 - El corazón del proyecto está en `Docs/contexto.md`; su bloque **Norte** dice qué es, para quién y qué **no** es. Se lee antes de planear o proponer algo.
 - Toda tarea de `Docs/plan.md` cita el requisito de `Docs/requisitos.md` al que sirve. Si una idea no sirve a ninguno, o choca con el Norte o con lo que no entra en el alcance, se avisa y va a "Propuestas"; no se hace.
 - El contexto solo cambia con el OK del responsable, y el cambio se anota en su historial y en `Docs/decisiones.md`.

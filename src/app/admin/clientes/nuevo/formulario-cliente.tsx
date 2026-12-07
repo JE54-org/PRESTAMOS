@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { Suspense, use, useActionState, useEffect, useRef, useState } from "react";
 import { cedulaAlEditar } from "@/lib/ingreso";
 import { CAMPOS_CLIENTE, LARGO_MAXIMO, validarCliente, type CampoCliente } from "@/lib/cliente";
 import {
@@ -22,6 +22,7 @@ import {
 } from "@/lib/prestamo";
 import { fechaLarga } from "@/lib/resumen";
 import { crearClienteAccion, type ErroresAlta, type EstadoNuevoCliente } from "../acciones";
+import campos from "@/components/campos.module.css";
 import estilos from "../clientes.module.css";
 
 type CampoAlta = CampoCliente | CampoPrestamo;
@@ -111,12 +112,12 @@ function Mensajes({ id, ayuda, error }: { id: string; ayuda?: string; error?: st
   return (
     <>
       {ayuda && (
-        <small id={`${id}-ayuda`} className={estilos.ayuda}>
+        <small id={`${id}-ayuda`} className={campos.ayuda}>
           {ayuda}
         </small>
       )}
       {error && (
-        <small id={`${id}-error`} className={estilos.error}>
+        <small id={`${id}-error`} className={campos.error}>
           {error}
         </small>
       )}
@@ -128,7 +129,38 @@ function describir(id: string, ayuda: string | undefined, error: string | undefi
   return [ayuda && `${id}-ayuda`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
 }
 
-export function FormularioCliente() {
+/**
+ * Aviso (sin bloquear) si el préstamo es mayor que lo disponible en la caja (R-14). Si la caja no
+ * se pudo leer (`null`) no se muestra nada.
+ */
+function AvisoCaja({
+  disponible,
+  capital,
+}: {
+  disponible: Promise<number | null>;
+  capital: number;
+}) {
+  const enCaja = use(disponible);
+  if (enCaja === null || capital <= enCaja) return null;
+  return (
+    <p className={`${estilos.avisoCaja} ${estilos.ancho}`} role="status">
+      {enCaja < 0 ? (
+        <>
+          La caja está en negativo (<b className="cifra">{formatearPesos(enCaja)}</b>): ya se prestó
+          más de lo registrado.
+        </>
+      ) : (
+        <>
+          En la caja hay <b className="cifra">{formatearPesos(enCaja)}</b> disponibles y este
+          préstamo es de <b className="cifra">{formatearPesos(capital)}</b>.
+        </>
+      )}{" "}
+      Puedes guardarlo igual; recuerda registrar en la caja el dinero que pusiste.
+    </p>
+  );
+}
+
+export function FormularioCliente({ disponible }: { disponible: Promise<number | null> }) {
   const [estado, accion, enviando] = useActionState(crearClienteAccion, INICIAL);
   const [valores, setValores] = useState(VACIO);
   const [conPrestamo, setConPrestamo] = useState(true);
@@ -285,7 +317,7 @@ export function FormularioCliente() {
       action={accion}
       onSubmit={antesDeEnviar}
       noValidate
-      className={`panel ${estilos.formulario}`}
+      className={`panel ${estilos.formulario} ${campos.formulario}`}
     >
       <fieldset className={estilos.grupo}>
         <legend>Datos del cliente</legend>
@@ -332,7 +364,7 @@ export function FormularioCliente() {
 
           <div className="campo">
             <label htmlFor={idMonto}>Monto a prestar</label>
-            <div className={estilos.conPrefijo}>
+            <div className={campos.conPrefijo}>
               <span aria-hidden="true">$</span>
               <input
                 id={idMonto}
@@ -354,7 +386,7 @@ export function FormularioCliente() {
             <select
               id={idMeses}
               name="meses"
-              className={estilos.selector}
+              className={campos.selector}
               value={prestamo.meses}
               onChange={(e) => cambiarPrestamo("meses", e.target.value)}
               aria-invalid={errores.meses ? true : undefined}
@@ -374,11 +406,11 @@ export function FormularioCliente() {
             aria-describedby={describir(idFrecuencia, undefined, errores.frecuencia)}
           >
             <legend>Frecuencia de pago</legend>
-            <div className={estilos.segmentos}>
+            <div className={campos.segmentos}>
               {FRECUENCIAS.map((f, i) => (
                 <label
                   key={f}
-                  className={f === prestamo.frecuencia ? estilos.segmentoActivo : undefined}
+                  className={f === prestamo.frecuencia ? campos.segmentoActivo : undefined}
                 >
                   <input
                     id={i === 0 ? idFrecuencia : undefined}
@@ -397,7 +429,7 @@ export function FormularioCliente() {
 
           <div className="campo">
             <label htmlFor={idTasa}>Interés mensual</label>
-            <div className={estilos.conSufijo}>
+            <div className={campos.conSufijo}>
               <input
                 id={idTasa}
                 name="tasa"
@@ -428,6 +460,12 @@ export function FormularioCliente() {
             <Mensajes id={idDesembolso} ayuda={ayudaDesembolso} error={errores.desembolso} />
           </div>
 
+          {calculo && (
+            <Suspense fallback={null}>
+              <AvisoCaja disponible={disponible} capital={calculo.calculo.capital} />
+            </Suspense>
+          )}
+
           <div className={`${estilos.vistaPrevia} ${estilos.ancho}`} aria-live="polite">
             {calculo ? (
               <>
@@ -447,7 +485,7 @@ export function FormularioCliente() {
                 </p>
               </>
             ) : (
-              <p className={estilos.ayuda}>
+              <p className={campos.ayuda}>
                 {prestamo.monto.trim() === "" || !vistaPrevia || vistaPrevia.ok
                   ? "Escribe el monto para ver el total y el valor de las cuotas."
                   : `Revisa los datos del préstamo: ${Object.values(vistaPrevia.errores)[0]}`}

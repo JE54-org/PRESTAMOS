@@ -152,86 +152,13 @@
   color: var(--tinta-suave);
 }
 
-.conPrefijo,
-.conSufijo {
-  position: relative;
-}
-
-.conPrefijo span,
-.conSufijo span {
-  position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-  color: var(--tinta-suave);
-  font-weight: 600;
-  pointer-events: none;
-}
-
-.conPrefijo span {
-  left: 14px;
-}
-
-.conPrefijo input {
-  padding-left: 30px !important;
-  font-family: var(--letra-titulo);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.conSufijo span {
-  right: 14px;
-}
-
-.conSufijo input {
-  padding-right: 34px !important;
-}
-
-.selector {
-  width: 100%;
-  min-height: 48px;
-  padding: 0 14px;
-  font-size: 17px;
-  border: 1px solid var(--borde);
+/* Aviso al prestar más de lo que hay en la caja (R-14): informa, no bloquea. */
+.avisoCaja {
+  margin: 0;
+  padding: 12px 14px;
   border-radius: var(--radio-chico);
-  background: var(--fondo);
-}
-
-.segmentos {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--radio-chico);
-  background: var(--superficie-2);
-}
-
-.segmentos label {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 44px;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--tinta-suave);
-  cursor: pointer;
-}
-
-.segmentos label:focus-within {
-  outline: 3px solid var(--lima-fuerte);
-}
-
-.segmentos input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.segmentos .segmentoActivo {
-  background: var(--fondo);
-  color: var(--principal);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  border: 1px solid color-mix(in oklab, var(--coral) 55%, var(--borde));
+  background: color-mix(in oklab, var(--coral) 10%, var(--fondo));
 }
 
 /* Resumen en vivo del préstamo, con los números del motor. */
@@ -258,26 +185,11 @@
   font-size: 1.25rem;
 }
 
-.formulario :is(input, select)[aria-invalid="true"] {
-  border-color: var(--error-tinta);
-}
-
 .cedula {
   font-family: var(--letra-titulo);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
-}
-
-.ayuda {
-  color: var(--tinta-suave);
-  font-size: 0.88rem;
-}
-
-.error {
-  color: var(--error-tinta);
-  font-weight: 500;
-  font-size: 0.92rem;
 }
 
 .acciones {

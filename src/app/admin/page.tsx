@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { AlertasCobro } from "@/components/alertas-cobro";
 import { Billete } from "@/components/billete";
 import { Composicion } from "@/components/composicion";
 import { FechaHoy } from "@/components/fecha-hoy";
+import { TarjetaCaja } from "./tarjeta-caja";
 import {
   calcularPrestamo,
   formatearPesos,
@@ -104,6 +106,9 @@ export default function Panel() {
         </Billete>
 
         <div className={estilos.lateral}>
+          <Suspense fallback={<p className="panel">Calculando la caja…</p>}>
+            <TarjetaCaja />
+          </Suspense>
           <section className="panel" aria-labelledby="titulo-condiciones">
             <h2 id="titulo-condiciones">Tarifario</h2>
             <dl className={estilos.condiciones}>

@@ -14,6 +14,12 @@ const ICONOS = {
       <path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M15.5 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.8c1.6.6 2.6 2.2 3 4.7" />
     </>
   ),
+  caja: (
+    <>
+      <rect x="3" y="6" width="18" height="13" rx="2.5" />
+      <path d="M3 10h18M7 15h3" />
+    </>
+  ),
   simulador: (
     <>
       <rect x="5" y="3" width="14" height="18" rx="2.5" />
@@ -25,6 +31,7 @@ const ICONOS = {
 const SECCIONES = [
   { ruta: "/admin", nombre: "Panel", icono: ICONOS.inicio },
   { ruta: "/admin/clientes", nombre: "Clientes", icono: ICONOS.clientes },
+  { ruta: "/admin/caja", nombre: "Caja", icono: ICONOS.caja },
   { ruta: "/admin/simulador", nombre: "Simulador", icono: ICONOS.simulador },
 ];
 
