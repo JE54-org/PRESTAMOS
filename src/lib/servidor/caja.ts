@@ -1,6 +1,7 @@
 // Capa de acceso a la caja (R-14). Cada función exige un administrador cerca del dato y usa su propia
 // sesión de Supabase, así que RLS también lo exige en la base.
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_rethrow } from "next/navigation";
 import {
   resumenCaja,
@@ -29,6 +30,8 @@ interface FilaCiclo {
   entregado: number | null;
   en_caja: boolean;
   abonado_en_caja: number;
+  trabajador_id: string | null;
+  interes_trabajador: number;
 }
 
 /** Filas por página: el tope de PostgREST (`max_rows`, 1000 en supabase/config.jsonc y en la nube). */
@@ -62,26 +65,46 @@ export async function leerTodas<T>(
   }
 }
 
+/**
+ * Todos los ciclos de la vista `ciclos_caja`, por páginas y con orden fijo (para que las páginas no
+ * se repitan ni se salten filas). PostgREST entrega bigint como número de JSON o como texto:
+ * Number() lo deja explícito. Quien llama ya exigió un administrador.
+ */
+export async function leerCiclos(supabase: SupabaseClient): Promise<CicloCaja[]> {
+  const filas = await leerTodas<FilaCiclo>(
+    (desde, hasta) =>
+      supabase
+        .from("ciclos_caja")
+        .select(
+          "prestamo_id, estado, ciclo, total, abonado, entregado, en_caja, abonado_en_caja, trabajador_id, interes_trabajador",
+          { count: "exact" },
+        )
+        .order("prestamo_id")
+        .order("ciclo")
+        .range(desde, hasta)
+        .returns<FilaCiclo[]>(),
+    "los préstamos de la caja",
+  );
+  return filas.map((f) => ({
+    prestamoId: f.prestamo_id,
+    estado: f.estado,
+    ciclo: Number(f.ciclo),
+    total: Number(f.total),
+    abonado: Number(f.abonado),
+    entregado: f.entregado === null ? null : Number(f.entregado),
+    enCaja: f.en_caja === true,
+    abonadoEnCaja: Number(f.abonado_en_caja),
+    trabajadorId: f.trabajador_id ?? null,
+    interesTrabajador: Number(f.interes_trabajador),
+  }));
+}
+
 /** Resumen de la caja: lee todos los ciclos de los préstamos y todos los movimientos, por páginas. */
 export async function leerResumenCaja(): Promise<ResumenCaja> {
   await requerirAdministrador();
   const supabase = await supabaseConSesion();
-  // Orden fijo para que las páginas no se repitan ni se salten filas.
   const [ciclos, movimientos] = await Promise.all([
-    leerTodas<FilaCiclo>(
-      (desde, hasta) =>
-        supabase
-          .from("ciclos_caja")
-          .select(
-            "prestamo_id, estado, ciclo, total, abonado, entregado, en_caja, abonado_en_caja",
-            { count: "exact" },
-          )
-          .order("prestamo_id")
-          .order("ciclo")
-          .range(desde, hasta)
-          .returns<FilaCiclo[]>(),
-      "los préstamos de la caja",
-    ),
+    leerCiclos(supabase),
     leerTodas<Pick<MovimientoListado, "tipo" | "valor">>(
       (desde, hasta) =>
         supabase
@@ -93,18 +116,8 @@ export async function leerResumenCaja(): Promise<ResumenCaja> {
       "los movimientos de caja",
     ),
   ]);
-  // PostgREST entrega bigint como número de JSON; Number() lo deja explícito.
   return resumenCaja(
-    ciclos.map((f) => ({
-      prestamoId: f.prestamo_id,
-      estado: f.estado,
-      ciclo: Number(f.ciclo),
-      total: Number(f.total),
-      abonado: Number(f.abonado),
-      entregado: f.entregado === null ? null : Number(f.entregado),
-      enCaja: f.en_caja === true,
-      abonadoEnCaja: Number(f.abonado_en_caja),
-    })),
+    ciclos,
     movimientos.map((m) => ({ tipo: m.tipo, valor: Number(m.valor) })),
   );
 }

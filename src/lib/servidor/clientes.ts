@@ -27,12 +27,15 @@ export async function listarClientes(): Promise<ClienteListado[]> {
 }
 
 export type ResultadoCrearCliente =
-  { ok: true; id: string } | { ok: false; motivo: "cedula-repetida" | "falla" };
+  | { ok: true; id: string }
+  | { ok: false; motivo: "cedula-repetida" | "trabajador-no-disponible" | "falla" };
 
 /** Traduce el error de la base al motivo que entiende la pantalla. */
 function fallaAlGuardar(codigo: string | undefined, que: string): ResultadoCrearCliente {
   // 23505 = unique_violation (PostgreSQL, apéndice A): la única restricción única es la cédula.
   if (codigo === "23505") return { ok: false, motivo: "cedula-repetida" };
+  // 23503 = foreign_key_violation: el trabajador no existe o ya no está activo (crear_prestamo).
+  if (codigo === "23503") return { ok: false, motivo: "trabajador-no-disponible" };
   console.error(`${que}: falla al guardar`, codigo);
   return { ok: false, motivo: "falla" };
 }
@@ -56,7 +59,7 @@ export async function crearClienteConPrestamo(
 ): Promise<ResultadoCrearCliente> {
   await requerirAdministrador();
   const supabase = await supabaseConSesion();
-  const { datos, calculo, desembolso, cuotas } = prestamo;
+  const { datos, calculo, desembolso, cuotas, trabajadorId, tasaDueno } = prestamo;
   const { data, error } = await supabase
     .rpc("crear_cliente_con_prestamo", {
       p_cedula: cliente.cedula,
@@ -75,6 +78,8 @@ export async function crearClienteConPrestamo(
       p_ultima_cuota: calculo.ultimaCuota,
       p_desembolso: desembolso,
       p_cuotas: cuotas,
+      p_trabajador_id: trabajadorId,
+      p_tasa_dueno: tasaDueno,
     })
     .single<{ cliente_id: string; prestamo_id: string }>();
   if (error) return fallaAlGuardar(error.code, "Alta de cliente con préstamo");

@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-07 (tras T-07b y T-12). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-09 (tras T-13). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -14,7 +14,7 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-07a/clientes` | Sobre T-06: commits T-03 (abonos y mora en el motor), T-09 (mejora visual), T-11 (alertas de cobro con datos de ejemplo) y T-07a (alta y lista de clientes) | Sí (desde 2026-12-07) |
 | `T-07b/cliente-con-prestamo` | Sobre T-07a: alta de cliente con su préstamo | Sí (desde 2026-12-07) |
 | `T-12/caja` | Sobre T-07b: caja y resumen financiero (commit "T-12: caja y resumen financiero") y este traspaso | Sí (desde 2026-12-07) |
-| `T-13/trabajadores` | Sobre T-12: trabajo de otro agente, en curso (sin commit al escribir esto) | No |
+| `T-13/trabajadores` | Sobre T-12 (rebasada sobre `T-12/caja`): trabajadores y reparto de la ganancia | No |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía).
 
@@ -38,6 +38,14 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 - **Ojo al leer tablas enteras:** PostgREST corta cada respuesta en 1000 filas sin avisar. Para totales de dinero, usar `leerTodas` de `src/lib/servidor/caja.ts`, que lee por páginas con conteo exacto y orden fijo, o sumar en SQL.
 - Estilos de campo compartidos en `src/components/campos.module.css` (alta de clientes y caja).
 
+### T-13 · Trabajadores y reparto de la ganancia (R-15) — Hecha y cerrada con los 4 agentes (2026-12-09); con commit
+- Tabla `trabajadores` (nombre único sin importar mayúsculas, teléfono, `activo`; sin borrado) y en `prestamos`: `trabajador_id`, `tasa_dueno` e `interes_dueno` (**columna calculada por la base**: capital × tasa del dueño × meses, redondeado como el motor). Migración `supabase/migrations/20261207180000_trabajadores.sql` con vuelta atrás.
+- Préstamo de un trabajador: las cuotas salen de la tasa del cliente (20 % por defecto); el dueño gana su tasa (10 %, no mayor que la del cliente). La parte del dueño de cada abono es abonado × (total − interés del trabajador) / total, hacia abajo; pagado completo da exacto. Lógica pura en `src/lib/reparto.ts`.
+- `crear_prestamo` y `crear_cliente_con_prestamo` reciben `p_trabajador_id` y `p_tasa_dueno` (y exigen trabajador activo). La vista `ciclos_caja` da `trabajador_id` e `interes_trabajador` por ciclo; la caja (`src/lib/caja.ts`) aplica sus reglas de T-12 **solo a la parte del dueño** y muestra aparte el interés de los trabajadores.
+- Pantallas: `/admin/trabajadores` (crear y ver lo que lleva cada uno) y, en el alta de cliente, "¿De quién es el préstamo?" con tasas 20/10 editables y el reparto en el resumen. La barra de abajo tiene ahora 5 secciones (letra de 11 px bajo 420 px).
+- **Para la renovación (T-04):** el evento `renovacion` de un préstamo de trabajador debe guardar `interes_trabajador`, y al cambiar capital, meses o tasa hay que actualizar `tasa_dueno` (ver propuestas del plan).
+- `Docs/contexto.md` ajustado (2026-12-09, OK del responsable): ya no habla de "cobradores después" ni de rutas en la propuesta de valor.
+
 ## 3. Lo que falta (en orden sugerido)
 
 Cada tarea nueva se explica al responsable y espera su OK antes de construirla (reglas en `~/.claude/CLAUDE.md` y `CLAUDE.md`).
@@ -48,8 +56,9 @@ Cada tarea nueva se explica al responsable y espera su OK antes de construirla (
    - **Renovación (T-04 + pantalla).** Capital nuevo = saldo + entregado. El evento `renovacion` debe guardar en `datos`: `ciclo`, `saldo_anterior`, `entregado`, `capital_nuevo` y `desembolso`. La vista `ciclos_caja` lee `entregado`, `ciclo` y `desembolso` de ahí (sin `desembolso`, usa el día en que se registró el evento). La renovación también debe actualizar `prestamos.desembolso` (la vista lo usa para el ciclo vigente) y avanzar `prestamos.ciclo`.
 2. **R-09, panel con datos reales:** la franja "Prestado / Cobrado / Por cobrar / En mora" del panel sigue vacía (`src/app/admin/page.tsx`). Puede usar `leerResumenCaja()` para lo prestado, lo cobrado y lo por cobrar, y `estadoPrestamo` para la mora.
 3. **T-11, alertas de cobro con datos reales:** hoy usan créditos de ejemplo (`src/lib/ejemplo-cobros.ts`, `src/components/use-cobros.ts`). En el plan sigue como "Pendiente" aunque el código está hecho; hay que conectarlo a la base y cerrarla formalmente.
-4. **T-10:** portal del cliente completo en `/mi-cuenta`.
-5. **R-11 (PWA)** y **T-08 (despliegue en Vercel)**: T-08 solo cuando el responsable lo diga.
+4. **T-14:** módulo del trabajador (rol `cobrador`, su usuario, ve solo sus préstamos con RLS y registra abonos; R-16, R-12).
+5. **T-10:** portal del cliente completo en `/mi-cuenta`.
+6. **R-11 (PWA)** y **T-08 (despliegue en Vercel)**: T-08 solo cuando el responsable lo diga.
 
 ## 4. Decisiones pendientes del responsable
 

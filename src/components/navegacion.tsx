@@ -20,6 +20,12 @@ const ICONOS = {
       <path d="M3 10h18M7 15h3" />
     </>
   ),
+  trabajadores: (
+    <>
+      <circle cx="12" cy="7.5" r="3.2" />
+      <path d="M5.5 20c.7-3.6 3.3-5.6 6.5-5.6s5.8 2 6.5 5.6M9.5 14.8 12 17.5l2.5-2.7" />
+    </>
+  ),
   simulador: (
     <>
       <rect x="5" y="3" width="14" height="18" rx="2.5" />
@@ -32,6 +38,7 @@ const SECCIONES = [
   { ruta: "/admin", nombre: "Panel", icono: ICONOS.inicio },
   { ruta: "/admin/clientes", nombre: "Clientes", icono: ICONOS.clientes },
   { ruta: "/admin/caja", nombre: "Caja", icono: ICONOS.caja },
+  { ruta: "/admin/trabajadores", nombre: "Trabajadores", icono: ICONOS.trabajadores },
   { ruta: "/admin/simulador", nombre: "Simulador", icono: ICONOS.simulador },
 ];
 

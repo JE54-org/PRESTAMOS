@@ -326,3 +326,62 @@ describe("R-02: crearClienteAccion con préstamo, bordes (probador T-07b)", () =
     expect(crearClienteConPrestamo).not.toHaveBeenCalled();
   });
 });
+
+// R-15 (T-13): alta de cliente con un préstamo de un trabajador.
+describe("R-15: crearClienteAccion con trabajador", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T15:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const DE_TRABAJADOR = {
+    ...PRESTAMO,
+    monto: "100.000",
+    frecuencia: "mensual",
+    tasa: "20",
+    trabajador: "00000000-0000-4000-b000-000000000001",
+    tasaDueno: "10",
+  };
+
+  it("R-15: guarda el trabajador y la tasa del dueño, y el resumen trae el reparto", async () => {
+    crearClienteConPrestamo.mockResolvedValue({ ok: true, id: "id-t" });
+    const r = await crearClienteAccion(INICIAL, formulario({ ...BUENO, ...DE_TRABAJADOR }));
+    expect(crearClienteConPrestamo.mock.calls[0][1]).toMatchObject({
+      trabajadorId: "00000000-0000-4000-b000-000000000001",
+      tasaDueno: 1000,
+      interesDueno: 10_000,
+      calculo: { total: 120_000 },
+    });
+    expect(r).toMatchObject({
+      estado: "creado",
+      prestamo: { total: 120_000, reparto: { interesDueno: 10_000, interesTrabajador: 10_000 } },
+    });
+  });
+
+  it("R-15: un préstamo del dueño no trae reparto en el resumen", async () => {
+    crearClienteConPrestamo.mockResolvedValue({ ok: true, id: "id-p" });
+    const r = await crearClienteAccion(INICIAL, formulario({ ...BUENO, ...PRESTAMO }));
+    expect(r.estado === "creado" && r.prestamo).not.toHaveProperty("reparto");
+  });
+
+  it("R-15: trabajador no disponible → error en el campo del trabajador", async () => {
+    crearClienteConPrestamo.mockResolvedValue({ ok: false, motivo: "trabajador-no-disponible" });
+    const r = await crearClienteAccion(INICIAL, formulario({ ...BUENO, ...DE_TRABAJADOR }));
+    expect(r).toEqual({
+      estado: "error",
+      errores: { trabajador: "Ese trabajador ya no está disponible. Elige otro." },
+    });
+  });
+
+  it("R-15: la tasa del dueño mayor que la del cliente no se guarda", async () => {
+    const r = await crearClienteAccion(
+      INICIAL,
+      formulario({ ...BUENO, ...DE_TRABAJADOR, tasaDueno: "30" }),
+    );
+    expect(r).toMatchObject({ estado: "error", errores: { tasaDueno: expect.any(String) } });
+    expect(crearClienteConPrestamo).not.toHaveBeenCalled();
+  });
+});

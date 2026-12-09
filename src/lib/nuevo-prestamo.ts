@@ -5,6 +5,8 @@
  */
 
 import { leerFechaIso } from "./fechas";
+import { interesDelDueno } from "./reparto";
+import { esIdTrabajador } from "./trabajador";
 import {
   calcularPrestamo,
   calendarioCuotas,
@@ -28,6 +30,10 @@ export interface FormularioPrestamo {
   frecuencia: string;
   tasa: string;
   desembolso: string;
+  /** Id del trabajador al que se asigna; vacío (o sin el campo) si el préstamo es del dueño. */
+  trabajador?: string;
+  /** Tasa mensual del dueño en un préstamo de un trabajador (R-15). */
+  tasaDueno?: string;
 }
 
 export type CampoPrestamo = keyof FormularioPrestamo;
@@ -40,6 +46,8 @@ export const CAMPOS_PRESTAMO: readonly CampoPrestamo[] = [
   "frecuencia",
   "tasa",
   "desembolso",
+  "trabajador",
+  "tasaDueno",
 ];
 
 export interface PrestamoNuevo {
@@ -48,6 +56,12 @@ export interface PrestamoNuevo {
   desembolso: string;
   calculo: CalculoPrestamo;
   cuotas: Cuota[];
+  /** Trabajador del préstamo; null si es del dueño. */
+  trabajadorId: string | null;
+  /** Tasa del dueño (centésimas de punto); null si el préstamo es del dueño. */
+  tasaDueno: number | null;
+  /** Parte del interés que es del dueño (todo el interés si el préstamo es suyo). */
+  interesDueno: number;
 }
 
 export type ResultadoPrestamo =
@@ -93,6 +107,24 @@ export function validarPrestamo(entrada: FormularioPrestamo, hoy: string): Resul
   if (!leerFechaIso(desembolso)) errores.desembolso = "Elige la fecha de desembolso.";
   else if (desembolso > hoy) errores.desembolso = "El desembolso no puede ser después de hoy.";
 
+  // Préstamo de un trabajador (R-15): el cliente paga la tasa de arriba y el dueño gana la suya.
+  const trabajador = (entrada.trabajador ?? "").trim();
+  let trabajadorId: string | null = null;
+  let tasaDueno: number | null = null;
+  if (trabajador !== "") {
+    if (!esIdTrabajador(trabajador)) errores.trabajador = "Elige de quién es el préstamo.";
+    else trabajadorId = trabajador;
+    const textoTasaDueno = entrada.tasaDueno ?? "";
+    try {
+      tasaDueno = leerTasa(textoTasaDueno);
+      if (!errores.tasa && tasaDueno > tasa) {
+        errores.tasaDueno = "Tu interés no puede ser mayor que el que paga el cliente.";
+      }
+    } catch (e) {
+      errores.tasaDueno = textoTasaDueno.trim() === "" ? "Escribe tu interés mensual." : mensaje(e);
+    }
+  }
+
   if (Object.keys(errores).length > 0) return { ok: false, errores };
 
   const datos: DatosPrestamo = { capital, meses, frecuencia, tasa };
@@ -100,7 +132,16 @@ export function validarPrestamo(entrada: FormularioPrestamo, hoy: string): Resul
     const calculo = calcularPrestamo(datos);
     return {
       ok: true,
-      valor: { datos, desembolso, calculo, cuotas: calendarioCuotas(datos, desembolso) },
+      valor: {
+        datos,
+        desembolso,
+        calculo,
+        cuotas: calendarioCuotas(datos, desembolso),
+        trabajadorId,
+        tasaDueno,
+        interesDueno:
+          tasaDueno === null ? calculo.interes : interesDelDueno(capital, meses, tasaDueno),
+      },
     };
   } catch (e) {
     // Lo que queda por revisar en el motor: monto máximo, monto muy pequeño para tantas cuotas y una
@@ -112,7 +153,7 @@ export function validarPrestamo(entrada: FormularioPrestamo, hoy: string): Resul
 
 /** Lee los campos del préstamo de un formulario; lo que no sea texto (o falte) cuenta como vacío. */
 export function leerFormularioPrestamo(formulario: FormData): FormularioPrestamo {
-  const leido = {} as FormularioPrestamo;
+  const leido = {} as Required<FormularioPrestamo>;
   for (const campo of CAMPOS_PRESTAMO) {
     const v = formulario.get(campo);
     leido[campo] = typeof v === "string" ? v : "";

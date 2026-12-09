@@ -20,7 +20,9 @@ import {
   TASA_POR_DEFECTO,
   type Frecuencia,
 } from "@/lib/prestamo";
+import { TASA_CLIENTE_TRABAJADOR_POR_DEFECTO, TASA_DUENO_POR_DEFECTO } from "@/lib/reparto";
 import { fechaLarga } from "@/lib/resumen";
+import type { OpcionTrabajador } from "@/lib/servidor/trabajadores";
 import { crearClienteAccion, type ErroresAlta, type EstadoNuevoCliente } from "../acciones";
 import campos from "@/components/campos.module.css";
 import estilos from "../clientes.module.css";
@@ -36,12 +38,14 @@ const VACIO: Record<CampoCliente, string> = {
 };
 
 /** El desembolso arranca vacío y toma la fecha de hoy en el navegador (ver el efecto). */
-const PRESTAMO_INICIAL: FormularioPrestamo = {
+const PRESTAMO_INICIAL: Required<FormularioPrestamo> = {
   monto: "",
   meses: "3",
   frecuencia: "semanal",
   tasa: String(TASA_POR_DEFECTO / 100),
   desembolso: "",
+  trabajador: "",
+  tasaDueno: String(TASA_DUENO_POR_DEFECTO / 100),
 };
 
 const INICIAL: EstadoNuevoCliente = { estado: "inicial" };
@@ -130,6 +134,63 @@ function describir(id: string, ayuda: string | undefined, error: string | undefi
 }
 
 /**
+ * "¿De quién es el préstamo?" (R-15): tuyo o de un trabajador activo. Si no hay trabajadores no se
+ * muestra la lista, solo cómo crearlos; si no se pudo leer, el préstamo queda como tuyo.
+ */
+function SelectorDueno({
+  trabajadores,
+  valor,
+  error,
+  alCambiar,
+}: {
+  trabajadores: Promise<OpcionTrabajador[] | null>;
+  valor: string;
+  error?: string;
+  alCambiar: (id: string) => void;
+}) {
+  const lista = use(trabajadores);
+  const id = idCampo("trabajador");
+  if (lista === null) {
+    return (
+      <p className={`${campos.ayuda} ${estilos.ancho}`}>
+        No se pudo leer la lista de trabajadores: el préstamo quedará como tuyo.
+      </p>
+    );
+  }
+  if (lista.length === 0) {
+    return (
+      <p className={`${campos.ayuda} ${estilos.ancho}`}>
+        El préstamo es tuyo. Para asignarlo a un trabajador, créalo primero en{" "}
+        <Link href="/admin/trabajadores">Trabajadores</Link>.
+      </p>
+    );
+  }
+  const ayuda = valor ? "El cliente le paga al trabajador; tú ganas tu interés." : undefined;
+  return (
+    <div className={`campo ${estilos.ancho}`}>
+      <label htmlFor={id}>¿De quién es el préstamo?</label>
+      <select
+        id={id}
+        name="trabajador"
+        className={campos.selector}
+        value={valor}
+        onChange={(e) => alCambiar(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describir(id, ayuda, error)}
+      >
+        <option value="">Mío</option>
+        {lista.map((t) => (
+          <option key={t.id} value={t.id}>
+            De {t.nombre}
+          </option>
+        ))}
+      </select>
+      <Mensajes id={id} ayuda={ayuda} error={error} />
+    </div>
+  );
+}
+
+/**
  * Aviso (sin bloquear) si el préstamo es mayor que lo disponible en la caja (R-14). Si la caja no
  * se pudo leer (`null`) no se muestra nada.
  */
@@ -160,7 +221,13 @@ function AvisoCaja({
   );
 }
 
-export function FormularioCliente({ disponible }: { disponible: Promise<number | null> }) {
+export function FormularioCliente({
+  disponible,
+  trabajadores,
+}: {
+  disponible: Promise<number | null>;
+  trabajadores: Promise<OpcionTrabajador[] | null>;
+}) {
   const [estado, accion, enviando] = useActionState(crearClienteAccion, INICIAL);
   const [valores, setValores] = useState(VACIO);
   const [conPrestamo, setConPrestamo] = useState(true);
@@ -220,6 +287,15 @@ export function FormularioCliente({ disponible }: { disponible: Promise<number |
               <dt>Primera cuota</dt>
               <dd>{fechaLarga(p.primeraCuota)}</dd>
             </div>
+            {p.reparto && (
+              <div>
+                <dt>Tu ganancia</dt>
+                <dd>
+                  <span className="cifra">{formatearPesos(p.reparto.interesDueno)}</span>
+                  <small>y {formatearPesos(p.reparto.interesTrabajador)} para el trabajador</small>
+                </dd>
+              </div>
+            )}
           </dl>
         )}
         <div className={estilos.acciones}>
@@ -278,6 +354,24 @@ export function FormularioCliente({ disponible }: { disponible: Promise<number |
     marcarCorregido(campo);
   }
 
+  // Al pasar de "Mío" a un trabajador (o al revés) las tasas vuelven a las de por defecto: 20 % el
+  // cliente y 10 % tú con un trabajador; 10 % si es tuyo. Entre trabajadores se dejan como están.
+  function cambiarDueno(id: string) {
+    setPrestamo((anterior) => {
+      const cambiaDeTipo = (anterior.trabajador === "") !== (id === "");
+      if (!cambiaDeTipo) return { ...anterior, trabajador: id };
+      return {
+        ...anterior,
+        trabajador: id,
+        tasa: String((id ? TASA_CLIENTE_TRABAJADOR_POR_DEFECTO : TASA_POR_DEFECTO) / 100),
+        tasaDueno: String(TASA_DUENO_POR_DEFECTO / 100),
+      };
+    });
+    marcarCorregido("trabajador");
+    marcarCorregido("tasa");
+    marcarCorregido("tasaDueno");
+  }
+
   function formatearMonto() {
     try {
       const pesos = leerPesos(prestamo.monto);
@@ -309,7 +403,10 @@ export function FormularioCliente({ disponible }: { disponible: Promise<number |
   const idMeses = idCampo("meses");
   const idFrecuencia = idCampo("frecuencia");
   const idTasa = idCampo("tasa");
+  const idTasaDueno = idCampo("tasaDueno");
   const idDesembolso = idCampo("desembolso");
+  const deTrabajador = prestamo.trabajador !== "";
+  const ayudaTasaDueno = "Lo que te paga el trabajador; el resto del interés es de él.";
   const ayudaDesembolso = "Hoy o un día anterior, si el préstamo ya se había entregado.";
 
   return (
@@ -361,6 +458,15 @@ export function FormularioCliente({ disponible }: { disponible: Promise<number |
       {conPrestamo && (
         <fieldset className={estilos.grupo}>
           <legend>Préstamo</legend>
+
+          <Suspense fallback={null}>
+            <SelectorDueno
+              trabajadores={trabajadores}
+              valor={prestamo.trabajador}
+              error={errores.trabajador}
+              alCambiar={cambiarDueno}
+            />
+          </Suspense>
 
           <div className="campo">
             <label htmlFor={idMonto}>Monto a prestar</label>
@@ -428,7 +534,9 @@ export function FormularioCliente({ disponible }: { disponible: Promise<number |
           </fieldset>
 
           <div className="campo">
-            <label htmlFor={idTasa}>Interés mensual</label>
+            <label htmlFor={idTasa}>
+              {deTrabajador ? "Interés mensual del cliente" : "Interés mensual"}
+            </label>
             <div className={campos.conSufijo}>
               <input
                 id={idTasa}
@@ -444,6 +552,26 @@ export function FormularioCliente({ disponible }: { disponible: Promise<number |
             </div>
             <Mensajes id={idTasa} error={errores.tasa} />
           </div>
+
+          {deTrabajador && (
+            <div className="campo">
+              <label htmlFor={idTasaDueno}>Tu interés mensual</label>
+              <div className={campos.conSufijo}>
+                <input
+                  id={idTasaDueno}
+                  name="tasaDueno"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={prestamo.tasaDueno}
+                  onChange={(e) => cambiarPrestamo("tasaDueno", e.target.value)}
+                  aria-invalid={errores.tasaDueno ? true : undefined}
+                  aria-describedby={describir(idTasaDueno, ayudaTasaDueno, errores.tasaDueno)}
+                />
+                <span aria-hidden="true">%</span>
+              </div>
+              <Mensajes id={idTasaDueno} ayuda={ayudaTasaDueno} error={errores.tasaDueno} />
+            </div>
+          )}
 
           <div className="campo">
             <label htmlFor={idDesembolso}>Desembolso</label>
@@ -483,6 +611,15 @@ export function FormularioCliente({ disponible }: { disponible: Promise<number |
                   <small>Primera cuota</small>
                   <b>{fechaLarga(calculo.cuotas[0].vence)}</b>
                 </p>
+                {calculo.trabajadorId !== null && (
+                  <p>
+                    <small>Tu ganancia · del trabajador</small>
+                    <b className="cifra">
+                      {formatearPesos(calculo.interesDueno)} ·{" "}
+                      {formatearPesos(calculo.calculo.interes - calculo.interesDueno)}
+                    </b>
+                  </p>
+                )}
               </>
             ) : (
               <p className={campos.ayuda}>

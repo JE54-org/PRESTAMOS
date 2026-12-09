@@ -48,6 +48,10 @@ describe("R-02: validarPrestamo", () => {
           { numero: 3, vence: "2026-12-22", valor: 82_500 },
           { numero: 4, vence: "2026-12-29", valor: 82_500 },
         ],
+        // Sin trabajador el préstamo es del dueño: todo el interés es suyo (R-15).
+        trabajadorId: null,
+        tasaDueno: null,
+        interesDueno: 30_000,
       },
     });
   });
@@ -145,6 +149,8 @@ describe("leerFormularioPrestamo", () => {
       frecuencia: "mensual",
       tasa: "",
       desembolso: "",
+      trabajador: "",
+      tasaDueno: "",
     });
   });
 });
@@ -245,6 +251,79 @@ describe("leerFormularioPrestamo (probador T-07b)", () => {
       frecuencia: "quincenal",
       tasa: "7,5",
       desembolso: "2026-12-01",
+      trabajador: "",
+      tasaDueno: "",
     });
+  });
+});
+
+// R-15 (T-13): préstamo de un trabajador. 100.000 a 1 mes mensual, el cliente al 20 % y el dueño al
+// 10 %: total 120.000; 10.000 de interés del dueño y 10.000 del trabajador.
+const TRABAJADOR = "00000000-0000-4000-b000-000000000001";
+const DE_TRABAJADOR: FormularioPrestamo = {
+  monto: "100.000",
+  meses: "1",
+  frecuencia: "mensual",
+  tasa: "20",
+  desembolso: "2026-12-01",
+  trabajador: TRABAJADOR,
+  tasaDueno: "10",
+};
+
+describe("R-15: validarPrestamo con trabajador", () => {
+  it("R-15: las cuotas salen al 20 % y el dueño gana su 10 %", () => {
+    const r = validarPrestamo(DE_TRABAJADOR, HOY);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.valor.calculo).toMatchObject({ interes: 20_000, total: 120_000, numeroCuotas: 1 });
+    expect(r.valor.cuotas).toEqual([{ numero: 1, vence: "2027-01-01", valor: 120_000 }]);
+    expect(r.valor).toMatchObject({
+      trabajadorId: TRABAJADOR,
+      tasaDueno: 1000,
+      interesDueno: 10_000,
+    });
+  });
+
+  it("R-15: la tasa del dueño puede llevar decimales e igualar la del cliente", () => {
+    const r = validarPrestamo({ ...DE_TRABAJADOR, tasa: "12,5", tasaDueno: "12,5" }, HOY);
+    expect(r.ok && r.valor.interesDueno).toBe(12_500);
+    expect(r.ok && r.valor.calculo.interes).toBe(12_500);
+  });
+
+  it("R-15: la tasa del dueño no puede pasar la del cliente", () => {
+    expect(errores({ ...DE_TRABAJADOR, tasaDueno: "25" })).toEqual({
+      tasaDueno: "Tu interés no puede ser mayor que el que paga el cliente.",
+    });
+  });
+
+  it("R-15: con trabajador, la tasa del dueño es obligatoria y válida", () => {
+    expect(errores({ ...DE_TRABAJADOR, tasaDueno: " " }).tasaDueno).toBe(
+      "Escribe tu interés mensual.",
+    );
+    expect(errores({ ...DE_TRABAJADOR, tasaDueno: "diez" }).tasaDueno).toMatch(/porcentaje/);
+  });
+
+  it("R-15: si la tasa del cliente está mal, no se compara con la del dueño", () => {
+    expect(errores({ ...DE_TRABAJADOR, tasa: "x" })).not.toHaveProperty("tasaDueno");
+  });
+
+  it("R-15: un trabajador que no es un id válido se rechaza", () => {
+    expect(errores({ ...DE_TRABAJADOR, trabajador: "Pedro" })).toEqual({
+      trabajador: "Elige de quién es el préstamo.",
+    });
+  });
+
+  it("R-15: sin trabajador la tasa del dueño se ignora y todo el interés es del dueño", () => {
+    const r = validarPrestamo({ ...DE_TRABAJADOR, trabajador: "", tasaDueno: "50" }, HOY);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.valor).toMatchObject({ trabajadorId: null, tasaDueno: null, interesDueno: 20_000 });
+  });
+
+  it("R-15: leerFormularioPrestamo lee el trabajador y la tasa del dueño", () => {
+    const f = new FormData();
+    f.set("trabajador", TRABAJADOR);
+    f.set("tasaDueno", "10");
+    expect(leerFormularioPrestamo(f)).toMatchObject({ trabajador: TRABAJADOR, tasaDueno: "10" });
   });
 });

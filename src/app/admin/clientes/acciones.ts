@@ -29,6 +29,8 @@ export interface ResumenPrestamoCreado {
   frecuencia: Frecuencia;
   /** Fecha AAAA-MM-DD de la primera cuota. */
   primeraCuota: string;
+  /** Si es de un trabajador: tu parte del interés y la de él (R-15). */
+  reparto?: { interesDueno: number; interesTrabajador: number };
 }
 
 export type EstadoNuevoCliente =
@@ -68,6 +70,12 @@ export async function crearClienteAccion(
     ? await crearClienteConPrestamo(cliente.valor, prestamo.valor)
     : await crearCliente(cliente.valor);
   if (!guardado.ok) {
+    if (guardado.motivo === "trabajador-no-disponible") {
+      return {
+        estado: "error",
+        errores: { trabajador: "Ese trabajador ya no está disponible. Elige otro." },
+      };
+    }
     return guardado.motivo === "cedula-repetida"
       ? { estado: "error", errores: { cedula: "Esa cédula ya está registrada." } }
       : {
@@ -86,7 +94,7 @@ export async function crearClienteAccion(
     pin: pinDeCedula(cliente.valor.cedula),
   };
   if (prestamo) {
-    const { calculo, datos, cuotas } = prestamo.valor;
+    const { calculo, datos, cuotas, trabajadorId, interesDueno } = prestamo.valor;
     creado.prestamo = {
       total: calculo.total,
       numeroCuotas: calculo.numeroCuotas,
@@ -95,6 +103,12 @@ export async function crearClienteAccion(
       frecuencia: datos.frecuencia,
       primeraCuota: cuotas[0].vence,
     };
+    if (trabajadorId !== null) {
+      creado.prestamo.reparto = {
+        interesDueno,
+        interesTrabajador: calculo.interes - interesDueno,
+      };
+    }
   }
   return creado;
 }

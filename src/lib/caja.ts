@@ -24,10 +24,14 @@
  * - Los préstamos anulados no cuentan (fueron un error). Un préstamo "pagado" ya no tiene nada por
  *   cobrar ni capital en la calle, aunque le faltara plata: ese capital perdido baja la ganancia
  *   esperada y también la cobrada.
+ * - Préstamos de un trabajador (R-15, T-13): todo lo anterior se calcula solo con la parte del
+ *   dueño (src/lib/reparto.ts). El total del ciclo es el total menos el interés del trabajador y lo
+ *   abonado es la parte del dueño de cada abono. La ganancia del trabajador va aparte.
  */
 
 import { leerFechaIso } from "./fechas";
 import { ErrorPrestamo, formatearPesos, leerPesos } from "./prestamo";
+import { parteDelDueno } from "./reparto";
 
 export type EstadoPrestamoCaja = "activo" | "pagado" | "anulado";
 
@@ -46,6 +50,10 @@ export interface CicloCaja {
   enCaja: boolean;
   /** Lo abonado en este ciclo desde el día en que abrió la caja (entró a la caja). */
   abonadoEnCaja: number;
+  /** Trabajador del préstamo; null si es del dueño. */
+  trabajadorId: string | null;
+  /** Parte del interés del ciclo que es del trabajador (0 si el préstamo es del dueño). */
+  interesTrabajador: number;
 }
 
 export type TipoMovimiento = "ingreso" | "retiro";
@@ -83,6 +91,10 @@ export interface ResumenCaja {
   rentabilidadCobrada: number | null;
   /** Préstamos activos. */
   prestamosActivos: number;
+  /** Interés de los préstamos de los trabajadores que es de ellos, esperado (no entra a la caja). */
+  gananciaTrabajadores: number;
+  /** De ese interés, lo que ya cobraron. */
+  gananciaTrabajadoresCobrada: number;
 }
 
 /** Error en los datos de la caja; el mensaje se puede mostrar. */
@@ -101,10 +113,16 @@ function revisarCiclo(c: CicloCaja): number {
     c.total === 0 ||
     !esPesos(c.abonado) ||
     !esPesos(c.abonadoEnCaja) ||
-    c.abonadoEnCaja > c.abonado
+    c.abonadoEnCaja > c.abonado ||
+    !esPesos(c.interesTrabajador)
   ) {
     throw new ErrorCaja(
       `El ciclo ${c.ciclo} de un préstamo tiene valores que no son pesos enteros.`,
+    );
+  }
+  if (c.interesTrabajador >= c.total) {
+    throw new ErrorCaja(
+      `El ciclo ${c.ciclo} de un préstamo da al trabajador un interés que no cabe en su total.`,
     );
   }
   if (c.entregado === null || !esPesos(c.entregado)) {
@@ -150,6 +168,8 @@ export function resumenCaja(ciclos: CicloCaja[], movimientos: MovimientoCaja[]):
   let porCobrar = 0;
   let capitalEnCalle = 0;
   let prestamosActivos = 0;
+  let gananciaTrabajadores = 0;
+  let gananciaTrabajadoresCobrada = 0;
 
   for (const lista of porPrestamo.values()) {
     lista.sort((a, b) => a.ciclo - b.ciclo);
@@ -161,9 +181,18 @@ export function resumenCaja(ciclos: CicloCaja[], movimientos: MovimientoCaja[]):
       }
     });
 
+    const ultimo = lista[lista.length - 1];
+    const activo = ultimo.estado === "activo";
     let real = 0;
-    for (const c of lista) {
-      const salio = revisarCiclo(c);
+    let vigente: CicloCaja = lista[0];
+    for (const original of lista) {
+      const salio = revisarCiclo(original);
+      // Desde aquí, solo la parte del dueño (en un préstamo propio es todo).
+      const c = delDueno(original);
+      const delTrabajador = original.abonado - c.abonado;
+      gananciaTrabajadoresCobrada += delTrabajador;
+      gananciaTrabajadores +=
+        activo && original === ultimo ? original.interesTrabajador : delTrabajador;
       entregado += salio;
       if (c.enCaja) salioDeCaja += salio;
       else capitalPrevio += salio;
@@ -174,10 +203,10 @@ export function resumenCaja(ciclos: CicloCaja[], movimientos: MovimientoCaja[]):
         c.abonado >= c.total ? real : Math.min(real, Math.round((c.abonado * real) / c.total));
       recuperado += parte;
       real -= parte;
+      vigente = c;
     }
 
-    const vigente = lista[lista.length - 1];
-    if (vigente.estado === "activo") {
+    if (activo) {
       prestamosActivos += 1;
       porCobrar += Math.max(0, vigente.total - vigente.abonado);
       capitalEnCalle += real;
@@ -210,7 +239,74 @@ export function resumenCaja(ciclos: CicloCaja[], movimientos: MovimientoCaja[]):
     rentabilidadEsperada: entregado > 0 ? gananciaEsperada / entregado : null,
     rentabilidadCobrada: entregado > 0 ? gananciaCobrada / entregado : null,
     prestamosActivos,
+    gananciaTrabajadores,
+    gananciaTrabajadoresCobrada,
   };
+}
+
+/** El ciclo visto por el dueño: sin el interés del trabajador ni su parte de lo abonado. */
+function delDueno(c: CicloCaja): CicloCaja {
+  if (c.interesTrabajador === 0) return c;
+  return {
+    ...c,
+    total: c.total - c.interesTrabajador,
+    abonado: parteDelDueno(c.abonado, c.total, c.interesTrabajador),
+    abonadoEnCaja: parteDelDueno(c.abonadoEnCaja, c.total, c.interesTrabajador),
+  };
+}
+
+/** Lo que lleva un trabajador: sus préstamos, lo que le deben sus clientes y la ganancia de cada uno. */
+export interface ResumenTrabajador {
+  prestamosActivos: number;
+  /** Lo que sus clientes deben todavía (cuotas completas, con el interés de los dos). */
+  porCobrarClientes: number;
+  /** Tu capital que está en la calle en sus préstamos. */
+  capitalEnCalle: number;
+  /** Tu ganancia esperada y ya cobrada en sus préstamos. */
+  gananciaDueno: number;
+  gananciaDuenoCobrada: number;
+  /** La ganancia del trabajador, esperada y ya cobrada. */
+  gananciaTrabajador: number;
+  gananciaTrabajadorCobrada: number;
+}
+
+/**
+ * Resumen de cada trabajador con los ciclos de la vista `ciclos_caja`. Las cifras del dueño son las
+ * de `resumenCaja` con solo los préstamos de ese trabajador (sin movimientos de caja).
+ */
+export function resumenTrabajadores(ciclos: CicloCaja[]): Map<string, ResumenTrabajador> {
+  const porTrabajador = new Map<string, CicloCaja[]>();
+  for (const c of ciclos) {
+    if (c.trabajadorId === null) continue;
+    const lista = porTrabajador.get(c.trabajadorId) ?? [];
+    lista.push(c);
+    porTrabajador.set(c.trabajadorId, lista);
+  }
+
+  const resumenes = new Map<string, ResumenTrabajador>();
+  for (const [trabajadorId, lista] of porTrabajador) {
+    const r = resumenCaja(lista, []);
+    // Lo que deben sus clientes: el saldo completo del ciclo vigente de cada préstamo activo.
+    const vigentes = new Map<string, CicloCaja>();
+    for (const c of lista) {
+      const otro = vigentes.get(c.prestamoId);
+      if (!otro || c.ciclo > otro.ciclo) vigentes.set(c.prestamoId, c);
+    }
+    let porCobrarClientes = 0;
+    for (const c of vigentes.values()) {
+      if (c.estado === "activo") porCobrarClientes += Math.max(0, c.total - c.abonado);
+    }
+    resumenes.set(trabajadorId, {
+      prestamosActivos: r.prestamosActivos,
+      porCobrarClientes,
+      capitalEnCalle: r.capitalEnCalle,
+      gananciaDueno: r.gananciaEsperada,
+      gananciaDuenoCobrada: r.gananciaCobrada,
+      gananciaTrabajador: r.gananciaTrabajadores,
+      gananciaTrabajadorCobrada: r.gananciaTrabajadoresCobrada,
+    });
+  }
+  return resumenes;
 }
 
 /** Rentabilidad como texto: 0,3 → "30 %"; 0,1234 → "12,3 %". */

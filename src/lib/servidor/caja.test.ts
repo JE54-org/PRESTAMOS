@@ -59,6 +59,8 @@ const CICLOS = [
     entregado: "1000000",
     en_caja: true,
     abonado_en_caja: "130000",
+    trabajador_id: null,
+    interes_trabajador: "0",
   },
   {
     prestamo_id: "x",
@@ -69,6 +71,8 @@ const CICLOS = [
     entregado: null,
     en_caja: true,
     abonado_en_caja: 0,
+    trabajador_id: null,
+    interes_trabajador: 0,
   },
 ];
 const MOVIMIENTOS = [

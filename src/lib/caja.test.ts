@@ -5,6 +5,7 @@ import {
   formatearRentabilidad,
   leerFormularioMovimiento,
   resumenCaja,
+  resumenTrabajadores,
   validarMovimiento,
   type CicloCaja,
   type FormularioMovimiento,
@@ -30,6 +31,8 @@ const ciclo = (
   entregado,
   enCaja,
   abonadoEnCaja,
+  trabajadorId: null,
+  interesTrabajador: 0,
 });
 
 /** Un ciclo de antes de abrir la caja, con `abonadoEnCaja` abonado desde que abrió. */
@@ -73,6 +76,8 @@ describe("R-14: resumenCaja", () => {
       rentabilidadEsperada: null,
       rentabilidadCobrada: null,
       prestamosActivos: 0,
+      gananciaTrabajadores: 0,
+      gananciaTrabajadoresCobrada: 0,
     });
   });
 
@@ -167,6 +172,8 @@ describe("R-14: resumenCaja", () => {
       rentabilidadEsperada: 1_690_000 / 4_230_000,
       rentabilidadCobrada: 573_748 / 4_230_000,
       prestamosActivos: 5,
+      gananciaTrabajadores: 0,
+      gananciaTrabajadoresCobrada: 0,
     });
     // La ganancia esperada es la ya cobrada más el interés que falta.
     expect(r.gananciaCobrada + r.interesPorCobrar).toBe(r.gananciaEsperada);
@@ -741,5 +748,193 @@ describe("R-14: la caja empieza con el primer ingreso (decisión 2026-12-07)", (
     expect(() =>
       resumenCaja([ciclo("p", 1, 330_000, 100_000, 300_000, "activo", false, 100_001)], []),
     ).toThrow(ErrorCaja);
+  });
+});
+
+// R-15 (T-13): préstamos de un trabajador. 100.000 a 1 mes, cliente al 20 % (total 120.000) y el
+// dueño al 10 %: 10.000 de interés son del trabajador.
+const deTrabajador = (
+  prestamoId: string,
+  abonado: number,
+  trabajadorId = "t1",
+  estado: CicloCaja["estado"] = "activo",
+): CicloCaja => ({
+  ...ciclo(prestamoId, 1, 120_000, abonado, 100_000, estado),
+  trabajadorId,
+  interesTrabajador: 10_000,
+});
+
+describe("R-15: resumenCaja con préstamos de trabajadores", () => {
+  it("R-15: sin abonos, por cobrar y ganancia son solo tu parte (110.000 y 10.000)", () => {
+    const r = resumenCaja([deTrabajador("p", 0)], [{ tipo: "ingreso", valor: 500_000 }]);
+    expect(r).toMatchObject({
+      disponible: 400_000,
+      porCobrar: 110_000,
+      capitalEnCalle: 100_000,
+      interesPorCobrar: 10_000,
+      totalConGanancia: 510_000,
+      gananciaEsperada: 10_000,
+      gananciaCobrada: 0,
+      rentabilidadEsperada: 0.1,
+      gananciaTrabajadores: 10_000,
+      gananciaTrabajadoresCobrada: 0,
+    });
+  });
+
+  it("R-15: un abono de 60.000 → a tu caja entran 55.000; 5.000 son del trabajador", () => {
+    const r = resumenCaja([deTrabajador("p", 60_000)], [{ tipo: "ingreso", valor: 500_000 }]);
+    expect(r).toMatchObject({
+      cobrado: 55_000,
+      disponible: 455_000,
+      porCobrar: 55_000,
+      capitalEnCalle: 50_000,
+      gananciaCobrada: 5_000,
+      gananciaEsperada: 10_000,
+      gananciaTrabajadores: 10_000,
+      gananciaTrabajadoresCobrada: 5_000,
+    });
+  });
+
+  it("R-15: pagado completo → recuperas 110.000 y el trabajador se queda con 10.000", () => {
+    const r = resumenCaja([deTrabajador("p", 120_000)], [{ tipo: "ingreso", valor: 500_000 }]);
+    expect(r).toMatchObject({
+      cobrado: 110_000,
+      disponible: 510_000,
+      porCobrar: 0,
+      capitalEnCalle: 0,
+      gananciaCobrada: 10_000,
+      gananciaTrabajadoresCobrada: 10_000,
+    });
+  });
+
+  it("R-15: préstamos tuyos y de un trabajador juntos suman bien", () => {
+    const r = resumenCaja(
+      [deTrabajador("p", 0), ciclo("q", 1, 110_000, 0, 100_000)],
+      [{ tipo: "ingreso", valor: 1_000_000 }],
+    );
+    expect(r.porCobrar).toBe(220_000);
+    expect(r.gananciaEsperada).toBe(20_000);
+    expect(r.gananciaTrabajadores).toBe(10_000);
+    expect(r.prestamosActivos).toBe(2);
+  });
+
+  it("R-15: un préstamo anulado de un trabajador no cuenta para nadie", () => {
+    const r = resumenCaja([deTrabajador("p", 60_000, "t1", "anulado")], []);
+    expect(r.gananciaTrabajadores).toBe(0);
+    expect(r.gananciaTrabajadoresCobrada).toBe(0);
+    expect(r.cobrado).toBe(0);
+  });
+
+  it("R-15: rechaza un interés del trabajador que no cabe en el ciclo", () => {
+    const malo = { ...deTrabajador("p", 0), interesTrabajador: 120_000 };
+    expect(() => resumenCaja([malo], [])).toThrow(/no cabe en su total/);
+    const negativo = { ...deTrabajador("p", 0), interesTrabajador: -1 };
+    expect(() => resumenCaja([negativo], [])).toThrow(/no son pesos enteros/);
+  });
+});
+
+describe("R-15: resumenTrabajadores", () => {
+  it("R-15: separa por trabajador y deja fuera los préstamos del dueño", () => {
+    const r = resumenTrabajadores([
+      deTrabajador("p", 60_000, "t1"),
+      deTrabajador("q", 0, "t1"),
+      deTrabajador("s", 120_000, "t2", "pagado"),
+      ciclo("mio", 1, 110_000, 0, 100_000),
+    ]);
+    expect([...r.keys()].sort()).toEqual(["t1", "t2"]);
+    expect(r.get("t1")).toEqual({
+      prestamosActivos: 2,
+      porCobrarClientes: 180_000,
+      capitalEnCalle: 150_000,
+      gananciaDueno: 20_000,
+      gananciaDuenoCobrada: 5_000,
+      gananciaTrabajador: 20_000,
+      gananciaTrabajadorCobrada: 5_000,
+    });
+    expect(r.get("t2")).toEqual({
+      prestamosActivos: 0,
+      porCobrarClientes: 0,
+      capitalEnCalle: 0,
+      gananciaDueno: 10_000,
+      gananciaDuenoCobrada: 10_000,
+      gananciaTrabajador: 10_000,
+      gananciaTrabajadorCobrada: 10_000,
+    });
+  });
+
+  it("R-15: lo que le deben sus clientes sale del ciclo vigente de cada préstamo", () => {
+    const r = resumenTrabajadores([
+      {
+        ...ciclo("p", 1, 120_000, 120_000, 100_000),
+        trabajadorId: "t1",
+        interesTrabajador: 10_000,
+      },
+      { ...ciclo("p", 2, 240_000, 40_000, 100_000), trabajadorId: "t1", interesTrabajador: 20_000 },
+    ]);
+    expect(r.get("t1")?.porCobrarClientes).toBe(200_000);
+    expect(r.get("t1")?.gananciaTrabajador).toBe(30_000);
+  });
+
+  it("R-15: sin préstamos de trabajadores, el mapa queda vacío", () => {
+    expect(resumenTrabajadores([ciclo("mio", 1, 110_000, 0, 100_000)]).size).toBe(0);
+  });
+});
+
+describe("R-15: resumenCaja con préstamos de trabajadores, bordes (probador T-13)", () => {
+  it("R-15: pagado con faltante → el trabajador solo cuenta lo que cobró, no su interés entero", () => {
+    // Abonaron 60.000 de 120.000 y se cerró: 55.000 son tuyos, 5.000 del trabajador.
+    const r = resumenCaja([deTrabajador("p", 60_000, "t1", "pagado")], []);
+    expect(r).toMatchObject({
+      cobrado: 55_000,
+      porCobrar: 0,
+      capitalEnCalle: 0,
+      prestamosActivos: 0,
+      gananciaEsperada: -45_000,
+      gananciaCobrada: -45_000,
+      gananciaTrabajadores: 5_000,
+      gananciaTrabajadoresCobrada: 5_000,
+    });
+  });
+
+  it("R-15: préstamo de un trabajador de antes de abrir la caja: entra solo tu parte de lo abonado desde entonces", () => {
+    // 60.000 abonados en total, 24.000 desde que abrió la caja: 24.000 × 110/120 = 22.000 tuyos.
+    const c: CicloCaja = {
+      ...ciclo("p", 1, 120_000, 60_000, 100_000, "activo", false, 24_000),
+      trabajadorId: "t1",
+      interesTrabajador: 10_000,
+    };
+    const r = resumenCaja([c], [{ tipo: "ingreso", valor: 500_000 }]);
+    expect(r).toMatchObject({
+      capitalPrevio: 100_000,
+      prestadoEnCaja: 0,
+      cobradoEnCaja: 22_000,
+      disponible: 522_000,
+      cobrado: 55_000,
+      porCobrar: 55_000,
+    });
+  });
+
+  it("R-15: renovado: el ciclo anterior cuenta lo cobrado por el trabajador y el vigente su interés entero", () => {
+    // Ciclo 1 pagado completo (10.000 del trabajador); ciclo 2 de 240.000 con 20.000 del trabajador.
+    const r = resumenCaja(
+      [
+        {
+          ...ciclo("p", 1, 120_000, 120_000, 100_000),
+          trabajadorId: "t1",
+          interesTrabajador: 10_000,
+        },
+        { ...ciclo("p", 2, 240_000, 0, 100_000), trabajadorId: "t1", interesTrabajador: 20_000 },
+      ],
+      [{ tipo: "ingreso", valor: 1_000_000 }],
+    );
+    expect(r).toMatchObject({
+      cobrado: 110_000,
+      porCobrar: 220_000,
+      gananciaTrabajadores: 30_000,
+      gananciaTrabajadoresCobrada: 10_000,
+    });
+    // Tu ganancia esperada: 110.000 + 220.000 − 200.000 entregados.
+    expect(r.gananciaEsperada).toBe(130_000);
+    expect(r.gananciaCobrada + r.interesPorCobrar).toBe(r.gananciaEsperada);
   });
 });

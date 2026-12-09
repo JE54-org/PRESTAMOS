@@ -8,7 +8,7 @@
 <!-- Máximo 8 líneas. Claude lo lee al empezar cada sesión: que sea concreto. -->
 - **Tipo:** Propio, en construcción
 - **Qué es:** Plataforma web instalable para administrar una cartera de préstamos de dinero: clientes, préstamos, cuotas, abonos, renovaciones y consulta del cliente
-- **Para quién:** El prestamista dueño de una cartera pequeña de préstamos de dinero en Colombia (hoy un solo administrador, más adelante con cobradores) y sus clientes deudores.
+- **Para quién:** El prestamista dueño de una cartera pequeña de préstamos de dinero en Colombia, sus trabajadores (cobradores con clientes propios) y sus clientes deudores.
 - **Problema que resuelve:** Llevar la cartera en cuaderno o Excel produce errores en cuotas, saldos y renovaciones, no deja ver la cartera al día y obliga al cliente a preguntar cuánto debe.
 - **Qué NO es:** No es un banco ni una pasarela de pagos: no hace pagos en línea, estudio de crédito, consulta a centrales de riesgo, contabilidad ni facturación electrónica, y no se publica en tiendas de apps.
 - **Sale bien si:** Los cálculos coinciden al 100% con los casos de referencia, toda la cartera vive en la plataforma sin cuaderno paralelo, cada cliente consulta solo su cuenta con cédula y PIN, y un abono se registra desde el celular en menos de 30 s.
@@ -19,11 +19,11 @@ La cartera se llevaría en cuaderno o Excel: los cálculos de cuotas, saldos y r
 
 ## Usuarios
 <!-- Quién lo usa, quién paga y quién decide (si no son los mismos). -->
-Administrador (el dueño de la cartera; hoy único operador). Clientes deudores, que consultan su cuenta. Más adelante, cobradores con rutas asignadas por el administrador. Paga y decide el dueño de la cartera.
+Administrador (el dueño de la cartera). Trabajadores del dueño: el dueño les presta a su tasa (10 % por defecto) y ellos les cobran a sus clientes a otra mayor (20 % por defecto); cada trabajador consulta sus préstamos. Clientes deudores, que consultan su cuenta. Paga y decide el dueño de la cartera.
 
 ## Propuesta de valor
 <!-- Por qué esto y no la alternativa de hoy. -->
-Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un vistazo, transparencia para el cliente sin llamadas y una base que crece con cobradores y rutas sin cambiar de sistema.
+Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un vistazo, transparencia para el cliente sin llamadas y una base que crece con trabajadores sin cambiar de sistema.
 
 ## Alcance
 ### Entra
@@ -38,11 +38,11 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 - Panel de cartera: prestado, cobrado, por cobrar, cuotas del día y clientes en mora
 - Caja: ingresos y retiros de dinero del prestamista; se ve el efectivo disponible, el capital en la calle (invertido), el total sin y con ganancia y la rentabilidad sobre lo prestado (esperada y ya ganada). Es un control de efectivo de la cartera, no contabilidad
 - Web instalable en el celular (PWA)
-- Roles preparados para agregar cobradores después
+- Trabajadores: el administrador los crea con nombre y teléfono y, al crear un préstamo, elige si es suyo (10 %) o de un trabajador (el cliente paga 20 %; el dueño gana su 10 % y el trabajador el resto). La caja y la ganancia del dueño cuentan solo su parte; el trabajador se queda con la suya. Cada trabajador entra con correo y contraseña y ve solo sus préstamos; sus clientes usan el mismo portal
 
 ### No entra
 <!-- Lo que alguien podría esperar y no se va a hacer. Es la defensa contra el desvío. -->
-- Cobradores y rutas (fase siguiente, fuera de esta v1)
+- Rutas de cobro y que un trabajador cree clientes (los clientes los crea el administrador)
 - Recargos o intereses de mora
 - Pagos en línea (PSE, tarjetas)
 - Estudio de crédito o consulta a centrales de riesgo
@@ -56,7 +56,7 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 - Alojamiento con costo $0/mes (planes gratuitos)
 - Núcleo para operar listo en una semana; el resto de la v1 después
 - Datos personales de clientes sujetos a la Ley 1581 de 2012 (protección de datos)
-- Riesgo legal: una tasa del 10% mensual supera la tasa de usura certificada por la Superintendencia Financiera (art. 305 Código Penal); el responsable lo consultará con un abogado. La tasa es editable
+- Riesgo legal: una tasa del 10% mensual supera la tasa de usura certificada por la Superintendencia Financiera (art. 305 Código Penal); el responsable lo consultará con un abogado. La tasa es editable. Los préstamos de trabajadores al 20 % mensual la superan aún más
 - Stack elegida por el responsable: base de datos en Supabase y despliegue en Vercel, ambos en plan gratis (la decisión y sus riesgos —pausa por inactividad, respaldos— se registran en la primera tarea)
 
 ## Criterios de éxito
@@ -81,3 +81,5 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 | 2026-12-06 | El PIN del cliente son los últimos 4 dígitos de su cédula; se ajustan Alcance, E-03, R-08 y el principio de privacidad, con el riesgo explícito | Decisión del responsable (OK explícito el 2026-12-06), informado de que el PIN deja de proteger frente a quien conozca la cédula |
 | 2026-12-07 | Entra la caja (R-14): ingresos y retiros, efectivo disponible, capital en la calle y total con ganancias | Decisión del responsable (OK explícito el 2026-12-07, T-12) |
 | 2026-12-07 | La caja muestra también el total sin ganancia y la rentabilidad (esperada y ya ganada) | Decisión del responsable al aprobar el plan de T-12 (2026-12-07) |
+| 2026-12-07 | Entran los trabajadores (R-15, antes "cobradores, fase siguiente"): préstamos asignados a un trabajador con dos tasas (cliente 20 %, dueño 10 %, editables), reparto de la ganancia y módulo de consulta del trabajador; las rutas siguen fuera. Ajustados Para quién, Usuarios, Alcance y No entra | Decisión del responsable (OK explícito el 2026-12-07, T-13), con la opción A: el trabajador se queda con su parte y a la caja del dueño entra solo la suya. Riesgo legal: al 20 % mensual la tasa supera aún más la de usura (ver Restricciones) |
+| 2026-12-09 | Se quitan "Roles preparados para agregar cobradores después" del alcance y "cobradores y rutas" de la propuesta de valor: los trabajadores ya entraron (T-13) y las rutas siguen fuera | Hallazgo del revisor de T-13; OK del responsable el 2026-12-09 |

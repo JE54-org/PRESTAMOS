@@ -57,6 +57,20 @@
   line-height: 1;
 }
 
+/* Celular angosto (menos de 420 px): cinco secciones de unos 72 px cada una. La letra y la pastilla
+   del ícono activo se achican para que "Trabajadores" quepa sin salirse de su espacio. */
+@media (max-width: 419px) {
+  .enlace {
+    font-size: 11px;
+    letter-spacing: -0.01em;
+  }
+
+  .enlace[aria-current="page"] svg {
+    padding: 2px 10px;
+    width: 44px;
+  }
+}
+
 /* Pantalla grande: enlaces en la barra de marca. */
 @media (min-width: 900px) {
   .nav {

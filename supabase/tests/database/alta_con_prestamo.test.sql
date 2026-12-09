@@ -16,13 +16,13 @@ insert into perfiles (id, nombre, rol) values
 
 -- Permisos -----------------------------------------------------------------------------------------
 select ok(not has_function_privilege('anon',
-  'public.crear_cliente_con_prestamo(text, text, text, text, text, bigint, integer, public.frecuencia_pago, integer, bigint, bigint, integer, bigint, bigint, date, jsonb)',
+  'public.crear_cliente_con_prestamo(text, text, text, text, text, bigint, integer, public.frecuencia_pago, integer, bigint, bigint, integer, bigint, bigint, date, jsonb, uuid, integer)',
   'execute'), 'R-12: sin sesión no se puede llamar crear_cliente_con_prestamo');
 select ok(not has_function_privilege('anon',
-  'public.crear_prestamo(uuid, bigint, integer, public.frecuencia_pago, integer, bigint, bigint, integer, bigint, bigint, date, jsonb)',
+  'public.crear_prestamo(uuid, bigint, integer, public.frecuencia_pago, integer, bigint, bigint, integer, bigint, bigint, date, jsonb, uuid, integer)',
   'execute'), 'R-12: sin sesión no se puede llamar crear_prestamo');
 select ok(has_function_privilege('authenticated',
-  'public.crear_cliente_con_prestamo(text, text, text, text, text, bigint, integer, public.frecuencia_pago, integer, bigint, bigint, integer, bigint, bigint, date, jsonb)',
+  'public.crear_cliente_con_prestamo(text, text, text, text, text, bigint, integer, public.frecuencia_pago, integer, bigint, bigint, integer, bigint, bigint, date, jsonb, uuid, integer)',
   'execute'), 'R-01: un usuario con sesión puede llamarla (RLS decide si es administrador)');
 
 -- Usuario con sesión pero sin rol de administrador: RLS lo frena y no queda nada -----------------

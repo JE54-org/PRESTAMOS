@@ -104,6 +104,13 @@ async function Resumen() {
             valor={formatearRentabilidad(r.rentabilidadCobrada)}
             ayuda={`${pesos(r.gananciaCobrada)} de interés ya cobrado`}
           />
+          {r.gananciaTrabajadores > 0 && (
+            <Cifra
+              nombre="Interés de tus trabajadores"
+              valor={pesos(r.gananciaTrabajadores)}
+              ayuda={`${pesos(r.gananciaTrabajadoresCobrada)} ya cobrado; es de ellos, no entra a tu caja`}
+            />
+          )}
         </dl>
         <details className={estilos.detalle}>
           <summary>Cómo se calcula</summary>
@@ -138,6 +145,10 @@ async function Resumen() {
             Tus ingresos son capital, no ganancia. La ganancia es el interés de los préstamos: cada
             abono se reparte entre capital e interés en la misma proporción del préstamo, y la
             rentabilidad es la ganancia sobre todo el dinero prestado.
+          </p>
+          <p>
+            En los préstamos de tus trabajadores todo se cuenta solo con tu parte: el capital y tu
+            interés. El resto del interés es del trabajador y se queda con él.
           </p>
         </details>
       </section>

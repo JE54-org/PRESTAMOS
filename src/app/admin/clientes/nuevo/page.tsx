@@ -1,4 +1,5 @@
 import { disponibleEnCaja } from "@/lib/servidor/caja";
+import { opcionesTrabajadores } from "@/lib/servidor/trabajadores";
 import { FormularioCliente } from "./formulario-cliente";
 
 export const metadata = { title: "Nuevo cliente" };
@@ -13,8 +14,9 @@ export default function NuevoCliente() {
           préstamo en el mismo paso.
         </p>
       </header>
-      {/* Sin await: el formulario se muestra ya y el aviso de caja llega después (use + Suspense). */}
-      <FormularioCliente disponible={disponibleEnCaja()} />
+      {/* Sin await: el formulario se muestra ya; el aviso de caja y la lista de trabajadores llegan
+          después (use + Suspense). */}
+      <FormularioCliente disponible={disponibleEnCaja()} trabajadores={opcionesTrabajadores()} />
     </main>
   );
 }
