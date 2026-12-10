@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-10 (tras T-15). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-10 (tras T-16). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -15,13 +15,22 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-07b/cliente-con-prestamo` | Sobre T-07a: alta de cliente con su préstamo | Sí (desde 2026-12-07) |
 | `T-12/caja` | Sobre T-07b: caja y resumen financiero (commit "T-12: caja y resumen financiero") y este traspaso | Sí (desde 2026-12-07) |
 | `T-13/trabajadores` | Sobre T-12 (rebasada sobre `T-12/caja`): trabajadores y reparto de la ganancia | Sí |
-| `T-15/panel-principal` | Sobre T-13: panel principal con datos reales (cierra T-11) | No (sin commit hasta que el responsable lo pida) |
+| `T-15/panel-principal` | Sobre T-13: panel principal con datos reales (cierra T-11) | No |
+| `T-16/metas` | Sobre T-15 (commit "T-15: panel principal con datos reales"): metas de capital | No (sin commit hasta que el responsable lo pida) |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía).
+
+**Trabajo en paralelo (desde el 2026-12-10):** varias sesiones, una por tarea, cada una en su worktree (`../Prestamos-T14`, `../Prestamos-T17`, `../Prestamos-T18`) y rama desde `fb90a5f`. La sesión de la carpeta principal coordina y hace todos los commits; las demás no hacen commit ni push. Base local compartida: nadie la reinicia; cada migración se aplica con psql en una transacción y su fila en `supabase_migrations.schema_migrations` (la CLI no sirve porque cada carpeta tiene solo sus migraciones). Fechas: T-16 120000, T-17 160000, T-14 180000 (quincenal 15 días: NO se deja aplicada hasta unir T-14) y 220000, T-18 200000. Orden de unión: T-16 → T-17 → T-18 → T-14. Procesos pesados y datos manuales dentro de `flock /tmp/prestamos-pesado.lock`. Puertos: 3000 del responsable, 3100 (T-16), 3114, 3117, 3120.
 
 **Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
 ## 2. Qué se hizo
+
+### T-16 · Metas de capital (R-17) — Hecha y cerrada con los 4 agentes (2026-12-10); con commit
+- Base: migración `supabase/migrations/20261210120000_metas.sql` (vuelta atrás en `supabase/rollback/`), tabla `metas` (nombre ≤ 60, monto 1–1.000.000.000, fecha límite no antes de hoy en Colombia salvo que no cambie; solo el administrador lee, crea y edita; nadie borra). Ya aplicada en la base local.
+- Lógica pura en `src/lib/meta.ts` (`metaVigente`, `avanceMeta`, `validarMeta`); acceso en `src/lib/servidor/metas.ts`; acción `src/app/admin/metas/acciones.ts` (crea o, con `id`, edita).
+- Pantalla `/admin/metas` (lista con su avance, Editar en cada una y formulario de nueva meta; no está en la barra, se llega desde el panel) y tarjeta "Tu meta" en el panel debajo de "Tu dinero" (componente `src/components/avance-meta.tsx`, comparte la lectura de la caja).
+- **La primera meta real (10.000.000 al 1 de enero de 2027) la crea el responsable desde `/admin/metas`**: la base local no tiene metas.
 
 ### T-15 · Panel principal con datos reales (R-09, R-05, R-15; cierra T-11) — Hecha y cerrada con los 4 agentes (2026-12-10); sin commit
 - `/admin` muestra, cada bloque con su propio aviso si falla su lectura: **Tu dinero** (en caja, prestado = capital en la calle, prestado con ganancia = por cobrar, de `leerResumenCaja`), **Quién te debe** (clientes con saldo, clientes en mora con el valor vencido, préstamos activos), **Para cobrar** (alertas de T-11 con datos reales y botón Llamar), **Préstamos que terminan** en 7 días y **Trabajadores** (de `listarTrabajadoresConResumen`).
@@ -61,7 +70,7 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 
 Cada tarea nueva se explica al responsable y espera su OK antes de construirla (reglas en `~/.claude/CLAUDE.md` y `CLAUDE.md`).
 
-**Rumbo fijado por el responsable el 2026-12-09:** primero el panel principal (T-15, **hecha** el 2026-12-10) y las metas (**T-16, R-17: es la siguiente**, espera el OK); después lo demás, en este orden. Detalle en la sección "Rumbo" de `Docs/plan.md`.
+**Rumbo fijado por el responsable el 2026-12-09:** primero el panel principal (T-15, **hecha** el 2026-12-10) y las metas (T-16, **hecha** el 2026-12-10); después lo demás, en este orden (**lo siguiente es el resto de T-07**, espera el OK). Detalle en la sección "Rumbo" de `Docs/plan.md`.
 
 1. **Resto de T-07 (R-04, R-06, R-10):**
    - **Abono rápido desde el celular (< 30 s).** El motor ya está: `estadoPrestamo` y `validarAbono` en `src/lib/cartera.ts`. Falta una función SQL que guarde el abono **dentro de una transacción**, revalidando que no pase del saldo (dos abonos simultáneos), y la pantalla. Cuando existan abonos, la caja ya los cuenta.
@@ -81,6 +90,7 @@ Cada tarea nueva se explica al responsable y espera su OK antes de construirla (
 
 - En `npm run dev`, todas las rutas de `/admin` muestran "1 Issue": Next ve `Date.now()` durante el prerender. Es anterior a T-07b y `npm run build` pasa. Está en propuestas.
 - No hay herramienta de pruebas de componentes: las pantallas se prueban a mano o con Chromium sin interfaz (ver abajo).
+- `supabase/tests/database/caja.test.sql` #34 (T-12) y otros conteos pgTAP (esquema #31, integridad_y_roles #30/#31/#35, trabajadores #19) fallan si en la base local hay datos de prueba de otra sesión: cuentan las filas del seed. Causa confirmada el 2026-12-10 con los datos "PRUEBA T-17". Regla: los datos manuales se crean, revisan y borran dentro de `flock /tmp/prestamos-pesado.lock`. Propuesta: que esas pruebas filtren por sus propios ids.
 - **Nada se ha probado en un celular real ni en producción**, que todavía no existe.
 
 ## 6. Cómo trabajar en local

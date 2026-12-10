@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { AlertasCobro, PrestamosPorTerminar } from "@/components/alertas-cobro";
+import { AvanceDeMeta } from "@/components/avance-meta";
 import { FechaHoy } from "@/components/fecha-hoy";
-import { formatearPesos } from "@/lib/prestamo";
+import type { ResumenCaja } from "@/lib/caja";
+import { avanceMeta, metaVigente, type Meta } from "@/lib/meta";
+import { fechaEnColombia, formatearPesos } from "@/lib/prestamo";
 import { leerResumenCaja } from "@/lib/servidor/caja";
+import { listarMetas } from "@/lib/servidor/metas";
 import { leerResumenPanel } from "@/lib/servidor/panel";
 import { listarTrabajadoresConResumen } from "@/lib/servidor/trabajadores";
 import estilos from "./inicio.module.css";
@@ -57,10 +62,50 @@ function Cifra({
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-/** Caja y lo prestado, invertido y con ganancia (R-09 con las cifras de R-14). */
+/**
+ * Caja y lo prestado, invertido y con ganancia (R-09 con las cifras de R-14), y la meta vigente
+ * (R-17), que usa las mismas cifras: la caja se lee una sola vez.
+ */
 async function TuDinero() {
-  const caja = await intentar(leerResumenCaja, "la caja");
+  const [caja, metas] = await Promise.all([
+    intentar(leerResumenCaja, "la caja"),
+    intentar(listarMetas, "las metas"),
+  ]);
   if (!caja) return <Aviso que="la caja" />;
+  return (
+    <>
+      <Cifras caja={caja} />
+      {metas ? <TuMeta caja={caja} metas={metas} /> : <Aviso que="las metas" />}
+    </>
+  );
+}
+
+async function TuMeta({ caja, metas }: { caja: ResumenCaja; metas: Meta[] }) {
+  // La fecha de hoy depende de la petición, no del prerender
+  // (node_modules/next/dist/docs/app/api-reference/functions/connection.md).
+  await connection();
+  const hoy = fechaEnColombia(new Date());
+  const meta = metaVigente(metas, hoy);
+  return (
+    <section className={`panel ${estilos.meta}`} aria-labelledby="titulo-meta">
+      <h2 id="titulo-meta" className="solo-lector">
+        Tu meta
+      </h2>
+      {meta ? (
+        <AvanceDeMeta avance={avanceMeta(meta, caja, hoy)} titulo="Tu meta" />
+      ) : (
+        <p className={estilos.vacio}>
+          Ponte una meta: cuánto capital quieres reunir y prestar, y para cuándo.
+        </p>
+      )}
+      <Link href="/admin/metas" className="boton boton-secundario">
+        {meta ? "Ver metas" : "Crear una meta"}
+      </Link>
+    </section>
+  );
+}
+
+function Cifras({ caja }: { caja: ResumenCaja }) {
   return (
     <section className={estilos.franja} aria-labelledby="titulo-dinero">
       <h2 id="titulo-dinero" className="solo-lector">
@@ -215,7 +260,7 @@ export default function Panel() {
         </div>
       </header>
 
-      <Suspense fallback={<Cargando alto={150} />}>
+      <Suspense fallback={<Cargando alto={400} />}>
         <TuDinero />
       </Suspense>
       <Suspense fallback={<Cargando alto={420} />}>

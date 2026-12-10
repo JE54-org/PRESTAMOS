@@ -1,0 +1,93 @@
+/* Avance de una meta (R-17). Celular primero: una columna; las barras ocupan todo el ancho. */
+
+.avance {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cabeza {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.etiqueta {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.titulo {
+  margin: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.objetivo {
+  margin: 0;
+  color: var(--tinta-suave);
+}
+
+.objetivo b {
+  color: var(--tinta);
+}
+
+.barra {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.renglon {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.renglon :global(.cifra) {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.riel {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--superficie-2);
+  overflow: hidden;
+}
+
+.riel > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--capital);
+}
+
+.barra[data-tono="colocado"] .riel > span {
+  background: var(--interes);
+}
+
+.detalle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--tinta-suave);
+  overflow-wrap: anywhere;
+}
+
+.estado {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie);
+  font-size: 15px;
+}
+
+.estado[data-tono="vencida"] {
+  background: var(--error-fondo);
+  color: var(--error-tinta);
+}

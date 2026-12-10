@@ -281,3 +281,20 @@
   border-radius: var(--radio);
   background: var(--superficie);
 }
+
+/* Meta vigente (R-17): debajo de "Tu dinero"; el botón no ocupa todo el ancho en PC. */
+.meta {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.meta > p {
+  margin: 0;
+}
+
+@media (min-width: 600px) {
+  .meta > :global(.boton) {
+    justify-self: start;
+  }
+}
