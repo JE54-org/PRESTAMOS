@@ -1,11 +1,14 @@
-"use client";
-
 import { diasEntre } from "@/lib/cartera";
-import type { AlertaCobro } from "@/lib/cobros";
-import { DIAS_PROXIMOS } from "@/lib/cobros";
+import { enlaceTelefono, formatearTelefono } from "@/lib/cliente";
+import {
+  DIAS_PROXIMOS,
+  type AlertaCobro,
+  type AlertasCobro as Alertas,
+  type ClienteCobro,
+} from "@/lib/cobros";
+import { DIAS_POR_TERMINAR, type PrestamoPorTerminar } from "@/lib/panel";
 import { formatearPesos } from "@/lib/prestamo";
 import { formatearFecha } from "@/lib/resumen";
-import { HAY_EJEMPLO, useCobros } from "./use-cobros";
 import estilos from "./alertas-cobro.module.css";
 
 const DIA_CORTO = new Intl.DateTimeFormat("es-CO", {
@@ -33,11 +36,6 @@ function detalle(a: AlertaCobro, hoy: string): string {
   return `${cuando(a.vence, hoy)}, ${cuota}`;
 }
 
-/** Teléfono colombiano de 10 dígitos como "300 000 0001". */
-function telefonoLegible(t: string): string {
-  return /^\d{10}$/.test(t) ? `${t.slice(0, 3)} ${t.slice(3, 6)} ${t.slice(6)}` : t;
-}
-
 const ICONO_LLAMAR = (
   <svg
     viewBox="0 0 24 24"
@@ -54,45 +52,51 @@ const ICONO_LLAMAR = (
   </svg>
 );
 
-function Lista({
+interface Renglon {
+  clave: string;
+  cliente: ClienteCobro;
+  detalle: string;
+  valor: number;
+}
+
+/** Un grupo de la libreta: título con cuántos y cuánto, y un renglón por persona con botón Llamar. */
+function Grupo({
   titulo,
   tipo,
-  alertas,
+  renglones,
   vacio,
-  hoy,
 }: {
   titulo: string;
-  tipo: AlertaCobro["grupo"];
-  alertas: AlertaCobro[];
+  tipo: AlertaCobro["grupo"] | "termina";
+  renglones: Renglon[];
   vacio: string;
-  hoy: string;
 }) {
   const id = `cobros-${tipo}`;
-  const total = alertas.reduce((suma, a) => suma + a.valor, 0);
+  const total = renglones.reduce((suma, r) => suma + r.valor, 0);
   return (
     <section className={estilos.grupo} data-tipo={tipo} aria-labelledby={id}>
       <header className={estilos.cabezaGrupo}>
         <h3 id={id}>
-          {titulo} <span className={estilos.cuenta}>{alertas.length}</span>
+          {titulo} <span className={estilos.cuenta}>{renglones.length}</span>
         </h3>
-        {alertas.length > 0 && <span className="cifra">{formatearPesos(total)}</span>}
+        {renglones.length > 0 && <span className="cifra">{formatearPesos(total)}</span>}
       </header>
-      {alertas.length === 0 ? (
+      {renglones.length === 0 ? (
         <p className={estilos.vacio}>{vacio}</p>
       ) : (
         <ul className={estilos.lista}>
-          {alertas.map((a) => (
-            <li key={a.creditoId} className={estilos.alerta}>
+          {renglones.map((r) => (
+            <li key={r.clave} className={estilos.alerta}>
               <div className={estilos.quien}>
-                <b>{a.cliente.nombre}</b>
-                <span>{a.cliente.barrio}</span>
-                <span className={estilos.detalle}>{detalle(a, hoy)}</span>
+                <b>{r.cliente.nombre}</b>
+                <span>{r.cliente.barrio}</span>
+                <span className={estilos.detalle}>{r.detalle}</span>
               </div>
-              <span className={`cifra ${estilos.valor}`}>{formatearPesos(a.valor)}</span>
+              <span className={`cifra ${estilos.valor}`}>{formatearPesos(r.valor)}</span>
               <a
                 className={estilos.llamar}
-                href={`tel:+57${a.cliente.telefono}`}
-                aria-label={`Llamar a ${a.cliente.nombre}, ${telefonoLegible(a.cliente.telefono)}`}
+                href={enlaceTelefono(r.cliente.telefono)}
+                aria-label={`Llamar a ${r.cliente.nombre}, ${formatearTelefono(r.cliente.telefono)}`}
               >
                 {ICONO_LLAMAR}
               </a>
@@ -104,51 +108,64 @@ function Lista({
   );
 }
 
-/** Alertas de cobro del panel (T-11): atrasados, hoy y los próximos días. */
-export function AlertasCobro() {
-  const datos = useCobros();
+function renglones(alertas: AlertaCobro[], hoy: string): Renglon[] {
+  return alertas.map((a) => ({
+    clave: a.creditoId,
+    cliente: a.cliente,
+    detalle: detalle(a, hoy),
+    valor: a.valor,
+  }));
+}
 
+/** Alertas de cobro del panel (T-11, R-09): atrasados, hoy y los próximos días, con datos reales. */
+export function AlertasCobro({ alertas, hoy }: { alertas: Alertas; hoy: string }) {
   return (
-    <section className={estilos.cobros} aria-labelledby="titulo-cobros" aria-busy={!datos}>
-      <header className={estilos.cabeza}>
-        <h2 id="titulo-cobros">Para cobrar</h2>
-        {HAY_EJEMPLO && (
-          <span className={estilos.ejemplo} title="Datos inventados para ver el diseño en local">
-            Datos de ejemplo
-          </span>
-        )}
-      </header>
-
-      {!datos ? (
-        <div className={estilos.cargando} />
-      ) : (
-        <div className={estilos.grupos}>
-          <Lista
-            titulo="Atrasados"
-            tipo="atrasado"
-            alertas={datos.alertas.atrasados}
-            vacio="Nadie está atrasado."
-            hoy={datos.hoy}
-          />
-          <Lista
-            titulo="Hoy"
-            tipo="hoy"
-            alertas={datos.alertas.hoy}
-            vacio="No hay cuotas que venzan hoy."
-            hoy={datos.hoy}
-          />
-          <Lista
-            titulo={`Próximos ${DIAS_PROXIMOS} días`}
-            tipo="proximo"
-            alertas={datos.alertas.proximos}
-            vacio={`Nada vence en los próximos ${DIAS_PROXIMOS} días.`}
-            hoy={datos.hoy}
-          />
-        </div>
-      )}
-      {!HAY_EJEMPLO && (
-        <p className={estilos.nota}>Las alertas se llenan cuando registres créditos.</p>
-      )}
+    <section className={estilos.cobros} aria-labelledby="titulo-cobros">
+      <h2 id="titulo-cobros">Para cobrar</h2>
+      <div className={estilos.grupos}>
+        <Grupo
+          titulo="Atrasados"
+          tipo="atrasado"
+          renglones={renglones(alertas.atrasados, hoy)}
+          vacio="Nadie está atrasado."
+        />
+        <Grupo
+          titulo="Hoy"
+          tipo="hoy"
+          renglones={renglones(alertas.hoy, hoy)}
+          vacio="No hay cuotas que venzan hoy."
+        />
+        <Grupo
+          titulo={`Próximos ${DIAS_PROXIMOS} días`}
+          tipo="proximo"
+          renglones={renglones(alertas.proximos, hoy)}
+          vacio={`Nada vence en los próximos ${DIAS_PROXIMOS} días.`}
+        />
+      </div>
     </section>
+  );
+}
+
+/** "Termina hoy", "Termina mañana" o "Termina en 5 días"; el valor es el saldo que falta. */
+function textoTermina(p: PrestamoPorTerminar): string {
+  if (p.dias === 0) return "Termina hoy";
+  if (p.dias === 1) return "Termina mañana";
+  return `Termina en ${p.dias} días`;
+}
+
+/** Préstamos cuya última cuota vence pronto (R-09): para ofrecer la renovación. */
+export function PrestamosPorTerminar({ prestamos }: { prestamos: PrestamoPorTerminar[] }) {
+  return (
+    <Grupo
+      titulo="Préstamos que terminan"
+      tipo="termina"
+      renglones={prestamos.map((p) => ({
+        clave: p.prestamoId,
+        cliente: p.cliente,
+        detalle: `${textoTermina(p)} · le falta`,
+        valor: p.saldo,
+      }))}
+      vacio={`Ningún préstamo termina en los próximos ${DIAS_POR_TERMINAR} días.`}
+    />
   );
 }

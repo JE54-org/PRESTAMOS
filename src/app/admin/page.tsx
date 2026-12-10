@@ -1,46 +1,199 @@
 import Link from "next/link";
-import { Suspense } from "react";
-import { AlertasCobro } from "@/components/alertas-cobro";
-import { Billete } from "@/components/billete";
-import { Composicion } from "@/components/composicion";
+import { unstable_rethrow } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { AlertasCobro, PrestamosPorTerminar } from "@/components/alertas-cobro";
 import { FechaHoy } from "@/components/fecha-hoy";
-import { TarjetaCaja } from "./tarjeta-caja";
-import {
-  calcularPrestamo,
-  formatearPesos,
-  MONTO_MAXIMO,
-  PLAZO_MAXIMO,
-  TASA_POR_DEFECTO,
-} from "@/lib/prestamo";
-import { cuotasPorMesTexto, textoTasa } from "@/lib/resumen";
+import { formatearPesos } from "@/lib/prestamo";
+import { leerResumenCaja } from "@/lib/servidor/caja";
+import { leerResumenPanel } from "@/lib/servidor/panel";
+import { listarTrabajadoresConResumen } from "@/lib/servidor/trabajadores";
 import estilos from "./inicio.module.css";
 
-const EJEMPLO = calcularPrestamo({
-  capital: 1_000_000,
-  meses: 3,
-  frecuencia: "semanal",
-  tasa: TASA_POR_DEFECTO,
-});
-
-/** Totales del panel de cartera (R-09). Quedan vacíos hasta que haya créditos (T-07). */
-const CARTERA = [
-  { nombre: "Prestado", ayuda: "Capital entregado" },
-  { nombre: "Cobrado", ayuda: "Abonos recibidos" },
-  { nombre: "Por cobrar", ayuda: "Saldo de los créditos" },
-  { nombre: "En mora", ayuda: "Cuotas vencidas", mora: true },
-];
-
-const CONDICIONES = [
-  ["Interés", `${textoTasa(TASA_POR_DEFECTO)} mensual, simple sobre el capital`],
-  ["Monto", `Hasta ${formatearPesos(MONTO_MAXIMO)}`],
-  ["Plazo", `De 1 a ${PLAZO_MAXIMO} meses`],
-  ["Semanal", cuotasPorMesTexto("semanal")],
-  ["Quincenal", `Cada 14 días, ${cuotasPorMesTexto("quincenal")}`],
-  ["Mensual", "El mismo día de cada mes"],
-  ["Cuota", "Redondeada a la centena; la última ajusta"],
-];
-
 export const metadata = { title: "Panel" };
+
+/**
+ * Lee un bloque del panel. Si falla, ese bloque muestra un aviso y el resto del panel sigue; el
+ * error queda en el registro del servidor. Los errores internos de Next (redirect) suben.
+ */
+async function intentar<T>(leer: () => Promise<T>, que: string): Promise<T | null> {
+  try {
+    return await leer();
+  } catch (e) {
+    unstable_rethrow(e);
+    console.error(`Panel: no se pudo leer ${que}`, e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+function Aviso({ que }: { que: string }) {
+  return (
+    <p className="aviso-error" role="alert">
+      No se pudo leer {que} en este momento. Recarga la página en un rato.
+    </p>
+  );
+}
+
+function Cifra({
+  nombre,
+  valor,
+  ayuda,
+  tono,
+}: {
+  nombre: string;
+  valor: string;
+  ayuda: string;
+  tono?: "mora";
+}) {
+  return (
+    <div data-tono={tono}>
+      <dt>{nombre}</dt>
+      <dd>
+        <span className="cifra">{valor}</span>
+        <small>{ayuda}</small>
+      </dd>
+    </div>
+  );
+}
+
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+/** Caja y lo prestado, invertido y con ganancia (R-09 con las cifras de R-14). */
+async function TuDinero() {
+  const caja = await intentar(leerResumenCaja, "la caja");
+  if (!caja) return <Aviso que="la caja" />;
+  return (
+    <section className={estilos.franja} aria-labelledby="titulo-dinero">
+      <h2 id="titulo-dinero" className="solo-lector">
+        Tu dinero
+      </h2>
+      <dl className={estilos.cifras}>
+        <Cifra
+          nombre="En caja"
+          valor={formatearPesos(caja.disponible)}
+          ayuda="Disponible para prestar"
+        />
+        <Cifra
+          nombre="Prestado"
+          valor={formatearPesos(caja.capitalEnCalle)}
+          ayuda="Lo invertido, sin interés"
+        />
+        <Cifra
+          nombre="Prestado con ganancia"
+          valor={formatearPesos(caja.porCobrar)}
+          ayuda="Lo que te deben, con interés"
+        />
+      </dl>
+      <p className={estilos.pie}>
+        <span>
+          Total con ganancia (caja + lo que te deben):{" "}
+          <b className="cifra">{formatearPesos(caja.totalConGanancia)}</b>
+        </span>
+        <Link href="/admin/caja">Ver caja</Link>
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Quién te debe, lo próximo a vencer y lo que hay que cobrar (R-09, R-05). El bloque de los
+ * trabajadores llega armado desde el panel y se muestra aunque falle la lectura de los préstamos.
+ */
+async function Cartera({ trabajadores }: { trabajadores: ReactNode }) {
+  const leido = await intentar(leerResumenPanel, "los préstamos");
+  if (!leido) {
+    return (
+      <>
+        <Aviso que="los préstamos" />
+        {trabajadores}
+      </>
+    );
+  }
+  const { hoy, resumen } = leido;
+  const d = resumen.deudores;
+  return (
+    <>
+      <section className={estilos.franja} aria-labelledby="titulo-deudores">
+        <h2 id="titulo-deudores" className={estilos.tituloFranja}>
+          Quién te debe
+        </h2>
+        <dl className={`${estilos.cifras} ${estilos.conteos}`}>
+          <Cifra
+            nombre="Deben"
+            valor={String(d.clientesConSaldo)}
+            ayuda={d.clientesConSaldo === 1 ? "cliente con saldo" : "clientes con saldo"}
+          />
+          <Cifra
+            nombre="En mora"
+            valor={String(d.clientesEnMora)}
+            ayuda={
+              d.clientesEnMora > 0
+                ? `${d.clientesEnMora === 1 ? "cliente" : "clientes"}, ${formatearPesos(d.valorVencido)} vencidos`
+                : "todos al día"
+            }
+            tono={d.clientesEnMora > 0 ? "mora" : undefined}
+          />
+          <Cifra
+            nombre="Préstamos"
+            valor={String(d.prestamosActivos)}
+            ayuda={d.prestamosActivos === 1 ? "activo" : "activos"}
+          />
+        </dl>
+      </section>
+
+      <AlertasCobro alertas={resumen.alertas} hoy={hoy} />
+
+      <div className={estilos.rejilla}>
+        <PrestamosPorTerminar prestamos={resumen.porTerminar} />
+        {trabajadores}
+      </div>
+    </>
+  );
+}
+
+/** Lo que lleva cada trabajador: tu capital invertido y lo que le deben sus clientes (R-15). */
+async function Trabajadores() {
+  const todos = await intentar(listarTrabajadoresConResumen, "los trabajadores");
+  if (!todos) return <Aviso que="los trabajadores" />;
+  const lista = todos.filter((t) => t.activo || t.resumen.prestamosActivos > 0);
+  return (
+    <section className={`panel ${estilos.trabajadores}`} aria-labelledby="titulo-trabajadores">
+      <h2 id="titulo-trabajadores">Trabajadores</h2>
+      {lista.length === 0 ? (
+        <p className={estilos.vacio}>Todavía no tienes trabajadores.</p>
+      ) : (
+        <ul>
+          {lista.map((t) => (
+            <li key={t.id}>
+              <div>
+                <b>{t.nombre}</b>
+                <span>
+                  {plural(t.resumen.prestamosActivos, "préstamo activo", "préstamos activos")}
+                </span>
+              </div>
+              <dl>
+                <div>
+                  <dt>Invertido</dt>
+                  <dd className="cifra">{formatearPesos(t.resumen.capitalEnCalle)}</dd>
+                </div>
+                <div>
+                  <dt>Con ganancia</dt>
+                  <dd className="cifra">{formatearPesos(t.resumen.porCobrarClientes)}</dd>
+                </div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link href="/admin/trabajadores" className="boton boton-secundario">
+        Ver trabajadores
+      </Link>
+    </section>
+  );
+}
+
+const Cargando = ({ alto }: { alto: number }) => (
+  <div className={estilos.cargando} style={{ minHeight: alto }} aria-hidden="true" />
+);
 
 export default function Panel() {
   return (
@@ -62,66 +215,18 @@ export default function Panel() {
         </div>
       </header>
 
-      <AlertasCobro />
-
-      <section className={estilos.cartera} aria-labelledby="titulo-cartera">
-        <h2 id="titulo-cartera" className="solo-lector">
-          Resumen de la cartera
-        </h2>
-        <dl className={estilos.totales}>
-          {CARTERA.map((t) => (
-            <div key={t.nombre} data-mora={t.mora || undefined}>
-              <dt>{t.nombre}</dt>
-              <dd>
-                <span className="cifra" aria-hidden="true">
-                  $ —
-                </span>
-                <span className="solo-lector">Sin datos</span>
-                <small>{t.ayuda}</small>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className={estilos.notaCartera}>
-          Los totales se llenan cuando registres el primer crédito.
-        </p>
-      </section>
-
-      <div className={estilos.rejilla}>
-        <Billete etiqueta="Ejemplo de préstamo" className={estilos.ejemplo}>
-          <p className={estilos.etiqueta}>
-            Ejemplo: {formatearPesos(EJEMPLO.capital)} a 3 meses, pago semanal
-          </p>
-          <p className={estilos.total}>
-            <span className="cifra">{formatearPesos(EJEMPLO.total)}</span>
-            <small>total a pagar</small>
-          </p>
-          <Composicion capital={EJEMPLO.capital} interes={EJEMPLO.interes} />
-          <p className={estilos.cuotas}>
-            <b className="cifra">
-              {EJEMPLO.numeroCuotas} cuotas de {formatearPesos(EJEMPLO.valorCuota)}
-            </b>
-            <span>la última de {formatearPesos(EJEMPLO.ultimaCuota)}</span>
-          </p>
-        </Billete>
-
-        <div className={estilos.lateral}>
-          <Suspense fallback={<p className="panel">Calculando la caja…</p>}>
-            <TarjetaCaja />
-          </Suspense>
-          <section className="panel" aria-labelledby="titulo-condiciones">
-            <h2 id="titulo-condiciones">Tarifario</h2>
-            <dl className={estilos.condiciones}>
-              {CONDICIONES.map(([nombre, valor]) => (
-                <div key={nombre}>
-                  <dt>{nombre}</dt>
-                  <dd>{valor}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        </div>
-      </div>
+      <Suspense fallback={<Cargando alto={150} />}>
+        <TuDinero />
+      </Suspense>
+      <Suspense fallback={<Cargando alto={420} />}>
+        <Cartera
+          trabajadores={
+            <Suspense fallback={<p className="panel">Leyendo los trabajadores…</p>}>
+              <Trabajadores />
+            </Suspense>
+          }
+        />
+      </Suspense>
     </main>
   );
 }

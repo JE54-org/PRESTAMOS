@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-09 (tras T-13). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-10 (tras T-15). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -14,13 +14,24 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-07a/clientes` | Sobre T-06: commits T-03 (abonos y mora en el motor), T-09 (mejora visual), T-11 (alertas de cobro con datos de ejemplo) y T-07a (alta y lista de clientes) | Sí (desde 2026-12-07) |
 | `T-07b/cliente-con-prestamo` | Sobre T-07a: alta de cliente con su préstamo | Sí (desde 2026-12-07) |
 | `T-12/caja` | Sobre T-07b: caja y resumen financiero (commit "T-12: caja y resumen financiero") y este traspaso | Sí (desde 2026-12-07) |
-| `T-13/trabajadores` | Sobre T-12 (rebasada sobre `T-12/caja`): trabajadores y reparto de la ganancia | No |
+| `T-13/trabajadores` | Sobre T-12 (rebasada sobre `T-12/caja`): trabajadores y reparto de la ganancia | Sí |
+| `T-15/panel-principal` | Sobre T-13: panel principal con datos reales (cierra T-11) | No (sin commit hasta que el responsable lo pida) |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía).
 
 **Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
-## 2. Qué se hizo en esta sesión (2026-12-07)
+## 2. Qué se hizo
+
+### T-15 · Panel principal con datos reales (R-09, R-05, R-15; cierra T-11) — Hecha y cerrada con los 4 agentes (2026-12-10); sin commit
+- `/admin` muestra, cada bloque con su propio aviso si falla su lectura: **Tu dinero** (en caja, prestado = capital en la calle, prestado con ganancia = por cobrar, de `leerResumenCaja`), **Quién te debe** (clientes con saldo, clientes en mora con el valor vencido, préstamos activos), **Para cobrar** (alertas de T-11 con datos reales y botón Llamar), **Préstamos que terminan** en 7 días y **Trabajadores** (de `listarTrabajadoresConResumen`).
+- Lógica pura en `src/lib/panel.ts` (`resumenPanel`); lectura en `src/lib/servidor/panel.ts` (`leerResumenPanel`: `requerirAdministrador`, por páginas con `leerTodas`, solo el ciclo vigente, hoy en Colombia tras `connection()`, envuelta en `cache` para compartirla con el contador del menú en la misma petición).
+- Contador del menú en `src/components/contador-cobros.tsx` (atrasados + hoy, uno por préstamo), pasado a `<Navegacion contador>` desde el layout.
+- Se borraron los datos de ejemplo (`ejemplo-cobros.ts`, `use-cobros.ts`) y la tarjeta de caja vieja. El tarifario pasó al simulador (`src/app/admin/simulador/referencia.tsx`).
+- Bajo 420 px, las cifras de dinero del panel van en una columna (ver decisiones del 2026-12-10).
+- **Para el abono rápido (T-07):** su acción debe llamar a `refresh()` para que el contador del menú y el panel se actualicen (ver propuestas del revisor de T-15).
+
+### Sesión del 2026-12-07
 
 ### T-07b · Alta de cliente con su préstamo (R-01, R-02, R-03) — Hecha, con commit
 - `/admin/clientes/nuevo`: casilla **"Crear el préstamo ahora"** (marcada por defecto). Campos: monto, plazo (1–12), frecuencia, tasa (10 % editable), desembolso (hoy por defecto, nunca futuro). Resumen en vivo con el motor.
@@ -30,7 +41,7 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 
 ### T-12 · Caja y resumen financiero (R-14) — Hecha, con commit y en GitHub
 - **Cómo se llegó al modelo actual:** la primera versión restaba de la caja todo lo prestado. Con la cartera del seed y un ingreso de 1.000.000 daba −1.172.100 disponibles, porque los préstamos se hicieron con dinero que nunca se registró. El responsable decidió que la caja empieza con su primer ingreso (abajo). El revisor revisó ese ajuste y no encontró nada importante. Se corrigieron sus hallazgos menores: solo un ingreso abre la caja, y los eventos de creación del seed llevan `desembolso` (antes la fecha salía un día antes por la zona horaria UTC de la base local). Pendiente como propuesta: avisar al registrar un ingreso con fecha anterior al inicio.
-- Pantalla `/admin/caja` (en la navegación), tarjeta en el panel (`src/app/admin/tarjeta-caja.tsx`) y aviso no bloqueante al prestar más de lo disponible (en el alta de cliente).
+- Pantalla `/admin/caja` (en la navegación), cifras de la caja en el panel (desde T-15, franja "Tu dinero" de `src/app/admin/page.tsx`) y aviso no bloqueante al prestar más de lo disponible (en el alta de cliente).
 - **La caja empieza el día del primer ingreso** (decisión del responsable; un retiro solo no la abre): lo prestado antes es capital previo y no sale de la caja; los abonos de antes ya están en ese ingreso. Desde ese día, préstamos y renovaciones restan lo entregado y los abonos suman. La vista `ciclos_caja` da `desembolso`, `en_caja` y `abonado_en_caja`. Al guardar una renovación, el evento debe llevar también `desembolso` (fecha) para que los ciclos viejos sepan su fecha.
 - Cifras: disponible para prestar, total con ganancia, total sin ganancia, capital en la calle (invertido), por cobrar, rentabilidad esperada y ya ganada. Reglas exactas en el encabezado de `src/lib/caja.ts` y en `Docs/decisiones.md` (2026-12-07).
 - Base: migración `supabase/migrations/20261207160000_caja.sql`, con la tabla `movimientos_caja` (ingresos y retiros, sin update ni delete; un error se corrige con el movimiento contrario) y la vista `ciclos_caja` (total, abonado y entregado de cada ciclo de cada préstamo, `security_invoker`).
@@ -50,15 +61,15 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 
 Cada tarea nueva se explica al responsable y espera su OK antes de construirla (reglas en `~/.claude/CLAUDE.md` y `CLAUDE.md`).
 
+**Rumbo fijado por el responsable el 2026-12-09:** primero el panel principal (T-15, **hecha** el 2026-12-10) y las metas (**T-16, R-17: es la siguiente**, espera el OK); después lo demás, en este orden. Detalle en la sección "Rumbo" de `Docs/plan.md`.
+
 1. **Resto de T-07 (R-04, R-06, R-10):**
    - **Abono rápido desde el celular (< 30 s).** El motor ya está: `estadoPrestamo` y `validarAbono` en `src/lib/cartera.ts`. Falta una función SQL que guarde el abono **dentro de una transacción**, revalidando que no pase del saldo (dos abonos simultáneos), y la pantalla. Cuando existan abonos, la caja ya los cuenta.
    - **Ficha del cliente** con sus préstamos y "Nuevo préstamo" para un cliente existente (usar `crear_prestamo`). Si se agrega `/admin/clientes/[id]`, envolver `<Navegacion />` en `<Suspense>` (ver propuestas del plan).
    - **Renovación (T-04 + pantalla).** Capital nuevo = saldo + entregado. El evento `renovacion` debe guardar en `datos`: `ciclo`, `saldo_anterior`, `entregado`, `capital_nuevo` y `desembolso`. La vista `ciclos_caja` lee `entregado`, `ciclo` y `desembolso` de ahí (sin `desembolso`, usa el día en que se registró el evento). La renovación también debe actualizar `prestamos.desembolso` (la vista lo usa para el ciclo vigente) y avanzar `prestamos.ciclo`.
-2. **R-09, panel con datos reales:** la franja "Prestado / Cobrado / Por cobrar / En mora" del panel sigue vacía (`src/app/admin/page.tsx`). Puede usar `leerResumenCaja()` para lo prestado, lo cobrado y lo por cobrar, y `estadoPrestamo` para la mora.
-3. **T-11, alertas de cobro con datos reales:** hoy usan créditos de ejemplo (`src/lib/ejemplo-cobros.ts`, `src/components/use-cobros.ts`). En el plan sigue como "Pendiente" aunque el código está hecho; hay que conectarlo a la base y cerrarla formalmente.
-4. **T-14:** módulo del trabajador (rol `cobrador`, su usuario, ve solo sus préstamos con RLS y registra abonos; R-16, R-12).
-5. **T-10:** portal del cliente completo en `/mi-cuenta`.
-6. **R-11 (PWA)** y **T-08 (despliegue en Vercel)**: T-08 solo cuando el responsable lo diga.
+2. **T-14:** módulo del trabajador (rol `cobrador`, su usuario, ve solo sus préstamos con RLS y registra abonos; R-16, R-12).
+3. **T-10:** portal del cliente completo en `/mi-cuenta`.
+4. **R-11 (PWA)** y **T-08 (despliegue en Vercel)**: T-08 solo cuando el responsable lo diga.
 
 ## 4. Decisiones pendientes del responsable
 

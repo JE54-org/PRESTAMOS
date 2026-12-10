@@ -1,7 +1,19 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+import { fechaEnColombia } from "@/lib/prestamo";
 import { formatearFecha } from "@/lib/resumen";
-import { useHoy } from "./use-cobros";
+
+const sinSuscripcion = () => () => {};
+
+/** Fecha de hoy en Colombia; "" en el servidor (con cacheComponents la hora no se lee al prerenderizar). */
+function useHoy(): string {
+  return useSyncExternalStore(
+    sinSuscripcion,
+    () => fechaEnColombia(new Date()),
+    () => "",
+  );
+}
 
 const FECHA_HOY = new Intl.DateTimeFormat("es-CO", {
   weekday: "long",

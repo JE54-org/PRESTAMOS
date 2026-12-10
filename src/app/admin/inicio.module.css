@@ -1,5 +1,5 @@
-/* Panel: cabecera con la fecha, franja de totales tipo renglón, billete de ejemplo y columna
-   con el tarifario. */
+/* Panel principal (R-09): cabecera con la fecha, franjas de cifras tipo renglón (tu dinero y
+   quién te debe), cobros, préstamos que terminan y trabajadores. Primero el celular (360 px). */
 
 .cabeza {
   display: flex;
@@ -36,8 +36,8 @@
   }
 }
 
-/* Totales: una sola franja dividida, no cuatro tarjetas. */
-.cartera {
+/* Franja de cifras: un solo bloque dividido, no tarjetas sueltas. */
+.franja {
   margin-bottom: 20px;
   border: 1px solid var(--borde);
   border-radius: var(--radio);
@@ -45,40 +45,78 @@
   box-shadow: var(--sombra-1);
 }
 
-.totales {
+.tituloFranja {
+  margin: 0;
+  padding: 14px clamp(14px, 2vw, 20px) 0;
+  font-size: 18px;
+}
+
+/* Bajo 420 px, una columna: los montos grandes ($ 10.000.000) no caben en media tarjeta. De 420 a
+   759 px, la primera cifra ocupa la fila y las otras dos van lado a lado; desde 760 px, tres. */
+.cifras {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
 }
 
-@media (min-width: 760px) {
-  .totales {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.totales > div {
+.cifras > div {
   display: grid;
+  align-content: start;
   gap: 6px;
+  min-width: 0;
   padding: clamp(14px, 2vw, 20px);
-  border-bottom: 1px solid var(--renglon);
+  border-top: 1px solid var(--renglon);
 }
 
-.totales > div:nth-child(odd) {
-  border-right: 1px solid var(--renglon);
+.cifras > div:first-child {
+  grid-column: 1 / -1;
+  border-top: 0;
+}
+
+@media (min-width: 420px) {
+  .cifras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cifras > div:nth-child(3) {
+    border-left: 1px solid var(--renglon);
+  }
+}
+
+/* Los conteos son números cortos: caben los tres en una fila desde 360 px. */
+.conteos {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.conteos > div:first-child {
+  grid-column: auto;
+}
+
+.conteos > div {
+  border-top: 0;
+}
+
+.conteos > div + div {
+  border-left: 1px solid var(--renglon);
 }
 
 @media (min-width: 760px) {
-  .totales > div {
-    border-bottom: 0;
+  .cifras {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .totales > div:not(:last-child) {
-    border-right: 1px solid var(--renglon);
+  .cifras > div,
+  .cifras > div:first-child {
+    grid-column: auto;
+    border-top: 0;
+  }
+
+  .cifras > div + div {
+    border-left: 1px solid var(--renglon);
   }
 }
 
-.totales dt {
+.cifras dt {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -86,44 +124,88 @@
   font-size: 15px;
 }
 
-.totales dt::before {
+.cifras dt::before {
   content: "";
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 2px;
   background: var(--principal);
 }
 
-.totales [data-mora] dt::before {
+/* "Préstamos" no se parte: bajo 420 px la celda de los conteos le deja más espacio. */
+@media (max-width: 419px) {
+  .conteos > div {
+    padding-inline: 10px;
+  }
+
+  .conteos dt {
+    gap: 6px;
+    font-size: 14px;
+  }
+}
+
+.cifras [data-tono="mora"] dt::before {
   background: var(--coral);
 }
 
-.totales dd {
+.cifras dd {
   margin: 0;
   display: grid;
   gap: 2px;
 }
 
-.totales dd :global(.cifra) {
+.cifras dd :global(.cifra) {
   font-size: clamp(24px, 3vw, 30px);
   font-weight: 700;
-  color: color-mix(in oklab, var(--tinta-suave) 55%, transparent);
+  overflow-wrap: anywhere;
 }
 
-.totales small {
+.cifras > div:first-child dd :global(.cifra) {
+  font-size: clamp(30px, 4vw, 34px);
+}
+
+.conteos > div:first-child dd :global(.cifra) {
+  font-size: clamp(24px, 3vw, 30px);
+}
+
+.cifras [data-tono="mora"] dd :global(.cifra) {
+  color: var(--error-tinta);
+}
+
+.cifras small {
   font-size: 13px;
   color: var(--tinta-suave);
 }
 
-.notaCartera {
-  padding: 10px clamp(14px, 2vw, 20px);
+.pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 8px clamp(14px, 2vw, 20px);
   font-size: 14px;
   color: var(--tinta-suave);
   background: var(--superficie);
+  border-top: 1px solid var(--renglon);
   border-radius: 0 0 var(--radio) var(--radio);
 }
 
-/* Rejilla principal */
+.pie b {
+  color: var(--tinta);
+}
+
+.pie a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--principal);
+}
+
+/* Préstamos que terminan y trabajadores: uno debajo del otro; lado a lado desde 900 px. */
 .rejilla {
   display: grid;
   gap: 20px;
@@ -131,107 +213,71 @@
 
 @media (min-width: 900px) {
   .rejilla {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
   }
 }
 
-.ejemplo {
+.trabajadores {
   display: grid;
-  gap: 18px;
-}
-
-.etiqueta {
-  color: var(--tinta-suave);
-  font-weight: 500;
-}
-
-.total {
-  display: grid;
-  gap: 6px;
-}
-
-.total :global(.cifra) {
-  font-size: clamp(48px, 8.5vw, 84px);
-  font-weight: 750;
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-}
-
-.total small {
-  font-size: 15px;
-  color: var(--tinta-suave);
-}
-
-.cuotas {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  padding-top: 14px;
-  border-top: 1px solid rgb(230 245 200 / 0.2);
-}
-
-.cuotas b {
-  font-size: 20px;
-  font-weight: 650;
-}
-
-.cuotas span {
-  color: var(--tinta-suave);
-}
-
-.lateral {
-  display: grid;
-  gap: 20px;
-}
-
-.condiciones {
-  margin: 14px 0 0;
-  display: grid;
-}
-
-.condiciones div {
-  display: grid;
-  grid-template-columns: 7.5em minmax(0, 1fr);
   gap: 12px;
-  padding: 11px 0;
+}
+
+.trabajadores h2,
+.trabajadores p {
+  margin: 0;
+}
+
+.trabajadores ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.trabajadores li {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
   border-top: 1px solid var(--borde);
 }
 
-.condiciones dt {
-  font-weight: 600;
+.trabajadores li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
 }
 
-.condiciones dd {
-  margin: 0;
+.trabajadores li span {
+  font-size: 14px;
   color: var(--tinta-suave);
 }
 
-/* Tarjeta de la caja (R-14). */
-.caja {
+.trabajadores dl {
   display: grid;
-  gap: 12px;
-}
-
-.caja h2,
-.caja p {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
   margin: 0;
 }
 
-.caja dl {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-}
-
-.caja dt {
+.trabajadores dt {
+  font-size: 13px;
   color: var(--tinta-suave);
-  font-size: 0.92rem;
 }
 
-.caja dd {
+.trabajadores dd {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 18px;
   font-weight: 700;
+}
+
+.vacio {
+  color: var(--tinta-suave);
+}
+
+.cargando {
+  margin-bottom: 20px;
+  border-radius: var(--radio);
+  background: var(--superficie);
 }

@@ -6,20 +6,8 @@
   margin-bottom: 20px;
 }
 
-.cabeza {
-  display: flex;
-  align-items: center;
-  gap: 10px 12px;
-  flex-wrap: wrap;
-}
-
-.ejemplo {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--lima) 70%, var(--fondo));
-  color: light-dark(#21412f, #e6f5c8);
-  font-size: 13px;
-  font-weight: 600;
+.cobros > h2 {
+  margin: 0;
 }
 
 .grupos {
@@ -50,6 +38,10 @@
 
 .grupo[data-tipo="proximo"] {
   --tono: var(--lima-fuerte);
+}
+
+.grupo[data-tipo="termina"] {
+  --tono: var(--tinta-suave);
 }
 
 .cabezaGrupo {
@@ -151,15 +143,4 @@
 .llamar:hover {
   background: var(--principal);
   color: var(--principal-tinta);
-}
-
-.cargando {
-  min-height: 220px;
-  border-radius: var(--radio);
-  background: var(--superficie);
-}
-
-.nota {
-  font-size: 14px;
-  color: var(--tinta-suave);
 }

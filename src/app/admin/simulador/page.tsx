@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Referencia } from "./referencia";
 import Simulador from "./simulador";
 
 export const metadata: Metadata = {
@@ -13,6 +14,7 @@ export default function PaginaSimulador() {
         <p>Calcula el total, las cuotas y el calendario antes de prestar.</p>
       </header>
       <Simulador />
+      <Referencia />
     </main>
   );
 }

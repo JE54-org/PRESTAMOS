@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { salir } from "@/app/acciones-ingreso";
+import { ContadorCobros } from "@/components/contador-cobros";
 import { Marca } from "@/components/marca";
 import Navegacion from "@/components/navegacion";
 import { requerirAdministrador } from "@/lib/servidor/sesion";
@@ -26,7 +27,13 @@ export default function LayoutAdmin({ children }: LayoutProps<"/admin">) {
           <Link href="/admin" className={estilos.inicio} aria-label="Préstamos JE, panel">
             <Marca />
           </Link>
-          <Navegacion />
+          <Navegacion
+            contador={
+              <Suspense fallback={null}>
+                <ContadorCobros />
+              </Suspense>
+            }
+          />
           <form action={salir}>
             <button type="submit" className={estilos.salir}>
               Salir

@@ -120,7 +120,7 @@ export function alertasDeCobro(
   return alertas;
 }
 
-/** Cuántas personas hay que cobrar hoy (atrasados y de hoy), para el contador del menú. */
+/** Cuántos préstamos hay que cobrar hoy (atrasados y de hoy; una alerta por préstamo), para el contador del menú. */
 export function cobrosPendientesHoy(alertas: AlertasCobro): number {
   return alertas.atrasados.length + alertas.hoy.length;
 }

@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cobrosPendientesHoy } from "@/lib/cobros";
+import type { ReactNode } from "react";
 import estilos from "./navegacion.module.css";
-import { useCobros } from "./use-cobros";
 
 const ICONOS = {
   inicio: <path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />,
@@ -42,10 +41,9 @@ const SECCIONES = [
   { ruta: "/admin/simulador", nombre: "Simulador", icono: ICONOS.simulador },
 ];
 
-export default function Navegacion() {
+/** `contador`: el número de cobros de hoy junto a "Panel" (lo arma el servidor, ver ContadorCobros). */
+export default function Navegacion({ contador }: { contador?: ReactNode }) {
   const ruta = usePathname();
-  const datos = useCobros();
-  const pendientes = datos ? cobrosPendientesHoy(datos.alertas) : 0;
 
   return (
     <nav className={estilos.nav} aria-label="Secciones">
@@ -72,12 +70,7 @@ export default function Navegacion() {
               {s.icono}
             </svg>
             {s.nombre}
-            {s.ruta === "/admin" && pendientes > 0 && (
-              <span className={estilos.contador}>
-                {pendientes}
-                <span className="solo-lector"> por cobrar hoy</span>
-              </span>
-            )}
+            {s.ruta === "/admin" && contador}
           </Link>
         );
       })}
