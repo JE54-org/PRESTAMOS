@@ -1,0 +1,237 @@
+/* Área del trabajador (R-16). Celular primero (360 px): cada préstamo es una fila en tarjeta, con el
+   botón Llamar abajo a todo el ancho. Desde 900 px, dos columnas y el botón al lado. */
+
+.vacio {
+  color: var(--tinta-suave);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 900px) {
+  .lista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fila {
+  display: grid;
+  gap: 12px;
+}
+
+.persona {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.persona h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  overflow-wrap: anywhere;
+}
+
+.persona > span {
+  color: var(--tinta-suave);
+  font-size: 0.92rem;
+}
+
+.datos {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+
+.datos dt {
+  color: var(--tinta-suave);
+  font-size: 0.85rem;
+}
+
+.datos dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.datos dd small {
+  display: block;
+  font-weight: 400;
+  color: var(--tinta-suave);
+}
+
+.datos dd[data-tono="mora"] {
+  color: var(--error-tinta);
+}
+
+.llamar {
+  width: 100%;
+}
+
+.atajo {
+  margin: 20px 0 0;
+}
+
+@media (max-width: 599px) {
+  .atajo :global(.boton) {
+    width: 100%;
+  }
+}
+
+/* Solicitudes ------------------------------------------------------------------------------------ */
+
+.rejilla {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .rejilla {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+.columna {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.columna h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.solicitud {
+  display: grid;
+  gap: 6px;
+}
+
+.cabezaSolicitud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.cabezaSolicitud strong {
+  overflow-wrap: anywhere;
+}
+
+.estado {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: var(--superficie-2);
+  color: var(--tinta);
+}
+
+.estado[data-estado="aprobada"] {
+  background: color-mix(in oklab, var(--principal) 18%, transparent);
+  color: var(--principal);
+}
+
+.estado[data-estado="rechazada"] {
+  background: var(--error-fondo);
+  color: var(--error-tinta);
+}
+
+.detalle {
+  margin: 0;
+  color: var(--tinta-suave);
+  font-size: 0.92rem;
+}
+
+.motivo {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--error-tinta);
+}
+
+.formulario {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.formulario h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.grupo {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  min-width: 0;
+}
+
+.grupo legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.texto {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  background: var(--fondo);
+  color: var(--tinta);
+  font: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.vistaPrevia {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px 16px;
+  padding: 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie);
+}
+
+.vistaPrevia p {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.vistaPrevia small {
+  color: var(--tinta-suave);
+}
+
+.vistaPrevia b {
+  font-size: 1.15rem;
+}
+
+.exito {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radio-chico);
+  background: color-mix(in oklab, var(--principal) 14%, transparent);
+  color: var(--principal);
+  font-weight: 600;
+}
+
+/* La lista de solicitudes va en media pantalla en PC: una sola columna. */
+.lista.unaColumna {
+  grid-template-columns: minmax(0, 1fr);
+}

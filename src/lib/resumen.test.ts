@@ -97,10 +97,10 @@ describe("R-02: resumen para enviar al cliente", () => {
     );
   });
 
-  it("describe el quincenal como cada 14 días", () => {
+  it("describe el quincenal como cada 15 días", () => {
     const d: DatosPrestamo = { ...datos, frecuencia: "quincenal" };
     expect(resumenTexto(calcularPrestamo(d), 3, "quincenal", 1000, [])).toContain(
-      "pago quincenal (cada 14 días)",
+      "pago quincenal (cada 15 días)",
     );
   });
 });

@@ -31,7 +31,6 @@ const INICIAL = {
   monto: "1.000.000",
   meses: 3,
   frecuencia: "semanal" as Frecuencia,
-  tasa: String(TASA_POR_DEFECTO / 100),
 };
 
 const MILES = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
@@ -70,11 +69,16 @@ function calcular(
   }
 }
 
-export default function Simulador() {
+/**
+ * `tasaInicial`: la tasa mensual con la que arranca (centésimas de punto); por defecto el 10 % del
+ * dueño. El área del trabajador lo abre con la tasa de sus clientes (20 %).
+ */
+export default function Simulador({ tasaInicial = TASA_POR_DEFECTO }: { tasaInicial?: number }) {
+  const tasaDeInicio = String(tasaInicial / 100);
   const [monto, setMonto] = useState(INICIAL.monto);
   const [meses, setMeses] = useState(INICIAL.meses);
   const [frecuencia, setFrecuencia] = useState<Frecuencia>(INICIAL.frecuencia);
-  const [tasa, setTasa] = useState(INICIAL.tasa);
+  const [tasa, setTasa] = useState(tasaDeInicio);
   const [desde, setDesde] = useState("");
   const [copiado, setCopiado] = useState<"" | "ok" | "error">("");
 
@@ -107,7 +111,7 @@ export default function Simulador() {
     setMonto(INICIAL.monto);
     setMeses(INICIAL.meses);
     setFrecuencia(INICIAL.frecuencia);
-    setTasa(INICIAL.tasa);
+    setTasa(tasaDeInicio);
     setDesde(fechaEnColombia(new Date()));
     setCopiado("");
   }

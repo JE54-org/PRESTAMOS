@@ -29,7 +29,8 @@ export async function proxy(request: NextRequest) {
     return cliente ? NextResponse.next() : alIngreso(request);
   }
 
-  // /admin: sesión de Supabase Auth con rol de administrador.
+  // /admin y /trabajador: sesión de Supabase Auth con el rol de cada área (administrador o
+  // cobrador). Que el trabajador siga activo lo revisa la capa de acceso (requerirTrabajador).
   let respuesta = NextResponse.next({ request });
   const supabase = createServerClient(url, clave, {
     cookieOptions: OPCIONES_COOKIE_ADMIN,
@@ -52,10 +53,11 @@ export async function proxy(request: NextRequest) {
     .select("rol")
     .eq("id", usuario.user.id)
     .maybeSingle();
-  if (perfil?.rol !== "admin") return alIngreso(request);
+  const rolDelArea = request.nextUrl.pathname.startsWith("/trabajador") ? "cobrador" : "admin";
+  if (perfil?.rol !== rolDelArea) return alIngreso(request);
   return respuesta;
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/mi-cuenta/:path*"],
+  matcher: ["/admin/:path*", "/trabajador/:path*", "/mi-cuenta/:path*"],
 };

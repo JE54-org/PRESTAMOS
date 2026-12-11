@@ -274,8 +274,8 @@ select lives_ok(
 select lives_ok(
   $$select crear_prestamo('00000000-0000-4000-8000-000000000002',
     300000, 1, 'quincenal', 1000, 30000, 330000, 2, 165000, 165000, '2026-11-30',
-    '[{"numero":1,"vence":"2026-12-14","valor":165000},{"numero":2,"vence":"2026-12-28","valor":165000}]')$$,
-  'R-03: quincenal cada 14 días desde el desembolso'
+    '[{"numero":1,"vence":"2026-12-15","valor":165000},{"numero":2,"vence":"2026-12-30","valor":165000}]')$$,
+  'R-03: quincenal cada 15 días desde el desembolso'
 );
 reset role;
 

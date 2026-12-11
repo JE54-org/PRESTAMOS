@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { salir } from "@/app/acciones-ingreso";
+import { AvisoSolicitudes } from "@/components/aviso-solicitudes";
 import { ContadorCobros } from "@/components/contador-cobros";
 import { Marca } from "@/components/marca";
 import Navegacion from "@/components/navegacion";
@@ -41,6 +42,9 @@ export default function LayoutAdmin({ children }: LayoutProps<"/admin">) {
           </form>
         </div>
       </header>
+      <Suspense fallback={null}>
+        <AvisoSolicitudes />
+      </Suspense>
       {children}
     </>
   );

@@ -27,7 +27,7 @@ export function conSaldo(cuotas: Cuota[]): CuotaConSaldo[] {
 
 const NOMBRE_PAGO: Record<Frecuencia, string> = {
   semanal: "pago semanal",
-  quincenal: "pago quincenal (cada 14 días)",
+  quincenal: "pago quincenal (cada 15 días)",
   mensual: "pago mensual",
 };
 

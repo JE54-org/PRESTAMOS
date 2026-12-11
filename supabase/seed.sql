@@ -26,7 +26,7 @@ values
   ('00000000-0000-4000-9000-0000000000d1', '00000000-0000-4000-8000-000000000004', 1,  300000, 1, 'semanal',   1000,  30000,   330000,  4,  82500,  82500, '2026-10-05');
 
 -- Cuotas del ciclo vigente, con la misma regla de fechas del motor: semanal +7 días, quincenal
--- +14 días, mensual el mismo día (Postgres ajusta al último día del mes corto).
+-- +15 días, mensual el mismo día (Postgres ajusta al último día del mes corto).
 insert into public.cuotas (prestamo_id, ciclo, numero, vence, valor)
 select
   p.id,
@@ -34,7 +34,7 @@ select
   n,
   case p.frecuencia
     when 'semanal' then p.desembolso + 7 * n
-    when 'quincenal' then p.desembolso + 14 * n
+    when 'quincenal' then p.desembolso + 15 * n
     else (p.desembolso + make_interval(months => n))::date
   end,
   case when n = p.numero_cuotas then p.ultima_cuota else p.valor_cuota end

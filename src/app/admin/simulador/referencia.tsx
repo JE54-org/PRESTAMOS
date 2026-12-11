@@ -22,7 +22,7 @@ const CONDICIONES = [
   ["Monto", `Hasta ${formatearPesos(MONTO_MAXIMO)}`],
   ["Plazo", `De 1 a ${PLAZO_MAXIMO} meses`],
   ["Semanal", cuotasPorMesTexto("semanal")],
-  ["Quincenal", `Cada 14 días, ${cuotasPorMesTexto("quincenal")}`],
+  ["Quincenal", `Cada 15 días, ${cuotasPorMesTexto("quincenal")}`],
   ["Mensual", "El mismo día de cada mes"],
   ["Cuota", "Redondeada a la centena; la última ajusta"],
 ];

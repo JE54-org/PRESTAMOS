@@ -14,6 +14,7 @@ import {
   administradorDeLaSesion,
   cerrarSesionCliente,
   crearSesionCliente,
+  trabajadorDeLaSesion,
 } from "@/lib/servidor/sesion";
 import { supabaseConSesion, supabaseServidor } from "@/lib/servidor/supabase";
 
@@ -71,12 +72,18 @@ export async function ingresarAdministrador(
     // 400 = credenciales; lo demás (límite de intentos, red) es otra cosa.
     return { error: error.status === 400 ? MENSAJE_ADMIN_INVALIDO : MENSAJE_FALLA };
   }
-  if (!(await administradorDeLaSesion())) {
+  // El mismo ingreso sirve al administrador y a sus trabajadores (R-16): cada uno va a su área.
+  const destino = (await administradorDeLaSesion())
+    ? "/admin"
+    : (await trabajadorDeLaSesion())
+      ? "/trabajador"
+      : null;
+  if (!destino) {
     await cerrarSesionAdministrador(supabase);
     return { error: MENSAJE_SIN_PERMISO };
   }
   await cerrarSesionCliente();
-  redirect("/admin");
+  redirect(destino);
 }
 
 export async function salir(): Promise<void> {

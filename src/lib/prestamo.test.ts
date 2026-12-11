@@ -133,12 +133,12 @@ describe("R-03: calendario de cuotas", () => {
     ]);
   });
 
-  it("quincenal: cada 14 días", () => {
+  it("quincenal: cada 15 días (decisión del 2026-12-10)", () => {
     expect(fechas(prestamo(300_000, 2, "quincenal"), "2026-03-01")).toEqual([
-      "2026-03-15",
-      "2026-03-29",
-      "2026-04-12",
-      "2026-04-26",
+      "2026-03-16",
+      "2026-03-31",
+      "2026-04-15",
+      "2026-04-30",
     ]);
   });
 
@@ -333,12 +333,12 @@ describe("R-03: bordes del calendario", () => {
 
   it("quincenal: cruza el 29 de febrero bisiesto y el cambio de año", () => {
     expect(fechas(prestamo(300_000, 1, "quincenal"), "2028-02-20")).toEqual([
-      "2028-03-05",
-      "2028-03-19",
+      "2028-03-06",
+      "2028-03-21",
     ]);
     expect(fechas(prestamo(300_000, 1, "quincenal"), "2026-12-25")).toEqual([
-      "2027-01-08",
-      "2027-01-22",
+      "2027-01-09",
+      "2027-01-24",
     ]);
   });
 

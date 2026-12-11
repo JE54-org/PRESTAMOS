@@ -131,3 +131,168 @@
   border-radius: var(--radio-chico);
   background: var(--superficie-2);
 }
+
+/* Solicitudes por aprobar (R-16): arriba de todo, a todo el ancho. */
+.porAprobar {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.porAprobar h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+}
+
+.cuenta {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--coral);
+  color: #2b0b05;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.solicitud {
+  border-left: 4px solid var(--coral);
+}
+
+.persona h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--superficie-2);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.pedido,
+.nota {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.nota {
+  color: var(--tinta-suave);
+  font-style: italic;
+}
+
+/* Formulario de aprobación: una columna en celular; dos desde 600 px. */
+.aprobacion {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+@media (min-width: 600px) {
+  .aprobacion {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+  }
+}
+
+.ancho {
+  grid-column: 1 / -1;
+}
+
+.vistaPrevia {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px 16px;
+  padding: 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie);
+}
+
+.vistaPrevia p {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.vistaPrevia small {
+  color: var(--tinta-suave);
+}
+
+.vistaPrevia b {
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.avisoCaja {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radio-chico);
+  background: var(--error-fondo);
+  color: var(--error-tinta);
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.botones > :global(.boton) {
+  flex: 1 1 200px;
+}
+
+.rechazo {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--borde);
+}
+
+.texto {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  background: var(--fondo);
+  color: var(--tinta);
+  font: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+/* Acceso del trabajador, plegado dentro de su tarjeta. */
+.acceso {
+  border-top: 1px solid var(--borde);
+  padding-top: 10px;
+}
+
+.acceso summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.formAcceso {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+}

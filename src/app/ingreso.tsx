@@ -78,7 +78,7 @@ export default function Ingreso() {
           aria-controls="formulario-ingreso"
           onClick={() => cambiarPerfil("admin")}
         >
-          Administrador
+          Equipo
         </button>
       </div>
 
@@ -151,8 +151,8 @@ export default function Ingreso() {
         ) : (
           <>
             <div>
-              <h2>Administración</h2>
-              <p className={estilos.ayuda}>Clientes, créditos, abonos y renovaciones.</p>
+              <h2>Administración y trabajadores</h2>
+              <p className={estilos.ayuda}>Entra con el correo y la contraseña de tu cuenta.</p>
             </div>
             <div className="campo">
               <label htmlFor="correo">Correo</label>

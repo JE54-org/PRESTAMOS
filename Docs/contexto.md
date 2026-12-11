@@ -10,7 +10,7 @@
 - **Qué es:** Plataforma web instalable para administrar una cartera de préstamos de dinero: clientes, préstamos, cuotas, abonos, renovaciones y consulta del cliente
 - **Para quién:** El prestamista dueño de una cartera pequeña de préstamos de dinero en Colombia, sus trabajadores (cobradores con clientes propios) y sus clientes deudores.
 - **Problema que resuelve:** Llevar la cartera en cuaderno o Excel produce errores en cuotas, saldos y renovaciones, no deja ver la cartera al día y obliga al cliente a preguntar cuánto debe.
-- **Qué NO es:** No es un banco ni una pasarela de pagos: no hace pagos en línea, estudio de crédito, consulta a centrales de riesgo, contabilidad ni facturación electrónica, y no se publica en tiendas de apps.
+- **Qué NO es:** No es un banco ni una pasarela de pagos: no hace pagos en línea, estudio de crédito, consulta a centrales de riesgo, contabilidad formal (impuestos, libros contables) ni facturación electrónica, y no se publica en tiendas de apps.
 - **Sale bien si:** Los cálculos coinciden al 100% con los casos de referencia, toda la cartera vive en la plataforma sin cuaderno paralelo, cada cliente consulta solo su cuenta con cédula y PIN, y un abono se registra desde el celular en menos de 30 s.
 
 ## Problema
@@ -37,17 +37,19 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 - Portal del cliente con cédula + PIN (el PIN son los últimos 4 dígitos de la cédula): una o varias cuentas, saldo, cuotas e historial
 - Panel principal como resumen de todo el negocio: cuántas personas deben (clientes con saldo, clientes en mora y préstamos activos), lo próximo a vencer (cuotas por cobrar y préstamos que terminan), cuánto lleva cada trabajador, el efectivo en caja y lo prestado (invertido y con ganancia)
 - Metas de capital: el dueño fija una meta (nombre, monto y fecha) y el panel muestra el avance en dos barras, capital reunido (caja + invertido) y capital colocado (invertido en la calle). La primera: empezar 2027 con 10.000.000 listos para prestar y tenerlos todos prestados
-- Caja: ingresos y retiros de dinero del prestamista; se ve el efectivo disponible, el capital en la calle (invertido), el total sin y con ganancia y la rentabilidad sobre lo prestado (esperada y ya ganada). Es un control de efectivo de la cartera, no contabilidad
+- Caja: ingresos y retiros de dinero del prestamista; se ve el efectivo disponible, el capital en la calle (invertido), el total sin y con ganancia y la rentabilidad sobre lo prestado (esperada y ya ganada). Es un control de efectivo de la cartera, no contabilidad formal
+- Cierres de caja: el dueño ve el cierre de cualquier semana, quincena o mes (saldo inicial y final, ingresos, retiros, lo prestado, lo cobrado con su capital y su ganancia, lo ganado por cada trabajador y lo que se le pagó), de sus préstamos y de los de cada trabajador, y liquida a cada trabajador cuando quiera (pago registrado que sale de la caja)
 - Web instalable en el celular (PWA)
-- Trabajadores: el administrador los crea con nombre y teléfono y, al crear un préstamo, elige si es suyo (10 %) o de un trabajador (el cliente paga 20 %; el dueño gana su 10 % y el trabajador el resto). La caja y la ganancia del dueño cuentan solo su parte; el trabajador se queda con la suya. Cada trabajador entra con correo y contraseña y ve solo sus préstamos; sus clientes usan el mismo portal
+- Trabajadores: el administrador los crea con nombre y teléfono y, al crear un préstamo, elige si es suyo (10 %) o de un trabajador (el cliente paga 20 %; el dueño gana su 10 % y el trabajador el resto). Todo lo que pagan los clientes entra a la caja del dueño; la parte del trabajador queda como deuda con él hasta que el dueño lo liquida. Cada trabajador entra con correo y contraseña, ve solo sus clientes y sus préstamos, simula créditos y le pide al dueño los créditos de sus clientes (también para un cliente nuevo); el dueño los aprueba con la fecha en que transfiere (desde ahí se cuentan las cuotas) o los rechaza con un motivo. Los pagos que registre un trabajador también los aprueba el dueño, para cuadrar el dinero; sus clientes usan el mismo portal
 
 ### No entra
 <!-- Lo que alguien podría esperar y no se va a hacer. Es la defensa contra el desvío. -->
-- Rutas de cobro y que un trabajador cree clientes (los clientes los crea el administrador)
+- Rutas de cobro y que un trabajador cree clientes o préstamos sin aprobación del dueño (un cliente nuevo de un trabajador solo existe cuando el dueño aprueba su solicitud)
 - Recargos o intereses de mora
 - Pagos en línea (PSE, tarjetas)
 - Estudio de crédito o consulta a centrales de riesgo
-- Contabilidad y facturación electrónica
+- Contabilidad formal (impuestos, libros contables) y facturación electrónica
+- Gastos del negocio en la caja (gasolina, papelería…)
 - Envío de SMS o WhatsApp
 - Apps publicadas en Play Store o App Store
 
@@ -84,4 +86,6 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 | 2026-12-07 | La caja muestra también el total sin ganancia y la rentabilidad (esperada y ya ganada) | Decisión del responsable al aprobar el plan de T-12 (2026-12-07) |
 | 2026-12-07 | Entran los trabajadores (R-15, antes "cobradores, fase siguiente"): préstamos asignados a un trabajador con dos tasas (cliente 20 %, dueño 10 %, editables), reparto de la ganancia y módulo de consulta del trabajador; las rutas siguen fuera. Ajustados Para quién, Usuarios, Alcance y No entra | Decisión del responsable (OK explícito el 2026-12-07, T-13), con la opción A: el trabajador se queda con su parte y a la caja del dueño entra solo la suya. Riesgo legal: al 20 % mensual la tasa supera aún más la de usura (ver Restricciones) |
 | 2026-12-09 | El panel pasa a ser el resumen de todo el negocio (deudores, próximos a vencer, trabajadores, caja y lo prestado invertido y con ganancia) y entran las metas de capital (R-17), con la primera: 10.000.000 al 1 de enero de 2027 | Pedido del responsable (2026-12-09), que lo fija como rumbo del proyecto; respondió cómo medir la meta (dos barras), que sea editable, qué es "próximo a vencer" y qué cifras de deudores ver |
+| 2026-12-10 | El trabajador pide créditos (también para clientes nuevos) y el dueño los aprueba con la fecha de la transferencia o los rechaza; los pagos que registre el trabajador también los aprueba el dueño. La quincenal vence cada 15 días | Pedido del responsable (2026-12-10, T-14a/T-14b); OK explícito al plan ("si dale con lo que recomiendas, quincenal cada 15 días") |
 | 2026-12-09 | Se quitan "Roles preparados para agregar cobradores después" del alcance y "cobradores y rutas" de la propuesta de valor: los trabajadores ya entraron (T-13) y las rutas siguen fuera | Hallazgo del revisor de T-13; OK del responsable el 2026-12-09 |
+| 2026-12-10 | Entran los cierres de caja semanales, quincenales y mensuales y la liquidación de trabajadores (R-18). "No es contabilidad" pasa a "no es contabilidad formal". Cambia la opción A de T-13: todo el abono entra a la caja del dueño y la parte del trabajador queda como deuda hasta que el dueño le paga, cuando quiera. Los gastos del negocio quedan fuera | Decisión del responsable (OK explícito el 2026-12-10, T-17) |

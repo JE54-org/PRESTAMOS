@@ -3,7 +3,7 @@
 
 export const MENSAJE_CLIENTE_INVALIDO = "La cédula o el PIN no coinciden.";
 export const MENSAJE_ADMIN_INVALIDO = "El correo o la contraseña no coinciden.";
-export const MENSAJE_SIN_PERMISO = "Esta cuenta no tiene permiso de administrador.";
+export const MENSAJE_SIN_PERMISO = "Esta cuenta no tiene permiso para entrar.";
 export const MENSAJE_FALLA = "No pudimos validar el ingreso. Intenta de nuevo en un momento.";
 
 const HORA_COLOMBIA = new Intl.DateTimeFormat("es-CO", {

@@ -138,10 +138,10 @@ describe("T-11 · R-09: a quién cobrar", () => {
   });
 
   it("funciona con cuotas quincenales y mensuales", () => {
-    const quincenal = credito("q", "Ana", [], "2026-12-06", "quincenal"); // vence 20 de diciembre
+    const quincenal = credito("q", "Ana", [], "2026-12-06", "quincenal"); // vence 21 de diciembre
     const mensual = credito("m", "Beto", [], "2026-12-06", "mensual"); // vence 6 de enero
     const a = alertasDeCobro([quincenal, mensual], "2027-01-04");
-    expect(a.atrasados).toMatchObject([{ creditoId: "q", diasAtraso: 15 }]);
+    expect(a.atrasados).toMatchObject([{ creditoId: "q", diasAtraso: 14 }]);
     expect(a.proximos).toMatchObject([{ creditoId: "m", vence: "2027-01-06" }]);
   });
 

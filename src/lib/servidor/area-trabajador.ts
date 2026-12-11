@@ -1,0 +1,188 @@
+// Capa de acceso del área del trabajador (R-16). Cada función exige un trabajador con sesión cerca
+// del dato y usa su propia sesión de Supabase: RLS solo le deja ver sus clientes, sus préstamos y
+// sus solicitudes, y pedir créditos a su nombre.
+import "server-only";
+import { connection } from "next/server";
+import { cache } from "react";
+import type { Abono } from "@/lib/cartera";
+import { carteraTrabajador, type CarteraTrabajador } from "@/lib/cartera-trabajador";
+import { fechaEnColombia, type Cuota, type Frecuencia } from "@/lib/prestamo";
+import type { SolicitudNueva } from "@/lib/solicitud";
+import { leerTodas } from "./caja";
+import { requerirTrabajador } from "./sesion";
+import { supabaseConSesion } from "./supabase";
+
+type Monto = number | string;
+
+interface FilaPrestamo {
+  id: string;
+  ciclo: number;
+  interes: Monto;
+  interes_dueno: Monto;
+  cliente: { nombre: string; telefono: string; barrio: string } | null;
+  cuotas: { ciclo: number; numero: number; vence: string; valor: Monto }[];
+  abonos: { ciclo: number; valor: Monto; fecha: string }[];
+}
+
+/**
+ * Los préstamos activos del trabajador con su estado a hoy (Colombia). Por páginas (PostgREST corta
+ * en 1000 filas) y una vez por petición.
+ */
+export const leerCarteraDelTrabajador = cache(
+  async (): Promise<{ hoy: string; cartera: CarteraTrabajador }> => {
+    await requerirTrabajador();
+    const supabase = await supabaseConSesion();
+    const filas = await leerTodas<FilaPrestamo>(
+      (desde, hasta) =>
+        supabase
+          .from("prestamos")
+          .select(
+            "id, ciclo, interes, interes_dueno, cliente:clientes(nombre, telefono, barrio), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha)",
+            { count: "exact" },
+          )
+          .eq("estado", "activo")
+          .order("id")
+          .range(desde, hasta)
+          .returns<FilaPrestamo[]>(),
+      "tus préstamos",
+    );
+    await connection();
+    const hoy = fechaEnColombia(new Date());
+    const prestamos = filas.flatMap((f) => {
+      // Si el préstamo es del trabajador pero el cliente quedó de otro dueño, RLS no deja ver el
+      // cliente: se omite ese préstamo en vez de tumbar toda la pantalla.
+      if (!f.cliente) {
+        console.error("Cartera del trabajador: préstamo sin cliente visible", f.id);
+        return [];
+      }
+      const ciclo = Number(f.ciclo);
+      const cuotas: Cuota[] = f.cuotas
+        .filter((c) => Number(c.ciclo) === ciclo)
+        .map((c) => ({ numero: Number(c.numero), vence: c.vence, valor: Number(c.valor) }));
+      const abonos: Abono[] = f.abonos
+        .filter((a) => Number(a.ciclo) === ciclo)
+        .map((a) => ({ valor: Number(a.valor), fecha: a.fecha }));
+      return [
+        {
+          id: f.id,
+          cliente: f.cliente,
+          interesTrabajador: Number(f.interes) - Number(f.interes_dueno),
+          cuotas,
+          abonos,
+        },
+      ];
+    });
+    return { hoy, cartera: carteraTrabajador(prestamos, hoy) };
+  },
+);
+
+export interface MiCliente {
+  id: string;
+  nombre: string;
+  cedula: string;
+}
+
+/** Los clientes del trabajador, por nombre (para pedir un crédito a uno de ellos). */
+export async function listarMisClientes(): Promise<MiCliente[]> {
+  await requerirTrabajador();
+  const supabase = await supabaseConSesion();
+  const { data, error } = await supabase
+    .from("clientes")
+    .select("id, nombre, cedula")
+    .order("nombre")
+    .returns<MiCliente[]>();
+  if (error) throw new Error("No se pudo leer la lista de tus clientes", { cause: error });
+  return data;
+}
+
+export type EstadoSolicitud = "pendiente" | "aprobada" | "rechazada";
+
+export interface MiSolicitud {
+  id: string;
+  estado: EstadoSolicitud;
+  /** Nombre del cliente (el que ya existía o el nuevo). */
+  cliente: string;
+  clienteNuevo: boolean;
+  capital: number;
+  meses: number;
+  frecuencia: Frecuencia;
+  tasa: number;
+  nota: string | null;
+  motivoRechazo: string | null;
+  creadoEn: string;
+  resueltoEn: string | null;
+}
+
+interface FilaSolicitud {
+  id: string;
+  estado: EstadoSolicitud;
+  nombre: string | null;
+  cliente: { nombre: string } | null;
+  capital: Monto;
+  meses: number;
+  frecuencia: Frecuencia;
+  tasa: number;
+  nota: string | null;
+  motivo_rechazo: string | null;
+  creado_en: string;
+  resuelto_en: string | null;
+}
+
+/** Cuántas solicitudes recientes ve el trabajador (las pendientes van primero). */
+export const SOLICITUDES_RECIENTES = 30;
+
+/** Las solicitudes del trabajador: pendientes primero, después las más recientes. */
+export async function listarMisSolicitudes(): Promise<MiSolicitud[]> {
+  await requerirTrabajador();
+  const supabase = await supabaseConSesion();
+  const { data, error } = await supabase
+    .from("solicitudes_credito")
+    .select(
+      "id, estado, nombre, cliente:clientes(nombre), capital, meses, frecuencia, tasa, nota, motivo_rechazo, creado_en, resuelto_en",
+    )
+    .order("estado")
+    .order("creado_en", { ascending: false })
+    .limit(SOLICITUDES_RECIENTES)
+    .returns<FilaSolicitud[]>();
+  if (error) throw new Error("No se pudieron leer tus solicitudes", { cause: error });
+  return data.map((f) => ({
+    id: f.id,
+    estado: f.estado,
+    cliente: f.cliente?.nombre ?? f.nombre ?? "Cliente",
+    clienteNuevo: f.nombre !== null,
+    capital: Number(f.capital),
+    meses: f.meses,
+    frecuencia: f.frecuencia,
+    tasa: f.tasa,
+    nota: f.nota,
+    motivoRechazo: f.motivo_rechazo,
+    creadoEn: f.creado_en,
+    resueltoEn: f.resuelto_en,
+  }));
+}
+
+export type ResultadoSolicitar =
+  { ok: true } | { ok: false; motivo: "cliente-no-disponible" | "falla" };
+
+/** Guarda la solicitud a nombre del trabajador de la sesión. */
+export async function crearSolicitud(s: SolicitudNueva): Promise<ResultadoSolicitar> {
+  const { trabajadorId } = await requerirTrabajador();
+  const supabase = await supabaseConSesion();
+  const { error } = await supabase.from("solicitudes_credito").insert({
+    trabajador_id: trabajadorId,
+    cliente_id: s.clienteId,
+    ...(s.clienteNuevo ?? {}),
+    capital: s.datos.capital,
+    meses: s.datos.meses,
+    frecuencia: s.datos.frecuencia,
+    tasa: s.datos.tasa,
+    nota: s.nota,
+  });
+  if (error) {
+    // 42501: la política no lo deja (el cliente no es suyo o el trabajador ya no está activo).
+    if (error.code === "42501") return { ok: false, motivo: "cliente-no-disponible" };
+    console.error("Solicitud de crédito: falla al guardar", error.code);
+    return { ok: false, motivo: "falla" };
+  }
+  return { ok: true };
+}

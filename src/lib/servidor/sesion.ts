@@ -76,3 +76,40 @@ export async function requerirAdministrador(): Promise<Administrador> {
   if (!admin) redirect("/");
   return admin;
 }
+
+export interface TrabajadorSesion {
+  /** Id del usuario (perfil). */
+  id: string;
+  nombre: string;
+  /** Id del trabajador al que pertenece el usuario. */
+  trabajadorId: string;
+}
+
+/**
+ * Usuario con rol cobrador enlazado a un trabajador activo, o null (R-16, R-12). Que el trabajador
+ * esté activo lo dice la base (`trabajador_de_la_sesion`), la misma función que usan sus políticas.
+ */
+export async function trabajadorDeLaSesion(): Promise<TrabajadorSesion | null> {
+  const supabase = await supabaseConSesion();
+  const { data: usuario } = await supabase.auth.getUser();
+  if (!usuario.user) return null;
+  const [perfil, trabajador] = await Promise.all([
+    supabase.from("perfiles").select("nombre, rol").eq("id", usuario.user.id).maybeSingle(),
+    supabase.rpc("trabajador_de_la_sesion"),
+  ]);
+  if (perfil.error) throw new Error("No se pudo leer el perfil", { cause: perfil.error });
+  if (trabajador.error) {
+    throw new Error("No se pudo leer el trabajador de la sesión", { cause: trabajador.error });
+  }
+  if (!perfil.data || perfil.data.rol !== "cobrador" || typeof trabajador.data !== "string") {
+    return null;
+  }
+  return { id: usuario.user.id, nombre: perfil.data.nombre, trabajadorId: trabajador.data };
+}
+
+/** Exige un trabajador con sesión; si no lo hay, vuelve al ingreso. */
+export async function requerirTrabajador(): Promise<TrabajadorSesion> {
+  const trabajador = await trabajadorDeLaSesion();
+  if (!trabajador) redirect("/");
+  return trabajador;
+}

@@ -117,9 +117,12 @@ insert into auth.users (id, email) values
   ('00000000-0000-4000-a000-000000000011', 'admin.integridad@ejemplo.test'),
   ('00000000-0000-4000-a000-000000000012', 'sin.rol.integridad@ejemplo.test'),
   ('00000000-0000-4000-a000-000000000013', 'cobrador.integridad@ejemplo.test');
-insert into perfiles (id, nombre, rol) values
-  ('00000000-0000-4000-a000-000000000011', 'Admin integridad', 'admin'),
-  ('00000000-0000-4000-a000-000000000013', 'Cobrador integridad', 'cobrador');
+-- Desde T-14a un cobrador siempre está enlazado a un trabajador (perfiles_cobrador_con_trabajador).
+insert into trabajadores (id, nombre, telefono) values
+  ('00000000-0000-4000-b000-000000000013', 'Trabajador integridad', '3000000013');
+insert into perfiles (id, nombre, rol, trabajador_id) values
+  ('00000000-0000-4000-a000-000000000011', 'Admin integridad', 'admin', null),
+  ('00000000-0000-4000-a000-000000000013', 'Cobrador integridad', 'cobrador', '00000000-0000-4000-b000-000000000013');
 
 select throws_ok(
   $$insert into perfiles (id, nombre, rol) values ('00000000-0000-4000-a000-000000000012', 'X', 'dueño')$$,
@@ -169,11 +172,11 @@ select is((select count(*)::int from cuotas), 31,
 select is((select count(*)::int from prestamos), 6,
   'R-12: un usuario sin perfil no puede borrar préstamos');
 
--- Cobrador (rol reservado): ve su perfil, no la cartera, y no se sube de rol -----------------------
+-- Cobrador: ve su perfil, no la cartera del dueño, y no se sube de rol -----------------------
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-4000-a000-000000000013", "role": "authenticated"}';
 select is((select count(*)::int from public.perfiles), 1, 'R-12: el cobrador solo ve su propio perfil');
-select is((select count(*)::int from public.prestamos), 0, 'R-12: el cobrador todavía no ve préstamos');
+select is((select count(*)::int from public.prestamos), 0, 'R-12: el cobrador no ve préstamos que no son de su trabajador');
 update public.perfiles set rol = 'admin' where id = '00000000-0000-4000-a000-000000000013';
 reset role;
 select is((select rol::text from perfiles where id = '00000000-0000-4000-a000-000000000013'), 'cobrador',

@@ -9,7 +9,7 @@
  * - Interés simple sobre el capital: total = capital × (1 + tasa × meses).
  * - Cuotas por mes: semanal 4, quincenal 2, mensual 1.
  * - La cuota se redondea hacia arriba a la centena y la última cuota ajusta la diferencia.
- * - Primera cuota un periodo después del desembolso; quincenal = cada 14 días;
+ * - Primera cuota un periodo después del desembolso; quincenal = cada 15 días;
  *   mensual = mismo día del mes, ajustado al último día si el mes es más corto.
  */
 
@@ -151,7 +151,7 @@ function vencimiento(desembolso: Date, frecuencia: Frecuencia, numero: number): 
     case "semanal":
       return sumarDias(desembolso, 7 * numero);
     case "quincenal":
-      return sumarDias(desembolso, 14 * numero);
+      return sumarDias(desembolso, 15 * numero);
     case "mensual":
       return sumarMeses(desembolso, numero);
   }
