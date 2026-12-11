@@ -41,6 +41,37 @@ function Cifra({ nombre, valor, ayuda }: { nombre: string; valor: string; ayuda:
   );
 }
 
+/** Un renglón de la cuenta de "Tu dinero": signo, qué es, para qué sirve y cuánto. */
+function Renglon({
+  signo,
+  nombre,
+  ayuda,
+  valor,
+  total,
+}: {
+  signo: "+" | "=" | "";
+  nombre: string;
+  ayuda: string;
+  valor: number;
+  total?: boolean;
+}) {
+  return (
+    <div className={estilos.renglon} data-total={total || undefined}>
+      <dt>
+        <span className={estilos.signo} aria-hidden="true">
+          {signo}
+        </span>
+        {signo && <span className="solo-lector">{signo === "+" ? "más " : "igual a "}</span>}
+        <span>
+          {nombre}
+          <small>{ayuda}</small>
+        </span>
+      </dt>
+      <dd className="cifra">{formatearPesos(valor)}</dd>
+    </div>
+  );
+}
+
 async function Resumen() {
   const leido = await leerResumen();
   if ("error" in leido) {
@@ -59,10 +90,10 @@ async function Resumen() {
         <p className={`cifra ${estilos.grande}`}>{pesos(r.disponible)}</p>
         <p className={estilos.nota}>
           {r.ingresos === 0
-            ? "Ingresa el efectivo que tienes hoy para abrir la caja."
+            ? "Registra el efectivo que tienes hoy: esa cifra queda disponible para prestar."
             : r.disponible < 0
               ? "Prestaste más de lo que hay en la caja: ingresa el dinero que pusiste."
-              : `${r.prestamosActivos} ${r.prestamosActivos === 1 ? "préstamo activo" : "préstamos activos"}`}
+              : "Lo que ingresaste, menos lo que prestaste, más los abonos que recibiste."}
         </p>
         {r.deudaTrabajadores !== 0 && (
           <p className={estilos.nota}>
@@ -70,37 +101,47 @@ async function Resumen() {
             <b className="cifra">{pesos(r.deudaTrabajadores)}</b> es de tus trabajadores.
           </p>
         )}
+        {r.ingresos === 0 && (
+          <a href="#movimiento-monto" className={`boton ${estilos.abrirCaja}`}>
+            Registrar el efectivo de hoy
+          </a>
+        )}
       </Billete>
 
-      <section className={`panel ${estilos.cifras}`} aria-labelledby="titulo-cartera">
+      <section className={`panel ${estilos.cuenta}`} aria-labelledby="titulo-cartera">
         <h2 id="titulo-cartera">Tu dinero</h2>
         <dl>
-          <Cifra
-            nombre="Total con ganancia"
-            valor={pesos(r.totalConGanancia)}
-            ayuda="Caja + todo lo que te deben, con interés"
+          <Renglon
+            signo=""
+            nombre="Disponible en caja"
+            ayuda="Lo que puedes prestar hoy"
+            valor={r.disponible}
           />
-          <Cifra
-            nombre="Total sin ganancia"
-            valor={pesos(r.totalSinGanancia)}
-            ayuda="Caja + el capital prestado que no ha vuelto"
+          <Renglon
+            signo="+"
+            nombre="Prestado"
+            ayuda={`Capital que falta por volver, en ${r.prestamosActivos} ${r.prestamosActivos === 1 ? "préstamo activo" : "préstamos activos"}`}
+            valor={r.capitalEnCalle}
           />
-          <Cifra
-            nombre="Invertido (capital en la calle)"
-            valor={pesos(r.capitalEnCalle)}
-            ayuda="Lo prestado que falta por volver, sin interés"
+          <Renglon
+            signo="="
+            nombre="Lo que tienes hoy"
+            ayuda="Sin contar la ganancia"
+            valor={r.totalSinGanancia}
+            total
           />
-          {r.capitalPrevio > 0 && (
-            <Cifra
-              nombre="Prestado antes de abrir la caja"
-              valor={pesos(r.capitalPrevio)}
-              ayuda="Capital que ya tenías invertido: no salió de la caja"
-            />
-          )}
-          <Cifra
-            nombre="Por cobrar"
-            valor={pesos(r.porCobrar)}
-            ayuda={`Capital + ${pesos(r.interesPorCobrar)} de interés`}
+          <Renglon
+            signo="+"
+            nombre="Interés que esperas cobrar"
+            ayuda="Lo que te falta cobrar de ganancia"
+            valor={r.interesPorCobrar}
+          />
+          <Renglon
+            signo="="
+            nombre="Lo que tendrás al cobrar todo"
+            ayuda={`Disponible + ${pesos(r.porCobrar)} que te deben`}
+            valor={r.totalConGanancia}
+            total
           />
         </dl>
       </section>
@@ -164,6 +205,12 @@ async function Resumen() {
               <dd className="cifra">{pesos(r.disponible)}</dd>
             </div>
           </dl>
+          {r.capitalPrevio > 0 && (
+            <p>
+              Antes de abrir la caja ya tenías <b className="cifra">{pesos(r.capitalPrevio)}</b>{" "}
+              prestados: ese capital no salió de la caja, pero sí cuenta en lo prestado.
+            </p>
+          )}
           <p>
             La caja empieza el día de tu primer ingreso. Lo prestado antes es capital que ya tenías
             invertido, y los abonos de antes ya están en ese ingreso. Desde ese día, cada préstamo
@@ -229,7 +276,10 @@ async function Movimientos() {
   );
 }
 
-/** Lo que se le debe a cada trabajador y el botón para pagarle (R-18). */
+/**
+ * Lo que se le debe a cada trabajador y el botón para pagarle (R-18). Si ningún trabajador tiene
+ * préstamos, la sección no aparece.
+ */
 async function Liquidacion() {
   let datos;
   try {
@@ -238,35 +288,43 @@ async function Liquidacion() {
     unstable_rethrow(e);
     if (!(e instanceof ErrorCaja)) throw e;
     return (
-      <p className="aviso-error" role="alert">
-        No se pudo calcular lo que les debes: {e.message}
-      </p>
+      <section className="panel" aria-labelledby="titulo-liquidacion">
+        <h2 id="titulo-liquidacion">Pagarles a tus trabajadores</h2>
+        <p className="aviso-error" role="alert">
+          No se pudo calcular lo que les debes: {e.message}
+        </p>
+      </section>
     );
   }
   const [trabajadores, deudas] = datos;
   const conCuentas = trabajadores.filter((t) => deudas.has(t.id));
-  if (conCuentas.length === 0) {
-    return <p className={estilos.vacio}>Tus trabajadores todavía no tienen préstamos.</p>;
-  }
+  if (conCuentas.length === 0) return null;
   return (
-    <ul className={estilos.liquidacion}>
-      {conCuentas.map((t) => {
-        const deuda = deudas.get(t.id) as number;
-        return (
-          <li key={t.id}>
-            <details className={estilos.detalle}>
-              <summary>
-                <span>{t.nombre}</span>
-                <span className="cifra">
-                  {deuda > 0 ? `Le debes ${formatearPesos(deuda)}` : "Al día"}
-                </span>
-              </summary>
-              <FormularioPago trabajadorId={t.id} nombre={t.nombre} deuda={deuda} />
-            </details>
-          </li>
-        );
-      })}
-    </ul>
+    <section className="panel" aria-labelledby="titulo-liquidacion">
+      <h2 id="titulo-liquidacion">Pagarles a tus trabajadores</h2>
+      <p className={estilos.nota}>
+        Lo que pagan sus clientes entra a tu caja. Aquí ves cuánto de su parte les debes y les pagas
+        cuando quieras.
+      </p>
+      <ul className={estilos.liquidacion}>
+        {conCuentas.map((t) => {
+          const deuda = deudas.get(t.id) as number;
+          return (
+            <li key={t.id}>
+              <details className={estilos.detalle}>
+                <summary>
+                  <span>{t.nombre}</span>
+                  <span className="cifra">
+                    {deuda > 0 ? `Le debes ${formatearPesos(deuda)}` : "Al día"}
+                  </span>
+                </summary>
+                <FormularioPago trabajadorId={t.id} nombre={t.nombre} deuda={deuda} />
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -290,17 +348,10 @@ export default function PaginaCaja() {
           </Suspense>
         </div>
         <div className={estilos.columna}>
-          <section className="panel" aria-labelledby="titulo-liquidacion">
-            <h2 id="titulo-liquidacion">Pagarles a tus trabajadores</h2>
-            <p className={estilos.nota}>
-              Lo que pagan sus clientes entra a tu caja. Aquí ves cuánto de su parte les debes y les
-              pagas cuando quieras.
-            </p>
-            <Suspense fallback={<p>Calculando lo que les debes…</p>}>
-              <Liquidacion />
-            </Suspense>
-          </section>
           <FormularioMovimiento />
+          <Suspense fallback={<p className="panel">Calculando lo que les debes…</p>}>
+            <Liquidacion />
+          </Suspense>
           <section className="panel" aria-labelledby="titulo-movimientos">
             <h2 id="titulo-movimientos">Movimientos</h2>
             <Suspense fallback={<p>Cargando movimientos…</p>}>

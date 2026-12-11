@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-11 (tras T-17, T-18, T-14a y T-07c). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-11 (tras T-17, T-18, T-14a, T-07c y T-19). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -20,6 +20,7 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `revision/todo` | Sobre T-16: commits "T-17: cierres de caja…", "T-18: clientes por dueño" y "T-14a: módulo del trabajador…" (unión de las 3 sesiones paralelas, revisión conjunta) | No |
 | `T-17/cierres-caja`, `T-18/clientes-por-dueno`, `T-14/modulo-trabajador` | **Todavía en `fb90a5f` y abiertas en `../Prestamos-T17`, `-T18`, `-T14`** (carpetas de las sesiones paralelas, con sus cambios sin commit, ya incluidos en los commits de `revision/todo`). Falta, con OK del responsable: `git worktree remove --force` de las tres y mover cada rama a su commit | No |
 | `T-07c/abonos` | Sobre `revision/todo`: registrar y anular abonos | No |
+| `T-19/caja-ordenada` | Sobre T-07c: caja más clara (sin commit hasta que el responsable lo pida) | No |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía).
 
@@ -28,6 +29,12 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 **Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
 ## 2. Qué se hizo
+
+### T-19 · Caja más clara (R-14) — Hecha (2026-12-11); cierre corto (verificador y revisor)
+- Pedido del responsable antes de desplegar: "la caja está muy desordenada". Solo cambió la pantalla (`src/app/admin/caja/page.tsx` y `caja.module.css`); las cuentas de `src/lib/caja.ts` siguen iguales.
+- Orden: tarjeta "Disponible para prestar" (sin ingresos, botón "Registrar el efectivo de hoy" que lleva al monto) → "Tu dinero" como cuenta (Disponible en caja + Prestado = Lo que tienes hoy; + Interés que esperas cobrar = Lo que tendrás al cobrar todo) → Ganancia y rentabilidad (el capital previo va en "Cómo se calcula") → Registrar dinero y Movimientos. "Pagarles a tus trabajadores" solo aparece si algún trabajador tiene préstamos.
+- Revisor: sumas comprobadas como identidades de `caja.ts` (valen con deuda a trabajadores y disponible negativo); se corrigieron sus menores (nombre "Disponible en caja", signos leídos por lector de pantalla, sangría a 360 px, error de liquidación con su título).
+- **Siguiente: T-20**, cifras del panel que llevan a la lista de clientes filtrada (ver `Docs/decisiones.md`, 2026-12-11).
 
 ### T-07c · Registrar y anular abonos (R-04) — Hecha (2026-12-11); sin probador ni simplificador por el despliegue
 - Base: migración `20261211120000_abonos.sql` (vuelta atrás en `supabase/rollback/`). **La app ya no escribe en `abonos`**: solo las funciones `registrar_abono(prestamo, valor, fecha)` y `anular_abono(abono, motivo)`, `security definer` con `es_admin()` y `search_path = ''`. Errores para el usuario con código `PR001` (la app los muestra tal cual; los demás se registran sin mostrarse).

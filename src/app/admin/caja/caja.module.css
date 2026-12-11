@@ -46,6 +46,98 @@
   opacity: 0.85;
 }
 
+/* Botón para abrir la caja (sin ingresos todavía): lleva al monto del formulario. */
+.abrirCaja {
+  margin-top: 6px;
+  justify-self: start;
+}
+
+/* "Tu dinero" como una cuenta que se lee de arriba abajo: caja + prestado = lo que tienes hoy;
+   + interés por cobrar = lo que tendrás al cobrar todo. Los totales van resaltados. */
+.cuenta {
+  display: grid;
+  gap: 10px;
+}
+
+.cuenta h2 {
+  margin: 0;
+}
+
+.cuenta > dl {
+  display: grid;
+  margin: 0;
+}
+
+.renglon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--borde);
+}
+
+.renglon:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.renglon dt {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  gap: 6px;
+  font-weight: 600;
+}
+
+.renglon dt small {
+  display: block;
+  color: var(--tinta-suave);
+  font-weight: 400;
+  font-size: 0.88rem;
+}
+
+.signo {
+  color: var(--tinta-suave);
+  font-weight: 700;
+  text-align: center;
+}
+
+.renglon dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.renglon[data-total] {
+  margin: 2px -12px;
+  padding: 12px;
+  border-top: 0;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+}
+
+.renglon[data-total] + .renglon {
+  border-top: 0;
+}
+
+.renglon[data-total] dd {
+  font-size: 1.4rem;
+}
+
+/* En celulares angostos, la cifra baja debajo del nombre para no apretar el texto. */
+@media (max-width: 420px) {
+  .renglon {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .renglon dd {
+    padding-left: calc(1.1rem + 6px);
+    text-align: left;
+  }
+}
+
 /* Cifras: dos columnas desde 520 px. */
 .cifras {
   display: grid;
