@@ -218,7 +218,7 @@ export async function leerDatosCierre(): Promise<DatosCierre> {
   };
 }
 
-/** Lo que se le debe a cada trabajador hoy (R-18): su parte de lo cobrado en caja − lo pagado. */
+/** Lo que se le debe a cada trabajador hoy (R-18, T-21): su parte de lo cobrado en caja en préstamos cerrados − lo pagado. */
 export async function leerDeudasConTrabajadores(): Promise<Map<string, number>> {
   await requerirAdministrador();
   const supabase = await supabaseConSesion();

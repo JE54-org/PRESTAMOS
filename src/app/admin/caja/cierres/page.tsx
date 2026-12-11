@@ -170,7 +170,7 @@ function Detalle({
               : c.periodo.hasta < inicio
                 ? `La caja empezó el ${fechaLarga(inicio)}: lo de antes no pasa por los cierres.`
                 : c.deudaAlCierre !== 0
-                  ? `De eso, ${pesos(c.deudaAlCierre)} es de tus trabajadores.`
+                  ? `De eso, ${pesos(c.deudaAlCierre)} se lo debes a tus trabajadores (préstamos cerrados).`
                   : "Efectivo en la caja."}
           </p>
         </Billete>
@@ -221,6 +221,7 @@ function Detalle({
             <dl className={estilos.cuadre}>
               <Cuenta c={t} conTrabajador />
               <Fila nombre="Le debías al empezar" valor={t.deudaAlInicio} />
+              <Fila nombre="Su parte de préstamos que se cerraron" valor={t.debido} signo="+" />
               <Fila nombre="Le pagaste" valor={t.pagado} signo="−" />
               <Fila
                 nombre={enCurso ? "Le debes hoy" : "Le debías al cierre"}

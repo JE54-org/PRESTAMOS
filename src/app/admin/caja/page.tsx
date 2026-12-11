@@ -11,7 +11,7 @@ import {
   listarMovimientos,
   listarPagos,
 } from "@/lib/servidor/caja";
-import { listarTrabajadores } from "@/lib/servidor/trabajadores";
+import { listarTrabajadoresConResumen } from "@/lib/servidor/trabajadores";
 import { FormularioMovimiento } from "./formulario-movimiento";
 import { FormularioPago } from "./formulario-pago";
 import estilos from "./caja.module.css";
@@ -95,10 +95,11 @@ async function Resumen() {
               ? "Prestaste más de lo que hay en la caja: ingresa el dinero que pusiste."
               : "Lo que ingresaste, menos lo que prestaste, más los abonos que recibiste."}
         </p>
-        {r.deudaTrabajadores !== 0 && (
+        {r.deudaTrabajadores + r.guardadoTrabajadores !== 0 && (
           <p className={estilos.nota}>
             En efectivo tienes <b className="cifra">{pesos(r.efectivo)}</b>; de eso,{" "}
-            <b className="cifra">{pesos(r.deudaTrabajadores)}</b> es de tus trabajadores.
+            <b className="cifra">{pesos(r.deudaTrabajadores + r.guardadoTrabajadores)}</b> es de tus
+            trabajadores.
           </p>
         )}
         {r.ingresos === 0 && (
@@ -163,7 +164,7 @@ async function Resumen() {
             <Cifra
               nombre="Interés de tus trabajadores"
               valor={pesos(r.gananciaTrabajadores)}
-              ayuda={`${pesos(r.gananciaTrabajadoresCobrada)} ya cobrado; entra a tu caja y se lo pagas al liquidarlos`}
+              ayuda={`${pesos(r.gananciaTrabajadoresCobrada)} ya cobrado; entra a tu caja y se lo pagas cuando cada préstamo se cierra`}
             />
           )}
         </dl>
@@ -185,7 +186,12 @@ async function Resumen() {
             <div>
               <dt>+ Abonos desde que abrió la caja</dt>
               <dd className="cifra">
-                {pesos(r.cobradoEnCaja + r.deudaTrabajadores + r.pagadoTrabajadores)}
+                {pesos(
+                  r.cobradoEnCaja +
+                    r.deudaTrabajadores +
+                    r.guardadoTrabajadores +
+                    r.pagadoTrabajadores,
+                )}
               </dd>
             </div>
             <div>
@@ -197,8 +203,12 @@ async function Resumen() {
               <dd className="cifra">{pesos(r.efectivo)}</dd>
             </div>
             <div>
-              <dt>− Lo que les debes a tus trabajadores</dt>
+              <dt>− Lo que les debes a tus trabajadores (préstamos cerrados)</dt>
               <dd className="cifra">{pesos(r.deudaTrabajadores)}</dd>
+            </div>
+            <div>
+              <dt>− Su parte guardada (préstamos abiertos)</dt>
+              <dd className="cifra">{pesos(r.guardadoTrabajadores)}</dd>
             </div>
             <div>
               <dt>= Disponible para prestar</dt>
@@ -223,8 +233,9 @@ async function Resumen() {
           </p>
           <p>
             En los préstamos de tus trabajadores, la ganancia y la rentabilidad se cuentan solo con
-            tu parte: el capital y tu interés. Todo lo que pagan sus clientes entra a tu caja, y la
-            parte del trabajador queda como deuda con él hasta que le pagas.
+            tu parte: el capital y tu interés. Todo lo que pagan sus clientes entra a tu caja. La
+            parte del trabajador queda guardada mientras el préstamo sigue abierto, y se le debe
+            cuando se cierra (pagado o renovado).
           </p>
         </details>
       </section>
@@ -277,19 +288,20 @@ async function Movimientos() {
 }
 
 /**
- * Lo que se le debe a cada trabajador y el botón para pagarle (R-18). Si ningún trabajador tiene
- * préstamos, la sección no aparece.
+ * Lo de cada trabajador con préstamos (R-15, R-18, T-21): lo que espera ganar (sus préstamos
+ * abiertos), lo que ya ganó (los cerrados) y lo que le debes, con el botón para pagarle. Si
+ * ningún trabajador tiene préstamos ni pagos, la sección no aparece.
  */
 async function Liquidacion() {
   let datos;
   try {
-    datos = await Promise.all([listarTrabajadores(), leerDeudasConTrabajadores()]);
+    datos = await Promise.all([listarTrabajadoresConResumen(), leerDeudasConTrabajadores()]);
   } catch (e) {
     unstable_rethrow(e);
     if (!(e instanceof ErrorCaja)) throw e;
     return (
       <section className="panel" aria-labelledby="titulo-liquidacion">
-        <h2 id="titulo-liquidacion">Pagarles a tus trabajadores</h2>
+        <h2 id="titulo-liquidacion">Tus trabajadores</h2>
         <p className="aviso-error" role="alert">
           No se pudo calcular lo que les debes: {e.message}
         </p>
@@ -301,22 +313,40 @@ async function Liquidacion() {
   if (conCuentas.length === 0) return null;
   return (
     <section className="panel" aria-labelledby="titulo-liquidacion">
-      <h2 id="titulo-liquidacion">Pagarles a tus trabajadores</h2>
+      <h2 id="titulo-liquidacion">Tus trabajadores</h2>
       <p className={estilos.nota}>
-        Lo que pagan sus clientes entra a tu caja. Aquí ves cuánto de su parte les debes y les pagas
-        cuando quieras.
+        Su ganancia es su parte del interés. Se la pagas cuando el préstamo se cierra: mientras
+        sigue abierto, lo que pagan sus clientes queda guardado en tu caja.
       </p>
       <ul className={estilos.liquidacion}>
         {conCuentas.map((t) => {
           const deuda = deudas.get(t.id) as number;
           return (
             <li key={t.id}>
+              <h3 className={estilos.nombreTrabajador}>{t.nombre}</h3>
+              <dl className={estilos.gananciaTrabajador}>
+                <div>
+                  <dt>Espera ganar</dt>
+                  <dd className="cifra">{formatearPesos(t.resumen.gananciaTrabajadorEspera)}</dd>
+                  <dd>
+                    <small>
+                      En {t.resumen.prestamosActivos}{" "}
+                      {t.resumen.prestamosActivos === 1 ? "préstamo abierto" : "préstamos abiertos"}
+                    </small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Ya ganó</dt>
+                  <dd className="cifra">{formatearPesos(t.resumen.gananciaTrabajadorGanada)}</dd>
+                  <dd>
+                    <small>De préstamos cerrados</small>
+                  </dd>
+                </div>
+              </dl>
               <details className={estilos.detalle}>
                 <summary>
-                  <span>{t.nombre}</span>
-                  <span className="cifra">
-                    {deuda > 0 ? `Le debes ${formatearPesos(deuda)}` : "Al día"}
-                  </span>
+                  <span>{deuda > 0 ? "Le debes" : deuda < 0 ? "Le adelantaste" : "Al día"}</span>
+                  {deuda !== 0 && <span className="cifra">{formatearPesos(Math.abs(deuda))}</span>}
                 </summary>
                 <FormularioPago trabajadorId={t.id} nombre={t.nombre} deuda={deuda} />
               </details>

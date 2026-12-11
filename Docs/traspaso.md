@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-11 (tras T-17, T-18, T-14a, T-07c, T-19 y T-20). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-11 (tras T-17, T-18, T-14a, T-07c, T-19, T-20 y T-21). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -22,6 +22,7 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-07c/abonos` | Sobre `revision/todo`: registrar y anular abonos | No |
 | `T-19/caja-ordenada` | Sobre T-07c: caja más clara | No |
 | `T-20/panel-filtros` | Sobre T-19: cifras del panel que llevan a la lista de clientes filtrada | No |
+| `T-21/ganancia-trabajadores` | Sobre T-20: ganancia de cada trabajador y pago solo de préstamos cerrados | No |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía).
 
@@ -39,7 +40,12 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 ### T-20 · Panel con cifras que llevan a su lista (R-09, R-01, R-04) — Hecha (2026-12-11); cierre corto
 - Las cifras de "Quién te debe" abren `/admin/clientes?estado=deben|mora|activos`; las de "Tu dinero", la caja. La lista suma la pestaña "Todos", filtros por estado, saldo y mora de cada cliente y botón Abonar.
 - Lógica en `src/lib/estado-clientes.ts` (mismas reglas que `resumenPanel`, con prueba de paridad). `leerPrestamosActivos` (`src/lib/servidor/panel.ts`, con `cache`) lo comparten el panel, el contador del menú y la lista.
-- Siguiente: revisar el módulo del trabajador y desplegar (T-08).
+
+### T-21 · Ganancia de cada trabajador; se le paga solo lo de préstamos cerrados (R-15, R-18) — Hecha (2026-12-11)
+- Regla nueva (cambia T-17): la deuda con el trabajador es su parte de lo cobrado en caja en ciclos **cerrados** (préstamo pagado o ciclo renovado) − lo pagado; lo de ciclos abiertos queda `guardadoTrabajadores`. `cicloCerrado` en `src/lib/caja.ts`; en `src/lib/cierres.ts` la deuda nace el día del cierre del ciclo (`debido` por periodo).
+- Caja: sección "Tus trabajadores" (Espera ganar, Ya ganó, Le debes / Le adelantaste + Pagarle), con `gananciaTrabajadorEspera` y `gananciaTrabajadorGanada` de `resumenTrabajadores`.
+- Módulo del trabajador probado de punta a punta (2026-12-11, agente con Chromium): solicitud de cliente nuevo, aprobación, cliente en "Mis clientes" y segunda solicitud eligiendo al cliente existente. **Datos de prueba en la base local:** trabajador "PRUEBA Trabajador" (acceso `trabajador.prueba@prestamos.local`), cliente "PRUEBA Cliente Trabajador" (cédula 90000101) con 2 préstamos, y un ingreso de 500.000 del 2026-12-11. Detalles de usabilidad encontrados, en Propuestas: "Mis clientes" repite al cliente por préstamo; la tarjeta "Por aprobar" no dice que el cliente ya existe ni cuánto debe; el correo del trabajador se parte a 360 px.
+- Siguiente: T-22, "Mi ganancia" y cierres en el área del trabajador (pedido del responsable); después T-08.
 
 ### T-07c · Registrar y anular abonos (R-04) — Hecha (2026-12-11); sin probador ni simplificador por el despliegue
 - Base: migración `20261211120000_abonos.sql` (vuelta atrás en `supabase/rollback/`). **La app ya no escribe en `abonos`**: solo las funciones `registrar_abono(prestamo, valor, fecha)` y `anular_abono(abono, motivo)`, `security definer` con `es_admin()` y `search_path = ''`. Errores para el usuario con código `PR001` (la app los muestra tal cual; los demás se registran sin mostrarse).

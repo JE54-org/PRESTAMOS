@@ -27,12 +27,16 @@
  * - Préstamos de un trabajador (R-15, T-13): todo lo anterior se calcula solo con la parte del
  *   dueño (src/lib/reparto.ts). El total del ciclo es el total menos el interés del trabajador y lo
  *   abonado es la parte del dueño de cada abono. La ganancia del trabajador va aparte.
- * - Cierres y liquidación (R-18, T-17): todo abono entra completo a la caja; la parte del
- *   trabajador de lo abonado desde que abrió la caja es deuda con él hasta que el dueño le paga
- *   (`pagos_trabajadores`, que salen de la caja). Efectivo en caja = ingresos − retiros − pagos a
- *   trabajadores − lo prestado desde que abrió + todo lo abonado desde que abrió. Deuda con los
- *   trabajadores = su parte de lo abonado desde que abrió − lo que se les pagó. Disponible para
- *   prestar = efectivo − deuda: la misma cifra de antes (lo que es del dueño).
+ * - Cierres y liquidación (R-18, T-17): todo abono entra completo a la caja. Efectivo en caja =
+ *   ingresos − retiros − pagos a trabajadores − lo prestado desde que abrió + todo lo abonado desde
+ *   que abrió. Disponible para prestar = efectivo − la parte de los trabajadores: lo que es del
+ *   dueño.
+ * - Al trabajador se le paga solo lo de préstamos cerrados (T-21, decisión del responsable del
+ *   2026-12-11). Un ciclo se cierra cuando el préstamo queda pagado o cuando se renueva (el ciclo
+ *   anterior). Deuda con los trabajadores = su parte de lo abonado desde que abrió la caja en
+ *   ciclos cerrados − lo que se les pagó. Su parte de lo abonado en ciclos abiertos queda
+ *   "guardada" en la caja: no es del dueño ni se le debe todavía. Efectivo = disponible + deuda +
+ *   guardado.
  * - La parte del dueño de lo abonado desde que abrió la caja es la de todo lo abonado menos la de
  *   lo abonado antes de abrir (acumulados, con el redondeo de src/lib/reparto.ts): así la parte del
  *   trabajador en caja más la del dueño da exactamente lo abonado en caja.
@@ -95,9 +99,11 @@ export interface ResumenCaja {
   pagadoTrabajadores: number;
   /** Efectivo en la caja: incluye lo que se les debe a los trabajadores. */
   efectivo: number;
-  /** Lo que se les debe a los trabajadores: su parte de lo cobrado en caja − lo pagado. */
+  /** Lo que se les debe a los trabajadores: su parte de lo cobrado en caja en ciclos cerrados − lo pagado. */
   deudaTrabajadores: number;
-  /** Efectivo disponible para prestar: efectivo − deuda con los trabajadores (puede ser negativo si falta registrar ingresos). */
+  /** Su parte de lo cobrado en caja en ciclos abiertos: se les debe cuando el ciclo se cierre. */
+  guardadoTrabajadores: number;
+  /** Efectivo disponible para prestar: efectivo − deuda con los trabajadores − lo guardado para ellos (puede ser negativo si falta registrar ingresos). */
   disponible: number;
   porCobrar: number;
   capitalEnCalle: number;
@@ -167,20 +173,40 @@ function revisarPagos(pagos: PagoTrabajador[]): number {
   return total;
 }
 
+/** El último ciclo de cada préstamo (para saber cuáles ciclos ya se cerraron por renovación). */
+function ultimosCiclos(ciclos: readonly CicloCaja[]): Map<string, number> {
+  const ultimos = new Map<string, number>();
+  for (const c of ciclos)
+    ultimos.set(c.prestamoId, Math.max(ultimos.get(c.prestamoId) ?? 0, c.ciclo));
+  return ultimos;
+}
+
 /**
- * Lo que se le debe a cada trabajador: su parte de lo abonado desde que abrió la caja (préstamos
- * no anulados) menos lo que se le ha pagado. Solo aparecen los trabajadores con préstamos o pagos.
+ * Un ciclo cerrado (T-21): su préstamo quedó pagado o se renovó después (no es el último ciclo).
+ * Un préstamo anulado no cuenta, ni abierto ni cerrado.
+ */
+export function cicloCerrado(c: CicloCaja, ultimoCiclo: number): boolean {
+  return c.estado === "pagado" || (c.estado === "activo" && c.ciclo < ultimoCiclo);
+}
+
+/**
+ * Lo que se le debe a cada trabajador: su parte de lo abonado desde que abrió la caja en ciclos
+ * cerrados (T-21) menos lo que se le ha pagado. Solo aparecen los trabajadores con préstamos o
+ * pagos (con 0 si todavía no se le debe nada).
  */
 export function deudasConTrabajadores(
   ciclos: CicloCaja[],
   pagos: PagoTrabajador[],
 ): Map<string, number> {
   revisarPagos(pagos);
+  const ultimos = ultimosCiclos(ciclos);
   const deudas = new Map<string, number>();
   for (const c of ciclos) {
     if (c.estado === "anulado" || c.trabajadorId === null) continue;
     revisarCiclo(c);
-    const parte = c.abonadoEnCaja - parteEnCajaDelDueno(c);
+    const parte = cicloCerrado(c, ultimos.get(c.prestamoId) as number)
+      ? c.abonadoEnCaja - parteEnCajaDelDueno(c)
+      : 0;
     deudas.set(c.trabajadorId, (deudas.get(c.trabajadorId) ?? 0) + parte);
   }
   for (const p of pagos) deudas.set(p.trabajadorId, (deudas.get(p.trabajadorId) ?? 0) - p.valor);
@@ -229,8 +255,12 @@ export function resumenCaja(
   let prestamosActivos = 0;
   let gananciaTrabajadores = 0;
   let gananciaTrabajadoresCobrada = 0;
-  /** Parte de los trabajadores de lo abonado desde que abrió la caja (entró completo a la caja). */
-  let delTrabajadorEnCaja = 0;
+  /**
+   * Parte de los trabajadores de lo abonado desde que abrió la caja (entró completo a la caja), en
+   * ciclos cerrados (se les debe) y abiertos (queda guardada hasta que el ciclo se cierre; T-21).
+   */
+  let delTrabajadorCerrado = 0;
+  let delTrabajadorAbierto = 0;
 
   for (const lista of porPrestamo.values()) {
     lista.sort((a, b) => a.ciclo - b.ciclo);
@@ -260,7 +290,9 @@ export function resumenCaja(
       real += salio;
       cobrado += c.abonado;
       volvioACaja += c.abonadoEnCaja;
-      delTrabajadorEnCaja += original.abonadoEnCaja - c.abonadoEnCaja;
+      const delTrabajadorEnCaja = original.abonadoEnCaja - c.abonadoEnCaja;
+      if (activo && original === ultimo) delTrabajadorAbierto += delTrabajadorEnCaja;
+      else delTrabajadorCerrado += delTrabajadorEnCaja;
       const parte =
         c.abonado >= c.total ? real : Math.min(real, Math.round((c.abonado * real) / c.total));
       recuperado += parte;
@@ -278,7 +310,7 @@ export function resumenCaja(
   }
 
   const disponible = ingresos - retiros - salioDeCaja + volvioACaja;
-  const deudaTrabajadores = delTrabajadorEnCaja - pagadoTrabajadores;
+  const deudaTrabajadores = delTrabajadorCerrado - pagadoTrabajadores;
   const gananciaEsperada = cobrado + porCobrar - entregado;
   // La pérdida baja también la ganancia cobrada: así ganancia cobrada + interés por cobrar =
   // ganancia esperada, también con préstamos cerrados con faltante.
@@ -292,8 +324,9 @@ export function resumenCaja(
     cobradoEnCaja: volvioACaja,
     cobrado,
     pagadoTrabajadores,
-    efectivo: disponible + deudaTrabajadores,
+    efectivo: disponible + deudaTrabajadores + delTrabajadorAbierto,
     deudaTrabajadores,
+    guardadoTrabajadores: delTrabajadorAbierto,
     disponible,
     porCobrar,
     capitalEnCalle,
@@ -346,6 +379,10 @@ export interface ResumenTrabajador {
   /** La ganancia del trabajador, esperada y ya cobrada. */
   gananciaTrabajador: number;
   gananciaTrabajadorCobrada: number;
+  /** Lo que espera ganar: su interés de los ciclos abiertos de sus préstamos activos (T-21). */
+  gananciaTrabajadorEspera: number;
+  /** Lo que ya ganó: su parte de lo abonado en ciclos cerrados (pagados o renovados; T-21). */
+  gananciaTrabajadorGanada: number;
 }
 
 /**
@@ -371,8 +408,18 @@ export function resumenTrabajadores(ciclos: CicloCaja[]): Map<string, ResumenTra
       if (!otro || c.ciclo > otro.ciclo) vigentes.set(c.prestamoId, c);
     }
     let porCobrarClientes = 0;
+    let espera = 0;
     for (const c of vigentes.values()) {
-      if (c.estado === "activo") porCobrarClientes += Math.max(0, c.total - c.abonado);
+      if (c.estado !== "activo") continue;
+      porCobrarClientes += Math.max(0, c.total - c.abonado);
+      espera += c.interesTrabajador;
+    }
+    let ganada = 0;
+    for (const c of lista) {
+      const ultimo = (vigentes.get(c.prestamoId) as CicloCaja).ciclo;
+      if (cicloCerrado(c, ultimo)) {
+        ganada += c.abonado - parteDelDueno(c.abonado, c.total, c.interesTrabajador);
+      }
     }
     resumenes.set(trabajadorId, {
       prestamosActivos: r.prestamosActivos,
@@ -382,6 +429,8 @@ export function resumenTrabajadores(ciclos: CicloCaja[]): Map<string, ResumenTra
       gananciaDuenoCobrada: r.gananciaCobrada,
       gananciaTrabajador: r.gananciaTrabajadores,
       gananciaTrabajadorCobrada: r.gananciaTrabajadoresCobrada,
+      gananciaTrabajadorEspera: espera,
+      gananciaTrabajadorGanada: ganada,
     });
   }
   return resumenes;

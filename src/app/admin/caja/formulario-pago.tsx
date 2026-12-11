@@ -22,7 +22,7 @@ interface Props {
 /** Pagarle a un trabajador lo que se le debe, o una parte (R-18). */
 export function FormularioPago({ trabajadorId, nombre, deuda }: Props) {
   const [estado, accion, enviando] = useActionState(registrarPagoAccion, INICIAL);
-  const [monto, setMonto] = useState(MILES.format(deuda));
+  const [monto, setMonto] = useState(MILES.format(Math.max(0, deuda)));
   const [fecha, setFecha] = useState("");
   const [hoy, setHoy] = useState("");
   const [nota, setNota] = useState("");
@@ -105,7 +105,11 @@ export function FormularioPago({ trabajadorId, nombre, deuda }: Props) {
     return (
       <>
         {avisoGuardado}
-        <p className={estilos.vacio}>Está al día: no se le debe nada.</p>
+        <p className={estilos.vacio}>
+          {deuda < 0
+            ? `Le adelantaste ${formatearPesos(-deuda)}: se descuenta de lo que gane cuando se cierren sus préstamos.`
+            : "Está al día: no se le debe nada por préstamos cerrados."}
+        </p>
       </>
     );
   }

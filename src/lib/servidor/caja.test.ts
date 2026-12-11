@@ -328,10 +328,13 @@ const CICLO_TRABAJADOR = {
   desembolso: "2026-12-03",
 };
 
+/** El mismo ciclo con el préstamo ya cerrado: su parte es deuda con el trabajador (T-21). */
+const CERRADO = { ...CICLO_TRABAJADOR, estado: "pagado" };
+
 describe("R-18: pagos a trabajadores en la caja", () => {
   it("R-18: la caja resta los pagos y separa la deuda con los trabajadores", async () => {
     clienteFalso({
-      ciclos_caja: { data: [CICLO_TRABAJADOR], error: null },
+      ciclos_caja: { data: [CERRADO], error: null },
       movimientos_caja: { data: [{ tipo: "ingreso", valor: "500000" }], error: null },
       pagos_trabajadores: {
         data: [{ trabajador_id: "t1", valor: "2000", fecha: "2026-12-09" }],
@@ -339,7 +342,7 @@ describe("R-18: pagos a trabajadores en la caja", () => {
       },
     });
     const r = await leerResumenCaja();
-    // Abono de 60.000: 55.000 tuyos y 5.000 del trabajador; se le pagaron 2.000.
+    // Abono de 60.000: 55.000 tuyos y 5.000 del trabajador (préstamo cerrado: T-21); se le pagaron 2.000.
     expect(r).toMatchObject({
       efectivo: 458_000,
       deudaTrabajadores: 3_000,
@@ -359,7 +362,7 @@ describe("R-18: pagos a trabajadores en la caja", () => {
 
   it("R-18: deuda por trabajador", async () => {
     clienteFalso({
-      ciclos_caja: { data: [CICLO_TRABAJADOR], error: null },
+      ciclos_caja: { data: [CERRADO], error: null },
       pagos_trabajadores: {
         data: [{ trabajador_id: "t1", valor: 1000, fecha: "2026-12-09" }],
         error: null,
@@ -534,7 +537,7 @@ describe("R-18: capa de acceso de pagos y cierres, bordes (probador T-17)", () =
     clienteFalso({
       ciclos_caja: {
         data: [
-          CICLO_TRABAJADOR,
+          CERRADO,
           { ...CICLO_TRABAJADOR, prestamo_id: "z", estado: "anulado", trabajador_id: "t2" },
         ],
         error: null,

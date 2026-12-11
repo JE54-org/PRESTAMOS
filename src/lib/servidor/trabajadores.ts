@@ -28,6 +28,8 @@ const SIN_PRESTAMOS: ResumenTrabajador = {
   gananciaDuenoCobrada: 0,
   gananciaTrabajador: 0,
   gananciaTrabajadorCobrada: 0,
+  gananciaTrabajadorEspera: 0,
+  gananciaTrabajadorGanada: 0,
 };
 
 /** Los trabajadores por nombre; con `soloActivos`, los que pueden recibir préstamos nuevos. */

@@ -69,6 +69,7 @@ describe("R-14: resumenCaja", () => {
       pagadoTrabajadores: 0,
       efectivo: 0,
       deudaTrabajadores: 0,
+      guardadoTrabajadores: 0,
       disponible: 0,
       porCobrar: 0,
       capitalEnCalle: 0,
@@ -167,6 +168,7 @@ describe("R-14: resumenCaja", () => {
       // Sin préstamos de trabajadores no se les debe nada: el efectivo es el disponible.
       efectivo: 2_627_900,
       deudaTrabajadores: 0,
+      guardadoTrabajadores: 0,
       disponible: 2_627_900,
       porCobrar: 3_862_100,
       // Por préstamo: 666.462 + 375.000 + 300.000 + 1.333.250 + 71.136.
@@ -858,6 +860,9 @@ describe("R-15: resumenTrabajadores", () => {
       gananciaDuenoCobrada: 5_000,
       gananciaTrabajador: 20_000,
       gananciaTrabajadorCobrada: 5_000,
+      // T-21: espera el interés de sus dos préstamos abiertos; no ha cerrado ninguno.
+      gananciaTrabajadorEspera: 20_000,
+      gananciaTrabajadorGanada: 0,
     });
     expect(r.get("t2")).toEqual({
       prestamosActivos: 0,
@@ -867,7 +872,25 @@ describe("R-15: resumenTrabajadores", () => {
       gananciaDuenoCobrada: 10_000,
       gananciaTrabajador: 10_000,
       gananciaTrabajadorCobrada: 10_000,
+      // T-21: su préstamo se pagó: ya ganó sus 10.000 y no espera nada más.
+      gananciaTrabajadorEspera: 0,
+      gananciaTrabajadorGanada: 10_000,
     });
+  });
+
+  it("T-21 · R-15: renovado: ya ganó su parte del ciclo cerrado y espera el interés del vigente", () => {
+    const r = resumenTrabajadores([
+      { ...ciclo("p", 1, 120_000, 60_000, 100_000), trabajadorId: "t1", interesTrabajador: 10_000 },
+      { ...ciclo("p", 2, 240_000, 40_000, 100_000), trabajadorId: "t1", interesTrabajador: 20_000 },
+      // Pagado con faltante: ya ganó su parte de lo que sí se pagó (60.000 de 120.000 → 5.000).
+      {
+        ...ciclo("q", 1, 120_000, 60_000, 100_000, "pagado"),
+        trabajadorId: "t1",
+        interesTrabajador: 10_000,
+      },
+    ]).get("t1");
+    expect(r?.gananciaTrabajadorGanada).toBe(5_000 + 5_000);
+    expect(r?.gananciaTrabajadorEspera).toBe(20_000);
   });
 
   it("R-15: lo que le deben sus clientes sale del ciclo vigente de cada préstamo", () => {
@@ -951,26 +974,51 @@ describe("R-15: resumenCaja con préstamos de trabajadores, bordes (probador T-1
 describe("R-18: efectivo, deuda con los trabajadores y pagos", () => {
   const ingreso = [{ tipo: "ingreso" as const, valor: 500_000 }];
 
-  it("R-18: el abono entra completo al efectivo; la parte del trabajador queda como deuda", () => {
-    // Abono de 60.000: 55.000 tuyos y 5.000 del trabajador.
+  it("T-21 · R-18: el abono entra completo al efectivo; con el préstamo abierto, la parte del trabajador queda guardada", () => {
+    // Abono de 60.000: 55.000 tuyos y 5.000 del trabajador, que se le deben cuando el préstamo cierre.
     const r = resumenCaja([deTrabajador("p", 60_000)], ingreso);
     expect(r).toMatchObject({
       efectivo: 460_000,
-      deudaTrabajadores: 5_000,
+      deudaTrabajadores: 0,
+      guardadoTrabajadores: 5_000,
       disponible: 455_000,
       pagadoTrabajadores: 0,
     });
   });
 
+  it("T-21 · R-18: al cerrarse el préstamo, lo guardado pasa a deuda y el disponible no cambia", () => {
+    const abierto = resumenCaja([deTrabajador("p", 110_000)], ingreso);
+    const cerrado = resumenCaja([deTrabajador("p", 110_000, "t1", "pagado")], ingreso);
+    expect(abierto.deudaTrabajadores).toBe(0);
+    expect(abierto.guardadoTrabajadores).toBeGreaterThan(0);
+    expect(cerrado.deudaTrabajadores).toBe(abierto.guardadoTrabajadores);
+    expect(cerrado.guardadoTrabajadores).toBe(0);
+    expect(cerrado.efectivo).toBe(abierto.efectivo);
+    expect(cerrado.disponible).toBe(abierto.disponible);
+  });
+
+  it("T-21 · R-18: una renovación cierra el ciclo anterior: su parte se debe y la del ciclo nuevo queda guardada", () => {
+    const c1: CicloCaja = { ...deTrabajador("r", 60_000), ciclo: 1 };
+    const c2: CicloCaja = {
+      ...ciclo("r", 2, 120_000, 60_000, 40_000),
+      trabajadorId: "t1",
+      interesTrabajador: 10_000,
+    };
+    const r = resumenCaja([c1, c2], ingreso);
+    expect(r.deudaTrabajadores).toBe(5_000);
+    expect(r.guardadoTrabajadores).toBe(5_000);
+    expect([...deudasConTrabajadores([c1, c2], [])]).toEqual([["t1", 5_000]]);
+  });
+
   it("R-18: pagarle al trabajador baja el efectivo y la deuda, y no cambia el disponible", () => {
-    const r = resumenCaja([deTrabajador("p", 60_000)], ingreso, [
-      { trabajadorId: "t1", valor: 5_000 },
+    const r = resumenCaja([deTrabajador("p", 120_000, "t1", "pagado")], ingreso, [
+      { trabajadorId: "t1", valor: 10_000 },
     ]);
     expect(r).toMatchObject({
-      efectivo: 455_000,
+      efectivo: 510_000,
       deudaTrabajadores: 0,
-      disponible: 455_000,
-      pagadoTrabajadores: 5_000,
+      disponible: 510_000,
+      pagadoTrabajadores: 10_000,
     });
   });
 
@@ -984,10 +1032,13 @@ describe("R-18: efectivo, deuda con los trabajadores y pagos", () => {
     // 55.000 al final y 18.333 antes → 36.667 en caja; del trabajador 40.000 − 36.667 = 3.333.
     const c = { ...deTrabajador("p", 60_000), enCaja: false, abonadoEnCaja: 40_000 };
     const r = resumenCaja([c], ingreso);
-    expect(r.deudaTrabajadores).toBe(3_333);
+    // T-21: el préstamo sigue abierto: los 3.333 quedan guardados; al cerrarse, se deben.
+    expect(r.guardadoTrabajadores).toBe(3_333);
+    expect(r.deudaTrabajadores).toBe(0);
     expect(r.cobradoEnCaja).toBe(36_667);
     expect(r.efectivo).toBe(540_000);
-    expect(r.disponible + r.deudaTrabajadores).toBe(r.efectivo);
+    expect(r.disponible + r.deudaTrabajadores + r.guardadoTrabajadores).toBe(r.efectivo);
+    expect(resumenCaja([{ ...c, estado: "pagado" }], ingreso).deudaTrabajadores).toBe(3_333);
   });
 
   it("R-18: deuda por trabajador, sin los préstamos del dueño ni los anulados", () => {
@@ -1004,9 +1055,10 @@ describe("R-18: efectivo, deuda con los trabajadores y pagos", () => {
         { trabajadorId: "t3", valor: 1_000 },
       ],
     );
+    // T-21: solo cuenta el préstamo cerrado (b: 10.000 − 7.000 pagados); los abiertos aún no.
     expect([...deudas]).toEqual([
-      ["t1", 8_000],
-      ["t2", 5_000],
+      ["t1", 3_000],
+      ["t2", 0],
       ["t3", -1_000],
     ]);
   });
@@ -1033,17 +1085,22 @@ describe("R-18: efectivo y deuda, bordes (probador T-17)", () => {
     ]) {
       for (let abonado = 0; abonado <= total + 2; abonado++) {
         for (let enCaja = 0; enCaja <= abonado; enCaja++) {
-          const c: CicloCaja = {
-            ...ciclo("p", 1, total, abonado, 1, "activo", false, enCaja),
-            trabajadorId: "t1",
-            interesTrabajador: interes,
-          };
-          const r = resumenCaja([c], ingreso);
-          expect(r.cobradoEnCaja + r.deudaTrabajadores).toBe(enCaja);
-          expect(r.deudaTrabajadores).toBeGreaterThanOrEqual(0);
-          expect(r.deudaTrabajadores).toBeLessThanOrEqual(interes);
-          expect(r.efectivo).toBe(500_000 + enCaja);
-          expect(deudasConTrabajadores([c], []).get("t1")).toBe(r.deudaTrabajadores);
+          for (const estado of ["activo", "pagado"] as const) {
+            const c: CicloCaja = {
+              ...ciclo("p", 1, total, abonado, 1, estado, false, enCaja),
+              trabajadorId: "t1",
+              interesTrabajador: interes,
+            };
+            const r = resumenCaja([c], ingreso);
+            // T-21: abierto, la parte del trabajador queda guardada; cerrado, se le debe.
+            const suya = estado === "activo" ? r.guardadoTrabajadores : r.deudaTrabajadores;
+            expect(estado === "activo" ? r.deudaTrabajadores : r.guardadoTrabajadores).toBe(0);
+            expect(r.cobradoEnCaja + suya).toBe(enCaja);
+            expect(suya).toBeGreaterThanOrEqual(0);
+            expect(suya).toBeLessThanOrEqual(interes);
+            expect(r.efectivo).toBe(500_000 + enCaja);
+            expect(deudasConTrabajadores([c], []).get("t1")).toBe(r.deudaTrabajadores);
+          }
         }
       }
     }
@@ -1056,7 +1113,9 @@ describe("R-18: efectivo y deuda, bordes (probador T-17)", () => {
       interesTrabajador: 99_999_999_999,
     };
     const r = resumenCaja([c], ingreso);
-    expect(r.cobradoEnCaja + r.deudaTrabajadores).toBe(222_222_222_222);
+    expect(r.cobradoEnCaja + r.guardadoTrabajadores).toBe(222_222_222_222);
+    const cerrado = resumenCaja([{ ...c, estado: "pagado" }], ingreso);
+    expect(cerrado.cobradoEnCaja + cerrado.deudaTrabajadores).toBe(222_222_222_222);
   });
 
   it("R-18: renovación de un trabajador: la deuda suma la parte de cada ciclo y los pagos bajan el efectivo", () => {
@@ -1084,7 +1143,9 @@ describe("R-18: efectivo y deuda, bordes (probador T-17)", () => {
     const r = resumenCaja([deTrabajador("p", 60_000)], ingreso, [
       { trabajadorId: "t1", valor: 8_000 },
     ]);
-    expect(r.deudaTrabajadores).toBe(-3_000);
+    // T-21: el préstamo sigue abierto (sus 5.000 están guardados): pagarle 8.000 es adelantarle.
+    expect(r.deudaTrabajadores).toBe(-8_000);
+    expect(r.guardadoTrabajadores).toBe(5_000);
     expect(r.efectivo).toBe(452_000);
     expect(r.disponible).toBe(455_000);
   });
