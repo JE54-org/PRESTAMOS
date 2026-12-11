@@ -215,7 +215,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-4000-a000-000000000041", "role": "authenticated"}';
 select results_eq(
   $$select right(prestamo_id::text, 2), estado::text, ciclo, total, abonado, entregado
-    from public.ciclos_caja where right(prestamo_id::text, 2) like 'e%' order by 1, 3$$,
+    from public.ciclos_caja where prestamo_id::text like '00000000-0000-4000-9000-%' and right(prestamo_id::text, 2) like 'e%' order by 1, 3$$,
   $$values ('e1', 'activo', 1, 330000::bigint, 0::bigint, 300000::bigint),
            ('e2', 'anulado', 1, 330000, 0, 250000),
            ('e3', 'activo', 1, 330000, 100000, null),
@@ -233,7 +233,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-4000-a000-000000000041", 
 select results_eq(
   $$select right(prestamo_id::text, 2), ciclo, desembolso, en_caja, abonado_en_caja
     from public.ciclos_caja
-    where right(prestamo_id::text, 2) in ('a1', 'c2', 'd1') order by 1, 2$$,
+    where prestamo_id::text like '00000000-0000-4000-9000-%' and right(prestamo_id::text, 2) in ('a1', 'c2', 'd1') order by 1, 2$$,
   $$values ('a1', 1, '2026-11-01'::date, false, 0::bigint),
            ('c2', 1, '2026-09-15', false, 0),
            ('d1', 1, '2026-10-05', false, 0),
@@ -252,7 +252,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-4000-a000-000000000041", "role": "authenticated"}';
 select results_eq(
   $$select abonado, abonado_en_caja from public.ciclos_caja
-    where right(prestamo_id::text, 2) = 'a1'$$,
+    where prestamo_id::text like '00000000-0000-4000-9000-%' and right(prestamo_id::text, 2) = 'a1'$$,
   $$values (542000::bigint, 108400::bigint)$$,
   'R-14: un abono desde el día del primer ingreso entra a la caja; los de antes no'
 );
@@ -261,7 +261,7 @@ insert into public.movimientos_caja (tipo, valor, fecha) values ('ingreso', 1000
 select results_eq(
   $$select right(prestamo_id::text, 2), ciclo, en_caja, abonado_en_caja
     from public.ciclos_caja
-    where right(prestamo_id::text, 2) in ('b1', 'c2', 'd1') order by 1, 2$$,
+    where prestamo_id::text like '00000000-0000-4000-9000-%' and right(prestamo_id::text, 2) in ('b1', 'c2', 'd1') order by 1, 2$$,
   $$values ('b1', 1, true, 150000::bigint),
            ('c2', 1, false, 1066800),
            ('d1', 1, true, 160000),
@@ -271,7 +271,7 @@ select results_eq(
 -- Un retiro más viejo no abre la caja: solo los ingresos la abren.
 insert into public.movimientos_caja (tipo, valor, fecha) values ('retiro', 1000, '2026-09-01');
 select is(
-  (select en_caja from public.ciclos_caja where right(prestamo_id::text, 2) = 'c2'),
+  (select en_caja from public.ciclos_caja where prestamo_id::text like '00000000-0000-4000-9000-%' and right(prestamo_id::text, 2) = 'c2'),
   false, 'R-14: un retiro con fecha más vieja no cambia el inicio de la caja'
 );
 reset role;

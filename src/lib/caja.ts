@@ -27,6 +27,15 @@
  * - Préstamos de un trabajador (R-15, T-13): todo lo anterior se calcula solo con la parte del
  *   dueño (src/lib/reparto.ts). El total del ciclo es el total menos el interés del trabajador y lo
  *   abonado es la parte del dueño de cada abono. La ganancia del trabajador va aparte.
+ * - Cierres y liquidación (R-18, T-17): todo abono entra completo a la caja; la parte del
+ *   trabajador de lo abonado desde que abrió la caja es deuda con él hasta que el dueño le paga
+ *   (`pagos_trabajadores`, que salen de la caja). Efectivo en caja = ingresos − retiros − pagos a
+ *   trabajadores − lo prestado desde que abrió + todo lo abonado desde que abrió. Deuda con los
+ *   trabajadores = su parte de lo abonado desde que abrió − lo que se les pagó. Disponible para
+ *   prestar = efectivo − deuda: la misma cifra de antes (lo que es del dueño).
+ * - La parte del dueño de lo abonado desde que abrió la caja es la de todo lo abonado menos la de
+ *   lo abonado antes de abrir (acumulados, con el redondeo de src/lib/reparto.ts): así la parte del
+ *   trabajador en caja más la del dueño da exactamente lo abonado en caja.
  */
 
 import { leerFechaIso } from "./fechas";
@@ -63,6 +72,12 @@ export interface MovimientoCaja {
   valor: number;
 }
 
+/** Un pago del dueño a un trabajador por su parte de lo cobrado (R-18). */
+export interface PagoTrabajador {
+  trabajadorId: string;
+  valor: number;
+}
+
 export interface ResumenCaja {
   ingresos: number;
   retiros: number;
@@ -76,7 +91,13 @@ export interface ResumenCaja {
   cobradoEnCaja: number;
   /** Abonos recibidos. */
   cobrado: number;
-  /** Efectivo disponible para prestar (puede ser negativo si falta registrar ingresos). */
+  /** Lo pagado a los trabajadores (salió de la caja). */
+  pagadoTrabajadores: number;
+  /** Efectivo en la caja: incluye lo que se les debe a los trabajadores. */
+  efectivo: number;
+  /** Lo que se les debe a los trabajadores: su parte de lo cobrado en caja − lo pagado. */
+  deudaTrabajadores: number;
+  /** Efectivo disponible para prestar: efectivo − deuda con los trabajadores (puede ser negativo si falta registrar ingresos). */
   disponible: number;
   porCobrar: number;
   capitalEnCalle: number;
@@ -133,8 +154,46 @@ function revisarCiclo(c: CicloCaja): number {
   return c.entregado;
 }
 
-/** Resumen de la caja con los ciclos de todos los préstamos y los movimientos de dinero. */
-export function resumenCaja(ciclos: CicloCaja[], movimientos: MovimientoCaja[]): ResumenCaja {
+function revisarPagos(pagos: PagoTrabajador[]): number {
+  let total = 0;
+  for (const p of pagos) {
+    if (!esPesos(p.valor) || p.valor === 0) {
+      throw new ErrorCaja(
+        "Cada pago a un trabajador debe ser un número entero de pesos mayor que cero.",
+      );
+    }
+    total += p.valor;
+  }
+  return total;
+}
+
+/**
+ * Lo que se le debe a cada trabajador: su parte de lo abonado desde que abrió la caja (préstamos
+ * no anulados) menos lo que se le ha pagado. Solo aparecen los trabajadores con préstamos o pagos.
+ */
+export function deudasConTrabajadores(
+  ciclos: CicloCaja[],
+  pagos: PagoTrabajador[],
+): Map<string, number> {
+  revisarPagos(pagos);
+  const deudas = new Map<string, number>();
+  for (const c of ciclos) {
+    if (c.estado === "anulado" || c.trabajadorId === null) continue;
+    revisarCiclo(c);
+    const parte = c.abonadoEnCaja - parteEnCajaDelDueno(c);
+    deudas.set(c.trabajadorId, (deudas.get(c.trabajadorId) ?? 0) + parte);
+  }
+  for (const p of pagos) deudas.set(p.trabajadorId, (deudas.get(p.trabajadorId) ?? 0) - p.valor);
+  return deudas;
+}
+
+/** Resumen de la caja con los ciclos de todos los préstamos, los movimientos y los pagos a trabajadores. */
+export function resumenCaja(
+  ciclos: CicloCaja[],
+  movimientos: MovimientoCaja[],
+  pagos: PagoTrabajador[] = [],
+): ResumenCaja {
+  const pagadoTrabajadores = revisarPagos(pagos);
   let ingresos = 0;
   let retiros = 0;
   for (const m of movimientos) {
@@ -170,6 +229,8 @@ export function resumenCaja(ciclos: CicloCaja[], movimientos: MovimientoCaja[]):
   let prestamosActivos = 0;
   let gananciaTrabajadores = 0;
   let gananciaTrabajadoresCobrada = 0;
+  /** Parte de los trabajadores de lo abonado desde que abrió la caja (entró completo a la caja). */
+  let delTrabajadorEnCaja = 0;
 
   for (const lista of porPrestamo.values()) {
     lista.sort((a, b) => a.ciclo - b.ciclo);
@@ -199,6 +260,7 @@ export function resumenCaja(ciclos: CicloCaja[], movimientos: MovimientoCaja[]):
       real += salio;
       cobrado += c.abonado;
       volvioACaja += c.abonadoEnCaja;
+      delTrabajadorEnCaja += original.abonadoEnCaja - c.abonadoEnCaja;
       const parte =
         c.abonado >= c.total ? real : Math.min(real, Math.round((c.abonado * real) / c.total));
       recuperado += parte;
@@ -216,6 +278,7 @@ export function resumenCaja(ciclos: CicloCaja[], movimientos: MovimientoCaja[]):
   }
 
   const disponible = ingresos - retiros - salioDeCaja + volvioACaja;
+  const deudaTrabajadores = delTrabajadorEnCaja - pagadoTrabajadores;
   const gananciaEsperada = cobrado + porCobrar - entregado;
   // La pérdida baja también la ganancia cobrada: así ganancia cobrada + interés por cobrar =
   // ganancia esperada, también con préstamos cerrados con faltante.
@@ -228,6 +291,9 @@ export function resumenCaja(ciclos: CicloCaja[], movimientos: MovimientoCaja[]):
     prestadoEnCaja: salioDeCaja,
     cobradoEnCaja: volvioACaja,
     cobrado,
+    pagadoTrabajadores,
+    efectivo: disponible + deudaTrabajadores,
+    deudaTrabajadores,
     disponible,
     porCobrar,
     capitalEnCalle,
@@ -251,8 +317,20 @@ function delDueno(c: CicloCaja): CicloCaja {
     ...c,
     total: c.total - c.interesTrabajador,
     abonado: parteDelDueno(c.abonado, c.total, c.interesTrabajador),
-    abonadoEnCaja: parteDelDueno(c.abonadoEnCaja, c.total, c.interesTrabajador),
+    abonadoEnCaja: parteEnCajaDelDueno(c),
   };
+}
+
+/**
+ * La parte del dueño de lo abonado desde que abrió la caja: la de todo lo abonado menos la de lo
+ * abonado antes (acumulados), para que con la del trabajador sume exactamente lo abonado en caja.
+ */
+function parteEnCajaDelDueno(c: CicloCaja): number {
+  if (c.interesTrabajador === 0) return c.abonadoEnCaja;
+  return (
+    parteDelDueno(c.abonado, c.total, c.interesTrabajador) -
+    parteDelDueno(c.abonado - c.abonadoEnCaja, c.total, c.interesTrabajador)
+  );
 }
 
 /** Lo que lleva un trabajador: sus préstamos, lo que le deben sus clientes y la ganancia de cada uno. */

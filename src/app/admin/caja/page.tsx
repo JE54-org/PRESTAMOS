@@ -1,11 +1,19 @@
+import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { Billete } from "@/components/billete";
 import { ErrorCaja, formatearRentabilidad, type ResumenCaja } from "@/lib/caja";
 import { formatearPesos } from "@/lib/prestamo";
 import { fechaLarga } from "@/lib/resumen";
-import { leerResumenCaja, listarMovimientos } from "@/lib/servidor/caja";
+import {
+  leerDeudasConTrabajadores,
+  leerResumenCaja,
+  listarMovimientos,
+  listarPagos,
+} from "@/lib/servidor/caja";
+import { listarTrabajadores } from "@/lib/servidor/trabajadores";
 import { FormularioMovimiento } from "./formulario-movimiento";
+import { FormularioPago } from "./formulario-pago";
 import estilos from "./caja.module.css";
 
 export const metadata = { title: "Caja" };
@@ -56,6 +64,12 @@ async function Resumen() {
               ? "Prestaste más de lo que hay en la caja: ingresa el dinero que pusiste."
               : `${r.prestamosActivos} ${r.prestamosActivos === 1 ? "préstamo activo" : "préstamos activos"}`}
         </p>
+        {r.deudaTrabajadores !== 0 && (
+          <p className={estilos.nota}>
+            En efectivo tienes <b className="cifra">{pesos(r.efectivo)}</b>; de eso,{" "}
+            <b className="cifra">{pesos(r.deudaTrabajadores)}</b> es de tus trabajadores.
+          </p>
+        )}
       </Billete>
 
       <section className={`panel ${estilos.cifras}`} aria-labelledby="titulo-cartera">
@@ -108,7 +122,7 @@ async function Resumen() {
             <Cifra
               nombre="Interés de tus trabajadores"
               valor={pesos(r.gananciaTrabajadores)}
-              ayuda={`${pesos(r.gananciaTrabajadoresCobrada)} ya cobrado; es de ellos, no entra a tu caja`}
+              ayuda={`${pesos(r.gananciaTrabajadoresCobrada)} ya cobrado; entra a tu caja y se lo pagas al liquidarlos`}
             />
           )}
         </dl>
@@ -129,7 +143,21 @@ async function Resumen() {
             </div>
             <div>
               <dt>+ Abonos desde que abrió la caja</dt>
-              <dd className="cifra">{pesos(r.cobradoEnCaja)}</dd>
+              <dd className="cifra">
+                {pesos(r.cobradoEnCaja + r.deudaTrabajadores + r.pagadoTrabajadores)}
+              </dd>
+            </div>
+            <div>
+              <dt>− Pagado a tus trabajadores</dt>
+              <dd className="cifra">{pesos(r.pagadoTrabajadores)}</dd>
+            </div>
+            <div>
+              <dt>= Efectivo en caja</dt>
+              <dd className="cifra">{pesos(r.efectivo)}</dd>
+            </div>
+            <div>
+              <dt>− Lo que les debes a tus trabajadores</dt>
+              <dd className="cifra">{pesos(r.deudaTrabajadores)}</dd>
             </div>
             <div>
               <dt>= Disponible para prestar</dt>
@@ -147,8 +175,9 @@ async function Resumen() {
             rentabilidad es la ganancia sobre todo el dinero prestado.
           </p>
           <p>
-            En los préstamos de tus trabajadores todo se cuenta solo con tu parte: el capital y tu
-            interés. El resto del interés es del trabajador y se queda con él.
+            En los préstamos de tus trabajadores, la ganancia y la rentabilidad se cuentan solo con
+            tu parte: el capital y tu interés. Todo lo que pagan sus clientes entra a tu caja, y la
+            parte del trabajador queda como deuda con él hasta que le pagas.
           </p>
         </details>
       </section>
@@ -157,16 +186,35 @@ async function Resumen() {
 }
 
 async function Movimientos() {
-  const movimientos = await listarMovimientos();
-  if (movimientos.length === 0) {
+  const [movimientos, pagos] = await Promise.all([listarMovimientos(), listarPagos()]);
+  // Ingresos, retiros y pagos a trabajadores juntos, los más recientes primero (orden estable).
+  const filas = [
+    ...movimientos.map((m) => ({
+      id: m.id,
+      tipo: m.tipo,
+      titulo: m.tipo === "ingreso" ? "Ingreso" : "Retiro",
+      valor: m.valor,
+      fecha: m.fecha,
+      nota: m.nota,
+    })),
+    ...pagos.map((p) => ({
+      id: p.id,
+      tipo: "retiro" as const,
+      titulo: `Pago a ${p.nombre}`,
+      valor: p.valor,
+      fecha: p.fecha,
+      nota: p.nota,
+    })),
+  ].sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
+  if (filas.length === 0) {
     return <p className={estilos.vacio}>Todavía no hay ingresos ni retiros registrados.</p>;
   }
   return (
     <ul className={estilos.movimientos}>
-      {movimientos.map((m) => (
+      {filas.map((m) => (
         <li key={m.id} data-tipo={m.tipo}>
           <span>
-            <b>{m.tipo === "ingreso" ? "Ingreso" : "Retiro"}</b>
+            <b>{m.titulo}</b>
             <small>
               {fechaLarga(m.fecha)}
               {m.nota && ` · ${m.nota}`}
@@ -181,12 +229,59 @@ async function Movimientos() {
   );
 }
 
+/** Lo que se le debe a cada trabajador y el botón para pagarle (R-18). */
+async function Liquidacion() {
+  let datos;
+  try {
+    datos = await Promise.all([listarTrabajadores(), leerDeudasConTrabajadores()]);
+  } catch (e) {
+    unstable_rethrow(e);
+    if (!(e instanceof ErrorCaja)) throw e;
+    return (
+      <p className="aviso-error" role="alert">
+        No se pudo calcular lo que les debes: {e.message}
+      </p>
+    );
+  }
+  const [trabajadores, deudas] = datos;
+  const conCuentas = trabajadores.filter((t) => deudas.has(t.id));
+  if (conCuentas.length === 0) {
+    return <p className={estilos.vacio}>Tus trabajadores todavía no tienen préstamos.</p>;
+  }
+  return (
+    <ul className={estilos.liquidacion}>
+      {conCuentas.map((t) => {
+        const deuda = deudas.get(t.id) as number;
+        return (
+          <li key={t.id}>
+            <details className={estilos.detalle}>
+              <summary>
+                <span>{t.nombre}</span>
+                <span className="cifra">
+                  {deuda > 0 ? `Le debes ${formatearPesos(deuda)}` : "Al día"}
+                </span>
+              </summary>
+              <FormularioPago trabajadorId={t.id} nombre={t.nombre} deuda={deuda} />
+            </details>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function PaginaCaja() {
   return (
     <main className="contenido">
       <header className="encabezado-pagina">
         <h1>Caja</h1>
         <p>Lo que tienes para prestar, lo que está en la calle y lo que te deja la cartera.</p>
+        <Link
+          href="/admin/caja/cierres"
+          className={`boton boton-secundario ${estilos.enlaceCierres}`}
+        >
+          Ver cierres por semana, quincena o mes
+        </Link>
       </header>
       <div className={estilos.rejilla}>
         <div className={estilos.columna}>
@@ -195,6 +290,16 @@ export default function PaginaCaja() {
           </Suspense>
         </div>
         <div className={estilos.columna}>
+          <section className="panel" aria-labelledby="titulo-liquidacion">
+            <h2 id="titulo-liquidacion">Pagarles a tus trabajadores</h2>
+            <p className={estilos.nota}>
+              Lo que pagan sus clientes entra a tu caja. Aquí ves cuánto de su parte les debes y les
+              pagas cuando quieras.
+            </p>
+            <Suspense fallback={<p>Calculando lo que les debes…</p>}>
+              <Liquidacion />
+            </Suspense>
+          </section>
           <FormularioMovimiento />
           <section className="panel" aria-labelledby="titulo-movimientos">
             <h2 id="titulo-movimientos">Movimientos</h2>

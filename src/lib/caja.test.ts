@@ -1,6 +1,7 @@
 // R-14: caja y resumen financiero de la cartera (T-12).
 import { describe, expect, it } from "vitest";
 import {
+  deudasConTrabajadores,
   ErrorCaja,
   formatearRentabilidad,
   leerFormularioMovimiento,
@@ -65,6 +66,9 @@ describe("R-14: resumenCaja", () => {
       prestadoEnCaja: 0,
       cobradoEnCaja: 0,
       cobrado: 0,
+      pagadoTrabajadores: 0,
+      efectivo: 0,
+      deudaTrabajadores: 0,
       disponible: 0,
       porCobrar: 0,
       capitalEnCalle: 0,
@@ -159,6 +163,10 @@ describe("R-14: resumenCaja", () => {
       prestadoEnCaja: 4_230_000,
       cobradoEnCaja: 2_057_900,
       cobrado: 2_057_900,
+      pagadoTrabajadores: 0,
+      // Sin préstamos de trabajadores no se les debe nada: el efectivo es el disponible.
+      efectivo: 2_627_900,
+      deudaTrabajadores: 0,
       disponible: 2_627_900,
       porCobrar: 3_862_100,
       // Por préstamo: 666.462 + 375.000 + 300.000 + 1.333.250 + 71.136.
@@ -936,5 +944,191 @@ describe("R-15: resumenCaja con préstamos de trabajadores, bordes (probador T-1
     // Tu ganancia esperada: 110.000 + 220.000 − 200.000 entregados.
     expect(r.gananciaEsperada).toBe(130_000);
     expect(r.gananciaCobrada + r.interesPorCobrar).toBe(r.gananciaEsperada);
+  });
+});
+
+// R-18 (T-17): todo el abono entra a la caja; la parte del trabajador es deuda con él.
+describe("R-18: efectivo, deuda con los trabajadores y pagos", () => {
+  const ingreso = [{ tipo: "ingreso" as const, valor: 500_000 }];
+
+  it("R-18: el abono entra completo al efectivo; la parte del trabajador queda como deuda", () => {
+    // Abono de 60.000: 55.000 tuyos y 5.000 del trabajador.
+    const r = resumenCaja([deTrabajador("p", 60_000)], ingreso);
+    expect(r).toMatchObject({
+      efectivo: 460_000,
+      deudaTrabajadores: 5_000,
+      disponible: 455_000,
+      pagadoTrabajadores: 0,
+    });
+  });
+
+  it("R-18: pagarle al trabajador baja el efectivo y la deuda, y no cambia el disponible", () => {
+    const r = resumenCaja([deTrabajador("p", 60_000)], ingreso, [
+      { trabajadorId: "t1", valor: 5_000 },
+    ]);
+    expect(r).toMatchObject({
+      efectivo: 455_000,
+      deudaTrabajadores: 0,
+      disponible: 455_000,
+      pagadoTrabajadores: 5_000,
+    });
+  });
+
+  it("R-18: pagado completo, al trabajador se le deben exactamente sus 10.000", () => {
+    const r = resumenCaja([deTrabajador("p", 120_000, "t1", "pagado")], ingreso);
+    expect(r).toMatchObject({ efectivo: 520_000, deudaTrabajadores: 10_000, disponible: 510_000 });
+  });
+
+  it("R-18: lo abonado antes de abrir la caja no es deuda (ya lo tenía el trabajador)", () => {
+    // 60.000 en total, 40.000 desde que abrió la caja (20.000 antes). Parte del dueño acumulada:
+    // 55.000 al final y 18.333 antes → 36.667 en caja; del trabajador 40.000 − 36.667 = 3.333.
+    const c = { ...deTrabajador("p", 60_000), enCaja: false, abonadoEnCaja: 40_000 };
+    const r = resumenCaja([c], ingreso);
+    expect(r.deudaTrabajadores).toBe(3_333);
+    expect(r.cobradoEnCaja).toBe(36_667);
+    expect(r.efectivo).toBe(540_000);
+    expect(r.disponible + r.deudaTrabajadores).toBe(r.efectivo);
+  });
+
+  it("R-18: deuda por trabajador, sin los préstamos del dueño ni los anulados", () => {
+    const deudas = deudasConTrabajadores(
+      [
+        deTrabajador("a", 60_000, "t1"),
+        deTrabajador("b", 120_000, "t1", "pagado"),
+        deTrabajador("c", 60_000, "t2"),
+        deTrabajador("x", 120_000, "t2", "anulado"),
+        ciclo("d", 1, 110_000, 55_000, 100_000),
+      ],
+      [
+        { trabajadorId: "t1", valor: 7_000 },
+        { trabajadorId: "t3", valor: 1_000 },
+      ],
+    );
+    expect([...deudas]).toEqual([
+      ["t1", 8_000],
+      ["t2", 5_000],
+      ["t3", -1_000],
+    ]);
+  });
+
+  it("R-18: un pago que no es un número entero de pesos mayor que cero se rechaza", () => {
+    for (const valor of [0, -1, 0.5, Number.NaN]) {
+      expect(() => resumenCaja([], ingreso, [{ trabajadorId: "t1", valor }])).toThrow(
+        "Cada pago a un trabajador debe ser un número entero de pesos mayor que cero.",
+      );
+      expect(() => deudasConTrabajadores([], [{ trabajadorId: "t1", valor }])).toThrow(ErrorCaja);
+    }
+  });
+});
+
+describe("R-18: efectivo y deuda, bordes (probador T-17)", () => {
+  const ingreso = [{ tipo: "ingreso" as const, valor: 500_000 }];
+
+  it("R-18: con cualquier corte de la apertura, la parte del trabajador en caja + la del dueño = lo abonado en caja", () => {
+    // Totales que no se dividen exacto (7, 13 y 101) y todos los cortes posibles.
+    for (const [total, interes] of [
+      [7, 3],
+      [13, 1],
+      [101, 50],
+    ]) {
+      for (let abonado = 0; abonado <= total + 2; abonado++) {
+        for (let enCaja = 0; enCaja <= abonado; enCaja++) {
+          const c: CicloCaja = {
+            ...ciclo("p", 1, total, abonado, 1, "activo", false, enCaja),
+            trabajadorId: "t1",
+            interesTrabajador: interes,
+          };
+          const r = resumenCaja([c], ingreso);
+          expect(r.cobradoEnCaja + r.deudaTrabajadores).toBe(enCaja);
+          expect(r.deudaTrabajadores).toBeGreaterThanOrEqual(0);
+          expect(r.deudaTrabajadores).toBeLessThanOrEqual(interes);
+          expect(r.efectivo).toBe(500_000 + enCaja);
+          expect(deudasConTrabajadores([c], []).get("t1")).toBe(r.deudaTrabajadores);
+        }
+      }
+    }
+  });
+
+  it("R-18: préstamo grande de trabajador: el reparto no pierde pesos (BigInt)", () => {
+    const c: CicloCaja = {
+      ...ciclo("g", 1, 999_999_999_999, 333_333_333_333, 1, "activo", false, 222_222_222_222),
+      trabajadorId: "t1",
+      interesTrabajador: 99_999_999_999,
+    };
+    const r = resumenCaja([c], ingreso);
+    expect(r.cobradoEnCaja + r.deudaTrabajadores).toBe(222_222_222_222);
+  });
+
+  it("R-18: renovación de un trabajador: la deuda suma la parte de cada ciclo y los pagos bajan el efectivo", () => {
+    const c1: CicloCaja = { ...deTrabajador("r", 60_000, "t1", "pagado"), ciclo: 1 };
+    const c2: CicloCaja = {
+      ...ciclo("r", 2, 120_000, 120_000, 40_000, "pagado"),
+      trabajadorId: "t1",
+      interesTrabajador: 10_000,
+    };
+    const pagos = [
+      { trabajadorId: "t1", valor: 4_000 },
+      { trabajadorId: "t1", valor: 1_000 },
+    ];
+    const r = resumenCaja([c1, c2], ingreso, pagos);
+    // Ciclo 1 (60.000 abonados, renovado con 60.000 de saldo + 40.000): 5.000 del trabajador;
+    // ciclo 2 pagado: 10.000.
+    expect(r.deudaTrabajadores).toBe(15_000 - 5_000);
+    expect(r.pagadoTrabajadores).toBe(5_000);
+    expect(r.efectivo).toBe(500_000 - 140_000 + 180_000 - 5_000);
+    expect(r.disponible).toBe(r.efectivo - r.deudaTrabajadores);
+    expect([...deudasConTrabajadores([c1, c2], pagos)]).toEqual([["t1", 10_000]]);
+  });
+
+  it("R-18: deuda negativa (se le pagó de más) baja el efectivo y no cambia el disponible", () => {
+    const r = resumenCaja([deTrabajador("p", 60_000)], ingreso, [
+      { trabajadorId: "t1", valor: 8_000 },
+    ]);
+    expect(r.deudaTrabajadores).toBe(-3_000);
+    expect(r.efectivo).toBe(452_000);
+    expect(r.disponible).toBe(455_000);
+  });
+
+  it("R-18: los pagos no cambian el disponible ni nada del resumen salvo efectivo, deuda y pagado", () => {
+    const ciclos = [deTrabajador("p", 60_000), ciclo("d", 1, 110_000, 55_000, 100_000)];
+    const sin = resumenCaja(ciclos, ingreso);
+    const con = resumenCaja(ciclos, ingreso, [{ trabajadorId: "t9", valor: 1_234 }]);
+    expect({ ...con, efectivo: 0, deudaTrabajadores: 0, pagadoTrabajadores: 0 }).toEqual({
+      ...sin,
+      efectivo: 0,
+      deudaTrabajadores: 0,
+      pagadoTrabajadores: 0,
+    });
+    expect(con.efectivo).toBe(sin.efectivo - 1_234);
+  });
+
+  it("R-18: préstamo de un trabajador sin interés propio (tasa del dueño = la del cliente): no se le debe nada", () => {
+    // Se abonaron 60.000, 40.000 desde que abrió la caja: todo es del dueño.
+    const c: CicloCaja = {
+      ...ciclo("p", 1, 110_000, 60_000, 100_000, "activo", false, 40_000),
+      trabajadorId: "t1",
+      interesTrabajador: 0,
+    };
+    expect([...deudasConTrabajadores([c], [])]).toEqual([["t1", 0]]);
+    expect(resumenCaja([c], ingreso)).toMatchObject({
+      deudaTrabajadores: 0,
+      cobradoEnCaja: 40_000,
+    });
+  });
+
+  it("R-18: deudasConTrabajadores revisa los ciclos como la caja", () => {
+    expect(() =>
+      deudasConTrabajadores([{ ...deTrabajador("p", 60_000), entregado: null }], []),
+    ).toThrow(ErrorCaja);
+    expect(() =>
+      deudasConTrabajadores([{ ...deTrabajador("p", 60_000), abonadoEnCaja: 70_000 }], []),
+    ).toThrow(ErrorCaja);
+    // Un anulado con datos malos no se revisa: no cuenta.
+    expect(
+      deudasConTrabajadores(
+        [{ ...deTrabajador("p", 60_000, "t1", "anulado"), entregado: null }],
+        [],
+      ).size,
+    ).toBe(0);
   });
 });

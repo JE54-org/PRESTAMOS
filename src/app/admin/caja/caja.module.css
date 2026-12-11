@@ -208,3 +208,34 @@
   margin: 12px 0 0;
   color: var(--tinta-suave);
 }
+
+/* Enlace a los cierres, bajo el encabezado. */
+.enlaceCierres {
+  margin-top: 10px;
+  width: 100%;
+}
+
+@media (min-width: 900px) {
+  .enlaceCierres {
+    width: auto;
+  }
+}
+
+/* Liquidación de trabajadores (R-18): uno por fila, se abre para pagarle. */
+.liquidacion {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+}
+
+.liquidacion summary {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.liquidacion summary > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

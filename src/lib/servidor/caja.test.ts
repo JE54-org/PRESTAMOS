@@ -13,10 +13,14 @@ vi.mock("./supabase", () => ({ supabaseConSesion }));
 import {
   disponibleEnCaja,
   FILAS_POR_PAGINA,
+  leerDatosCierre,
+  leerDeudasConTrabajadores,
   leerResumenCaja,
   leerTodas,
   listarMovimientos,
+  listarPagos,
   registrarMovimiento,
+  registrarPago,
 } from "./caja";
 
 type Respuesta = { data: unknown; error: unknown; count?: number | null };
@@ -93,6 +97,7 @@ describe("R-14: leerResumenCaja (probador T-12)", () => {
     const llamadas = clienteFalso({
       ciclos_caja: { data: CICLOS, error: null },
       movimientos_caja: { data: MOVIMIENTOS, error: null },
+      pagos_trabajadores: { data: [], error: null },
     });
     const r = await leerResumenCaja();
     expect(r).toMatchObject({
@@ -108,6 +113,7 @@ describe("R-14: leerResumenCaja (probador T-12)", () => {
     expect([...new Set(llamadas.map((l) => l.tabla))].sort()).toEqual([
       "ciclos_caja",
       "movimientos_caja",
+      "pagos_trabajadores",
     ]);
   });
 
@@ -136,6 +142,7 @@ describe("R-14: disponibleEnCaja, el aviso no impide prestar (probador T-12)", (
     clienteFalso({
       ciclos_caja: { data: CICLOS, error: null },
       movimientos_caja: { data: MOVIMIENTOS, error: null },
+      pagos_trabajadores: { data: [], error: null },
     });
     expect(await disponibleEnCaja()).toBe(1_030_000);
   });
@@ -291,6 +298,7 @@ describe("R-14: leerTodas, lectura por páginas (revisor T-12)", () => {
     const llamadas = clienteFalso({
       ciclos_caja: { data: [], error: null },
       movimientos_caja: { data: [], error: null },
+      pagos_trabajadores: { data: [], error: null },
     });
     await leerResumenCaja();
     const de = (tabla: string, metodo: string) =>
@@ -300,5 +308,245 @@ describe("R-14: leerTodas, lectura por páginas (revisor T-12)", () => {
     expect(de("ciclos_caja", "range")).toEqual([[0, 999]]);
     expect(de("movimientos_caja", "select")[0][1]).toEqual({ count: "exact" });
     expect(de("movimientos_caja", "order")).toEqual([["id"]]);
+    expect(de("pagos_trabajadores", "select")[0][1]).toEqual({ count: "exact" });
+    expect(de("pagos_trabajadores", "order")).toEqual([["id"]]);
+  });
+});
+
+// R-18 (T-17): pagos a trabajadores, deuda y datos de los cierres.
+const CICLO_TRABAJADOR = {
+  prestamo_id: "b",
+  estado: "activo",
+  ciclo: 1,
+  total: "120000",
+  abonado: "60000",
+  entregado: "100000",
+  en_caja: true,
+  abonado_en_caja: "60000",
+  trabajador_id: "t1",
+  interes_trabajador: "10000",
+  desembolso: "2026-12-03",
+};
+
+describe("R-18: pagos a trabajadores en la caja", () => {
+  it("R-18: la caja resta los pagos y separa la deuda con los trabajadores", async () => {
+    clienteFalso({
+      ciclos_caja: { data: [CICLO_TRABAJADOR], error: null },
+      movimientos_caja: { data: [{ tipo: "ingreso", valor: "500000" }], error: null },
+      pagos_trabajadores: {
+        data: [{ trabajador_id: "t1", valor: "2000", fecha: "2026-12-09" }],
+        error: null,
+      },
+    });
+    const r = await leerResumenCaja();
+    // Abono de 60.000: 55.000 tuyos y 5.000 del trabajador; se le pagaron 2.000.
+    expect(r).toMatchObject({
+      efectivo: 458_000,
+      deudaTrabajadores: 3_000,
+      disponible: 455_000,
+      pagadoTrabajadores: 2_000,
+    });
+  });
+
+  it("R-18: si no se pueden leer los pagos no hay cifras", async () => {
+    clienteFalso({
+      ciclos_caja: { data: [], error: null },
+      movimientos_caja: { data: [], error: null },
+      pagos_trabajadores: { data: null, error: { code: "42501" } },
+    });
+    await expect(leerResumenCaja()).rejects.toThrow("No se pudieron leer los pagos a trabajadores");
+  });
+
+  it("R-18: deuda por trabajador", async () => {
+    clienteFalso({
+      ciclos_caja: { data: [CICLO_TRABAJADOR], error: null },
+      pagos_trabajadores: {
+        data: [{ trabajador_id: "t1", valor: 1000, fecha: "2026-12-09" }],
+        error: null,
+      },
+    });
+    expect([...(await leerDeudasConTrabajadores())]).toEqual([["t1", 4_000]]);
+  });
+
+  it("R-18: datos del cierre: fechas, montos como número y apertura en el primer ingreso", async () => {
+    const llamadas = clienteFalso({
+      ciclos_caja: { data: [CICLO_TRABAJADOR], error: null },
+      abonos: {
+        data: [{ prestamo_id: "b", ciclo: "1", valor: "60000", fecha: "2026-12-08" }],
+        error: null,
+      },
+      movimientos_caja: {
+        data: [
+          { tipo: "retiro", valor: "1000", fecha: "2026-11-01" },
+          { tipo: "ingreso", valor: "500000", fecha: "2026-12-02" },
+          { tipo: "ingreso", valor: "1000", fecha: "2026-12-01" },
+        ],
+        error: null,
+      },
+      pagos_trabajadores: { data: [], error: null },
+    });
+    const d = await leerDatosCierre();
+    expect(d.inicioCaja).toBe("2026-12-01");
+    expect(d.ciclos[0]).toMatchObject({
+      desembolso: "2026-12-03",
+      total: 120_000,
+      trabajadorId: "t1",
+    });
+    expect(d.abonos).toEqual([{ prestamoId: "b", ciclo: 1, valor: 60_000, fecha: "2026-12-08" }]);
+    expect(d.movimientos[1]).toEqual({ tipo: "ingreso", valor: 500_000, fecha: "2026-12-02" });
+    const de = (tabla: string, metodo: string) =>
+      llamadas.filter((l) => l.tabla === tabla && l.metodo === metodo).map((l) => l.args);
+    expect(de("abonos", "select")[0][1]).toEqual({ count: "exact" });
+    expect(de("abonos", "order")).toEqual([["id"]]);
+  });
+
+  it("R-18: sin ingresos la caja no ha abierto", async () => {
+    clienteFalso({
+      ciclos_caja: { data: [], error: null },
+      abonos: { data: [], error: null },
+      movimientos_caja: { data: [{ tipo: "retiro", valor: 1, fecha: "2026-12-01" }], error: null },
+      pagos_trabajadores: { data: [], error: null },
+    });
+    expect((await leerDatosCierre()).inicioCaja).toBeNull();
+  });
+
+  it("R-18: si no se pueden leer los abonos el cierre falla", async () => {
+    clienteFalso({
+      ciclos_caja: { data: [], error: null },
+      abonos: { data: null, error: { code: "42501" } },
+      movimientos_caja: { data: [], error: null },
+      pagos_trabajadores: { data: [], error: null },
+    });
+    await expect(leerDatosCierre()).rejects.toThrow("No se pudieron leer los abonos");
+  });
+
+  it("R-18: lista los pagos con el nombre del trabajador y los montos como número", async () => {
+    clienteFalso({
+      pagos_trabajadores: {
+        data: [
+          {
+            id: "p1",
+            trabajador_id: "t1",
+            valor: "5000",
+            fecha: "2026-12-09",
+            nota: null,
+            trabajadores: { nombre: "Pedro" },
+          },
+          {
+            id: "p2",
+            trabajador_id: "t2",
+            valor: 1,
+            fecha: "2026-12-08",
+            nota: "x",
+            trabajadores: null,
+          },
+        ],
+        error: null,
+      },
+    });
+    expect(await listarPagos()).toEqual([
+      {
+        id: "p1",
+        trabajadorId: "t1",
+        nombre: "Pedro",
+        valor: 5_000,
+        fecha: "2026-12-09",
+        nota: null,
+      },
+      {
+        id: "p2",
+        trabajadorId: "t2",
+        nombre: "Trabajador",
+        valor: 1,
+        fecha: "2026-12-08",
+        nota: "x",
+      },
+    ]);
+  });
+
+  it("R-18: guarda el pago sin autor (lo pone la base) y una falla solo anota el código", async () => {
+    const llamadas = clienteFalso({ pagos_trabajadores: { data: null, error: null } });
+    const pago = { trabajadorId: "t1", valor: 5_000, fecha: "2026-12-09", nota: null };
+    expect(await registrarPago(pago)).toEqual({ ok: true });
+    expect(llamadas.find((l) => l.metodo === "insert")?.args[0]).toEqual({
+      trabajador_id: "t1",
+      valor: 5_000,
+      fecha: "2026-12-09",
+      nota: null,
+    });
+    const consola = vi.spyOn(console, "error").mockImplementation(() => {});
+    clienteFalso({
+      pagos_trabajadores: { data: null, error: { code: "23503", message: "detalle" } },
+    });
+    expect(await registrarPago(pago)).toEqual({ ok: false });
+    expect(consola).toHaveBeenCalledWith("Caja: falla al guardar el pago al trabajador", "23503");
+  });
+
+  it("R-12: sin administrador no lee ni guarda pagos", async () => {
+    requerirAdministrador.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(leerDatosCierre()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(leerDeudasConTrabajadores()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(listarPagos()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(
+      registrarPago({ trabajadorId: "t1", valor: 1, fecha: "2026-12-09", nota: null }),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(supabaseConSesion).not.toHaveBeenCalled();
+  });
+});
+
+describe("R-18: capa de acceso de pagos y cierres, bordes (probador T-17)", () => {
+  it("R-18: listarPagos pide los más recientes primero (fecha y hora de registro) con el límite", async () => {
+    const llamadas = clienteFalso({ pagos_trabajadores: { data: [], error: null } });
+    expect(await listarPagos(7)).toEqual([]);
+    const de = (metodo: string) => llamadas.filter((l) => l.metodo === metodo).map((l) => l.args);
+    expect(de("order")).toEqual([
+      ["fecha", { ascending: false }],
+      ["creado_en", { ascending: false }],
+    ]);
+    expect(de("limit")).toEqual([[7]]);
+  });
+
+  it("R-18: si no se pueden listar los pagos, la falla sube", async () => {
+    clienteFalso({ pagos_trabajadores: { data: null, error: { code: "42501" } } });
+    await expect(listarPagos()).rejects.toThrow("No se pudieron leer los pagos a trabajadores");
+  });
+
+  it("R-18: datos del cierre: ciclo sin fecha queda en null y los pagos llegan con su fecha y en número", async () => {
+    clienteFalso({
+      ciclos_caja: {
+        data: [{ ...CICLO_TRABAJADOR, desembolso: null, en_caja: false }],
+        error: null,
+      },
+      abonos: { data: [], error: null },
+      movimientos_caja: { data: [{ tipo: "ingreso", valor: 1, fecha: "2026-12-01" }], error: null },
+      pagos_trabajadores: {
+        data: [{ trabajador_id: "t1", valor: "2500", fecha: "2026-12-09" }],
+        error: null,
+      },
+    });
+    const d = await leerDatosCierre();
+    expect(d.ciclos[0].desembolso).toBeNull();
+    expect(d.ciclos[0].enCaja).toBe(false);
+    expect(d.pagos).toEqual([{ trabajadorId: "t1", valor: 2_500, fecha: "2026-12-09" }]);
+  });
+
+  it("R-18: la deuda leída descuenta los pagos de cada trabajador y no cuenta los anulados", async () => {
+    clienteFalso({
+      ciclos_caja: {
+        data: [
+          CICLO_TRABAJADOR,
+          { ...CICLO_TRABAJADOR, prestamo_id: "z", estado: "anulado", trabajador_id: "t2" },
+        ],
+        error: null,
+      },
+      pagos_trabajadores: {
+        data: [
+          { trabajador_id: "t1", valor: "1000", fecha: "2026-12-09" },
+          { trabajador_id: "t1", valor: "500", fecha: "2026-12-10" },
+        ],
+        error: null,
+      },
+    });
+    expect([...(await leerDeudasConTrabajadores())]).toEqual([["t1", 3_500]]);
   });
 });

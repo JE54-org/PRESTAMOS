@@ -1,0 +1,89 @@
+/* Cierres de caja (R-18). Celular primero (360 px); en PC (900 px o más) dos columnas, como la
+   caja (src/app/admin/caja/caja.module.css). */
+
+/* Semana, quincena o mes: tres segmentos de 44 px o más. */
+.tipos {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+}
+
+.tipos a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+  text-decoration: none;
+}
+
+.tipos a[aria-current="page"] {
+  background: var(--fondo);
+  color: var(--principal);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+/* ← Nombre del periodo → */
+.navegar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.navegar h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.navegar :global(.boton) {
+  min-width: 48px;
+  padding: 0 14px;
+}
+
+.inactivo {
+  opacity: 0.35;
+}
+
+/* Filas nombre … valor, una por línea, con el total marcado. Doble clase para ganarle a la
+   rejilla de dos columnas de `.cifras > dl` (caja.module.css). */
+dl.cuadre.cuadre {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+}
+
+.cuadre.cuadre > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 32px;
+}
+
+.cuadre.cuadre > div[data-total] {
+  border-top: 1px solid var(--borde);
+  padding-top: 6px;
+}
+
+.cuadre dt {
+  min-width: 0;
+}
+
+.cuadre.cuadre dd {
+  display: block;
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
