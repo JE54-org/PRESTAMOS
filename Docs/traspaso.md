@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-10 (tras T-16). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-11 (tras T-17, T-18, T-14a y T-07c). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -16,16 +16,29 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-12/caja` | Sobre T-07b: caja y resumen financiero (commit "T-12: caja y resumen financiero") y este traspaso | Sí (desde 2026-12-07) |
 | `T-13/trabajadores` | Sobre T-12 (rebasada sobre `T-12/caja`): trabajadores y reparto de la ganancia | Sí |
 | `T-15/panel-principal` | Sobre T-13: panel principal con datos reales (cierra T-11) | No |
-| `T-16/metas` | Sobre T-15 (commit "T-15: panel principal con datos reales"): metas de capital | No (sin commit hasta que el responsable lo pida) |
-| `T-14/modulo-trabajador` | Sale de T-15 (carpeta aparte `../Prestamos-T14`): T-14a, módulo del trabajador con solicitudes de crédito y aprobación, y quincenal cada 15 días. **Depende de T-18** (`clientes.trabajador_id`); orden de unión de la orquestadora: T-16 → T-17 → T-18 → T-14 | No (el commit lo hace la sesión orquestadora cuando el responsable lo apruebe) |
+| `T-16/metas` | Sobre T-15: metas de capital (commit "T-16: metas de capital") | No |
+| `revision/todo` | Sobre T-16: commits "T-17: cierres de caja…", "T-18: clientes por dueño" y "T-14a: módulo del trabajador…" (unión de las 3 sesiones paralelas, revisión conjunta) | No |
+| `T-17/cierres-caja`, `T-18/clientes-por-dueno`, `T-14/modulo-trabajador` | **Todavía en `fb90a5f` y abiertas en `../Prestamos-T17`, `-T18`, `-T14`** (carpetas de las sesiones paralelas, con sus cambios sin commit, ya incluidos en los commits de `revision/todo`). Falta, con OK del responsable: `git worktree remove --force` de las tres y mover cada rama a su commit | No |
+| `T-07c/abonos` | Sobre `revision/todo`: registrar y anular abonos | No |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía).
 
-**Trabajo en paralelo (desde el 2026-12-10):** varias sesiones, una por tarea, cada una en su worktree (`../Prestamos-T14`, `../Prestamos-T17`, `../Prestamos-T18`) y rama desde `fb90a5f`. La sesión de la carpeta principal coordina y hace todos los commits; las demás no hacen commit ni push. Base local compartida: nadie la reinicia; cada migración se aplica con psql en una transacción y su fila en `supabase_migrations.schema_migrations` (la CLI no sirve porque cada carpeta tiene solo sus migraciones). Fechas: T-16 120000, T-17 160000, T-14 180000 (quincenal 15 días: NO se deja aplicada hasta unir T-14) y 220000, T-18 200000. Orden de unión: T-16 → T-17 → T-18 → T-14. Procesos pesados y datos manuales dentro de `flock /tmp/prestamos-pesado.lock`. Puertos: 3000 del responsable, 3100 (T-16), 3114, 3117, 3120.
+**Trabajo en paralelo (2026-12-10, terminado el 2026-12-11):** varias sesiones, una por tarea, cada una en su worktree (`../Prestamos-T14`, `../Prestamos-T17`, `../Prestamos-T18`) y rama desde `fb90a5f`. La sesión de la carpeta principal coordina y hace todos los commits; las demás no hacen commit ni push. Base local compartida: nadie la reinicia; cada migración se aplica con psql en una transacción y su fila en `supabase_migrations.schema_migrations` (la CLI no sirve porque cada carpeta tiene solo sus migraciones). Fechas: T-16 120000, T-17 160000, T-14 180000 (quincenal 15 días: NO se deja aplicada hasta unir T-14) y 220000, T-18 200000. Orden de unión: T-16 → T-17 → T-18 → T-14. Procesos pesados y datos manuales dentro de `flock /tmp/prestamos-pesado.lock`. Puertos: 3000 del responsable, 3100 (T-16), 3114, 3117, 3120. Ya no hay sesiones paralelas: el código de las tres está en `revision/todo`.
 
 **Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
 ## 2. Qué se hizo
+
+### T-07c · Registrar y anular abonos (R-04) — Hecha (2026-12-11); sin probador ni simplificador por el despliegue
+- Base: migración `20261211120000_abonos.sql` (vuelta atrás en `supabase/rollback/`). **La app ya no escribe en `abonos`**: solo las funciones `registrar_abono(prestamo, valor, fecha)` y `anular_abono(abono, motivo)`, `security definer` con `es_admin()` y `search_path = ''`. Errores para el usuario con código `PR001` (la app los muestra tal cual; los demás se registran sin mostrarse).
+- `registrar_abono` bloquea el préstamo (`for update`), exige activo, valor de 1 al saldo del ciclo vigente y fecha entre el desembolso y hoy en Colombia; guarda abono y evento `abono` (con `saldo_anterior`) y deja el préstamo `pagado` al llegar a cero.
+- `anular_abono`: solo ciclo vigente y préstamo no anulado; copia del abono y motivo en un evento `anulacion` (`datos.objeto = 'abono'`), borra la fila; `pagado` vuelve a `activo`.
+- Pantalla `/admin/abonar` (`src/app/admin/abonar/`; lógica en `src/lib/abono.ts`, acceso en `src/lib/servidor/abonos.ts`): buscar, revisar, confirmar, historial con Anular. Acepta `?prestamo=<id>` y `?buscar=<texto>`. Atajos: "Registrar abono" en el panel y "Abonar" en cada renglón de Para cobrar y de Préstamos que terminan.
+- **Cargar un préstamo del cuaderno:** alta con su fecha real de desembolso y luego un abono con fecha pasada por lo que ya pagó. Para la caja, abrirla con un ingreso de hoy por el efectivo que hay; así lo cobrado antes no la infla.
+
+### T-17, T-18 y T-14a — Hechas (2026-12-11) con revisión conjunta; con commit en `revision/todo`
+- Detalle en `Docs/plan.md` (filas y verificación) y `Docs/decisiones.md` (2026-12-10 y 2026-12-11). Hallazgos menores del revisor en Propuestas.
+- `caja.test.sql` (T-12) fallaba al azar: sus filtros por id dejaban colar el préstamo con id aleatorio que crea la prueba. Arreglado en el commit de T-17.
 
 ### T-16 · Metas de capital (R-17) — Hecha y cerrada con los 4 agentes (2026-12-10); con commit
 - Base: migración `supabase/migrations/20261210120000_metas.sql` (vuelta atrás en `supabase/rollback/`), tabla `metas` (nombre ≤ 60, monto 1–1.000.000.000, fecha límite no antes de hoy en Colombia salvo que no cambie; solo el administrador lee, crea y edita; nadie borra). Ya aplicada en la base local.
@@ -82,7 +95,7 @@ Cada tarea nueva se explica al responsable y espera su OK antes de construirla (
 **Rumbo fijado por el responsable el 2026-12-09:** primero el panel principal (T-15, **hecha** el 2026-12-10) y las metas (T-16, **hecha** el 2026-12-10); después lo demás, en este orden (**lo siguiente es el resto de T-07**, espera el OK). Detalle en la sección "Rumbo" de `Docs/plan.md`.
 
 1. **Resto de T-07 (R-04, R-06, R-10):**
-   - **Abono rápido desde el celular (< 30 s).** El motor ya está: `estadoPrestamo` y `validarAbono` en `src/lib/cartera.ts`. Falta una función SQL que guarde el abono **dentro de una transacción**, revalidando que no pase del saldo (dos abonos simultáneos), y la pantalla. Cuando existan abonos, la caja ya los cuenta.
+   - ~~Abono rápido~~ **Hecho en T-07c** (registrar y anular). Falta, si se quiere, un abono más rápido desde la lista de clientes.
    - **Ficha del cliente** con sus préstamos y "Nuevo préstamo" para un cliente existente (usar `crear_prestamo`). Si se agrega `/admin/clientes/[id]`, envolver `<Navegacion />` en `<Suspense>` (ver propuestas del plan).
    - **Renovación (T-04 + pantalla).** Capital nuevo = saldo + entregado. El evento `renovacion` debe guardar en `datos`: `ciclo`, `saldo_anterior`, `entregado`, `capital_nuevo` y `desembolso`. La vista `ciclos_caja` lee `entregado`, `ciclo` y `desembolso` de ahí (sin `desembolso`, usa el día en que se registró el evento). La renovación también debe actualizar `prestamos.desembolso` (la vista lo usa para el ciclo vigente) y avanzar `prestamos.ciclo`.
 2. **T-14b:** pagos del trabajador que el dueño aprueba, y cuadre por trabajador (R-16; T-14a ya está, ver arriba). **Orden confirmado por el responsable el 2026-12-11:** primero cerrar T-17, T-18 y T-14a; después el abono rápido de T-07 (su función de guardar abonos la usa la confirmación de T-14b); después T-14b. Criterios en `Docs/decisiones.md` (2026-12-11).

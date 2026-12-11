@@ -144,3 +144,23 @@
   background: var(--principal);
   color: var(--principal-tinta);
 }
+
+/* Atajo a la pantalla de abonar con el préstamo ya elegido (T-07c). */
+.abonar {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 2px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--principal) 12%, transparent);
+  color: var(--principal);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.abonar:hover {
+  background: var(--principal);
+  color: var(--principal-tinta);
+}

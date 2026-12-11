@@ -1,0 +1,179 @@
+/* Abonar (R-04, T-07c). Celular primero (360 px): todo en una columna y botones de 44 px o más.
+   En PC (900 px o más) la lista va en dos columnas y la ficha no se estira de más. */
+
+.buscador {
+  margin-bottom: 12px;
+  max-width: 560px;
+}
+
+.lista {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarjeta {
+  display: flex;
+  width: 100%;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tarjeta:hover,
+.tarjeta:focus-visible {
+  border-color: var(--principal);
+}
+
+.quien,
+.cuanto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.quien small {
+  overflow-wrap: anywhere;
+}
+
+.cuanto {
+  justify-items: end;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.cuanto .cifra {
+  font-weight: 700;
+}
+
+.quien small,
+.cuanto small,
+.dato {
+  color: var(--tinta-suave);
+  font-size: 0.9rem;
+}
+
+.mora {
+  color: var(--error-tinta);
+  font-weight: 600;
+}
+
+.volver {
+  margin-bottom: 14px;
+}
+
+.ficha {
+  max-width: 640px;
+  margin-bottom: 16px;
+}
+
+.ficha h2 {
+  margin: 0;
+}
+
+.dato {
+  margin: 4px 0 0;
+}
+
+.cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+}
+
+.cifras dt {
+  color: var(--tinta-suave);
+  font-size: 0.85rem;
+}
+
+.cifras dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+}
+
+.formulario {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+}
+
+.confirmar {
+  margin: 0;
+  padding: 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+  line-height: 1.5;
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.botones :global(.boton) {
+  flex: 1 1 160px;
+}
+
+.guardado {
+  max-width: 640px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+}
+
+.historial {
+  max-width: 640px;
+  margin-top: 28px;
+}
+
+.historial h2 {
+  font-size: 1.1rem;
+}
+
+.historial ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.abono {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.anular summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--error-tinta);
+  cursor: pointer;
+}
+
+.anular form {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (min-width: 900px) {
+  .lista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

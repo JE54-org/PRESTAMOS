@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { diasEntre } from "@/lib/cartera";
 import { enlaceTelefono, formatearTelefono } from "@/lib/cliente";
 import {
@@ -91,6 +92,13 @@ function Grupo({
                 <b>{r.cliente.nombre}</b>
                 <span>{r.cliente.barrio}</span>
                 <span className={estilos.detalle}>{r.detalle}</span>
+                <Link
+                  href={`/admin/abonar?prestamo=${r.clave}`}
+                  className={estilos.abonar}
+                  aria-label={`Abonar a ${r.cliente.nombre}`}
+                >
+                  Abonar
+                </Link>
               </div>
               <span className={`cifra ${estilos.valor}`}>{formatearPesos(r.valor)}</span>
               <a

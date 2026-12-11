@@ -251,7 +251,10 @@ export default function Panel() {
           </p>
         </div>
         <div className={estilos.atajos}>
-          <Link href="/admin/clientes/nuevo" className="boton">
+          <Link href="/admin/abonar" className="boton">
+            Registrar abono
+          </Link>
+          <Link href="/admin/clientes/nuevo" className="boton boton-secundario">
             Nuevo cliente
           </Link>
           <Link href="/admin/simulador" className="boton boton-secundario">
