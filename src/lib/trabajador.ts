@@ -4,6 +4,7 @@
  */
 
 import { limpiarTelefono } from "./cliente";
+import type { ResultadoValidacion } from "./ingreso";
 
 export interface DatosTrabajador {
   nombre: string;
@@ -52,4 +53,15 @@ export function leerFormularioTrabajador(formulario: FormData): Record<CampoTrab
 /** Un id de trabajador bien formado (uuid); que exista y esté activo lo revisa la base. */
 export function esIdTrabajador(texto: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(texto);
+}
+
+/**
+ * De quién es un cliente o un préstamo (R-15, T-18): vacío = del dueño (`null`); si no, un id de
+ * trabajador bien formado. Que exista y esté activo lo revisa la base.
+ */
+export function validarDueno(texto: string): ResultadoValidacion<string | null> {
+  const limpio = texto.trim();
+  if (limpio === "") return { ok: true, valor: null };
+  if (!esIdTrabajador(limpio)) return { ok: false, error: "Elige de quién es el cliente." };
+  return { ok: true, valor: limpio };
 }

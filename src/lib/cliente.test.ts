@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  clientesDeVista,
   coincideCliente,
+  contarPorDueno,
   enlaceTelefono,
   formatearTelefono,
   leerFormularioCliente,
   limpiarCedula,
   limpiarTelefono,
   pinDeCedula,
+  trabajadoresConClientes,
   validarCliente,
 } from "./cliente";
 
@@ -323,5 +326,97 @@ describe("enlaceTelefono", () => {
   it("no duplica el indicativo de un teléfono guardado con otro formato", () => {
     expect(enlaceTelefono("+57 300 123 4567")).toBe("tel:+573001234567");
     expect(enlaceTelefono("+1 (555) 0100")).toBe("tel:+15550100");
+  });
+});
+
+describe("T-18: clientes separados por dueño (R-01, R-15)", () => {
+  const PEDRO = "t-pedro";
+  const LUISA = "t-luisa";
+  const CLIENTES = [
+    { id: "1", trabajadorId: null, trabajador: null },
+    { id: "2", trabajadorId: PEDRO, trabajador: "Pedro" },
+    { id: "3", trabajadorId: LUISA, trabajador: "Luisa" },
+    { id: "4", trabajadorId: null, trabajador: null },
+    { id: "5", trabajadorId: PEDRO, trabajador: "Pedro" },
+  ];
+  const ids = (lista: { id: string }[]) => lista.map((c) => c.id);
+
+  it("T-18: «Míos» son solo los clientes sin trabajador", () => {
+    expect(ids(clientesDeVista(CLIENTES, "mios"))).toEqual(["1", "4"]);
+    // El filtro de trabajador no afecta a «Míos».
+    expect(ids(clientesDeVista(CLIENTES, "mios", PEDRO))).toEqual(["1", "4"]);
+  });
+
+  it("T-18: «De trabajadores» son todos los de trabajadores, o los de uno", () => {
+    expect(ids(clientesDeVista(CLIENTES, "trabajadores"))).toEqual(["2", "3", "5"]);
+    expect(ids(clientesDeVista(CLIENTES, "trabajadores", PEDRO))).toEqual(["2", "5"]);
+    expect(ids(clientesDeVista(CLIENTES, "trabajadores", "otro"))).toEqual([]);
+  });
+
+  it("T-18: cada cliente cae en una sola pestaña", () => {
+    expect(contarPorDueno(CLIENTES)).toEqual({ mios: 2, trabajadores: 3 });
+    expect(contarPorDueno([])).toEqual({ mios: 0, trabajadores: 0 });
+  });
+
+  it("T-18: el filtro lista cada trabajador con clientes una vez, por nombre y con su cuenta", () => {
+    expect(trabajadoresConClientes(CLIENTES)).toEqual([
+      { id: LUISA, nombre: "Luisa", clientes: 1 },
+      { id: PEDRO, nombre: "Pedro", clientes: 2 },
+    ]);
+    expect(trabajadoresConClientes([{ trabajadorId: null, trabajador: null }])).toEqual([]);
+  });
+
+  it("T-18: ordena con reglas del español (Á junto a A)", () => {
+    const lista = trabajadoresConClientes([
+      { trabajadorId: "b", trabajador: "Bruno" },
+      { trabajadorId: "a", trabajador: "Álvaro" },
+    ]);
+    expect(lista.map((t) => t.nombre)).toEqual(["Álvaro", "Bruno"]);
+  });
+});
+
+// Probador T-18: bordes de la separación por dueño.
+describe("T-18: clientes separados por dueño, bordes (probador)", () => {
+  it("T-18: las dos pestañas juntas son toda la lista, sin repetir y en el orden recibido", () => {
+    const clientes = [
+      { id: "a", trabajadorId: "t1", trabajador: "Zoe" },
+      { id: "b", trabajadorId: null, trabajador: null },
+      { id: "c", trabajadorId: "t2", trabajador: "Ana" },
+    ];
+    const mios = clientesDeVista(clientes, "mios");
+    const deTrabajadores = clientesDeVista(clientes, "trabajadores");
+    expect(mios.map((c) => c.id)).toEqual(["b"]);
+    expect(deTrabajadores.map((c) => c.id)).toEqual(["a", "c"]);
+    // Devuelve los mismos objetos (con todos sus campos), no copias recortadas.
+    expect(deTrabajadores[0]).toBe(clientes[0]);
+  });
+
+  it("T-18: lista vacía → pestañas y filtro vacíos", () => {
+    expect(clientesDeVista([], "mios")).toEqual([]);
+    expect(clientesDeVista([], "trabajadores", "t1")).toEqual([]);
+    expect(trabajadoresConClientes([])).toEqual([]);
+  });
+
+  it("T-18: solo clientes propios → «De trabajadores» vacía aunque se filtre", () => {
+    const propios = [{ id: "1", trabajadorId: null, trabajador: null }];
+    expect(clientesDeVista(propios, "trabajadores")).toEqual([]);
+    expect(contarPorDueno(propios)).toEqual({ mios: 1, trabajadores: 0 });
+  });
+
+  it("T-18: dos trabajadores con el mismo nombre no se juntan en el filtro", () => {
+    const lista = trabajadoresConClientes([
+      { trabajadorId: "t1", trabajador: "Pedro" },
+      { trabajadorId: "t2", trabajador: "Pedro" },
+      { trabajadorId: "t1", trabajador: "Pedro" },
+    ]);
+    expect(lista).toHaveLength(2);
+    expect(lista.find((t) => t.id === "t1")?.clientes).toBe(2);
+    expect(lista.find((t) => t.id === "t2")?.clientes).toBe(1);
+  });
+
+  it("T-18: un trabajador sin nombre (no se pudo leer) no rompe el filtro", () => {
+    expect(trabajadoresConClientes([{ trabajadorId: "t1", trabajador: null }])).toEqual([
+      { id: "t1", nombre: "", clientes: 1 },
+    ]);
   });
 });

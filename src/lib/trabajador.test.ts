@@ -4,6 +4,7 @@ import {
   esIdTrabajador,
   leerFormularioTrabajador,
   NOMBRE_TRABAJADOR_MAXIMO,
+  validarDueno,
   validarTrabajador,
 } from "./trabajador";
 
@@ -52,5 +53,21 @@ describe("R-15: leerFormularioTrabajador y esIdTrabajador", () => {
     expect(esIdTrabajador("mío")).toBe(false);
     expect(esIdTrabajador("")).toBe(false);
     expect(esIdTrabajador("00000000-0000-4000-b000-000000000001; drop")).toBe(false);
+  });
+});
+
+describe("T-18: validarDueno", () => {
+  const ID = "00000000-0000-4000-B000-000000000001";
+  it("T-18: vacío o solo espacios = del dueño", () => {
+    expect(validarDueno("")).toEqual({ ok: true, valor: null });
+    expect(validarDueno("   ")).toEqual({ ok: true, valor: null });
+  });
+  it("T-18: un id de trabajador bien formado, sin espacios", () => {
+    expect(validarDueno(` ${ID} `)).toEqual({ ok: true, valor: ID });
+  });
+  it("T-18: cualquier otra cosa es un error", () => {
+    for (const malo of ["mío", "123", `${ID}0`, "00000000-0000-4000-b000-00000000000g"]) {
+      expect(validarDueno(malo)).toEqual({ ok: false, error: "Elige de quién es el cliente." });
+    }
   });
 });

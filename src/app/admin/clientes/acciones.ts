@@ -1,7 +1,8 @@
 "use server";
 // Alta de clientes (R-01), con su primer préstamo si se marca "Crear el préstamo ahora" (R-02,
 // R-03). Lo que manda el navegador se valida otra vez aquí, y la capa de acceso exige un
-// administrador antes de tocar la base.
+// administrador antes de tocar la base. El cliente queda del dueño o de un trabajador (T-18); con
+// préstamo, del mismo dueño que el préstamo.
 import {
   leerFormularioCliente,
   pinDeCedula,
@@ -17,6 +18,7 @@ import {
 import { fechaEnColombia, type Frecuencia } from "@/lib/prestamo";
 import { crearCliente, crearClienteConPrestamo } from "@/lib/servidor/clientes";
 import { requerirAdministrador } from "@/lib/servidor/sesion";
+import { validarDueno } from "@/lib/trabajador";
 
 export type ErroresAlta = ErroresCliente & ErroresPrestamo;
 
@@ -55,20 +57,24 @@ export async function crearClienteAccion(
   const prestamo = conPrestamo
     ? validarPrestamo(leerFormularioPrestamo(formulario), fechaEnColombia(new Date()))
     : null;
+  // Sin préstamo, el dueño del cliente se valida aquí; con préstamo lo valida validarPrestamo.
+  const campoDueno = formulario.get("trabajador");
+  const dueno = prestamo ? null : validarDueno(typeof campoDueno === "string" ? campoDueno : "");
 
-  if (!cliente.ok || (prestamo && !prestamo.ok)) {
+  if (!cliente.ok || (prestamo && !prestamo.ok) || (dueno && !dueno.ok)) {
     return {
       estado: "error",
       errores: {
         ...(cliente.ok ? {} : cliente.errores),
         ...(prestamo && !prestamo.ok ? prestamo.errores : {}),
+        ...(dueno && !dueno.ok ? { trabajador: dueno.error } : {}),
       },
     };
   }
 
   const guardado = prestamo
     ? await crearClienteConPrestamo(cliente.valor, prestamo.valor)
-    : await crearCliente(cliente.valor);
+    : await crearCliente(cliente.valor, dueno?.ok ? dueno.valor : null);
   if (!guardado.ok) {
     if (guardado.motivo === "trabajador-no-disponible") {
       return {

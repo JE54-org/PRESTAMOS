@@ -134,17 +134,20 @@ function describir(id: string, ayuda: string | undefined, error: string | undefi
 }
 
 /**
- * "¿De quién es el préstamo?" (R-15): tuyo o de un trabajador activo. Si no hay trabajadores no se
- * muestra la lista, solo cómo crearlos; si no se pudo leer, el préstamo queda como tuyo.
+ * "¿De quién es el cliente?" (R-15, T-18): tuyo o de un trabajador activo; su préstamo, si se crea,
+ * es del mismo dueño. Si no hay trabajadores no se muestra la lista, solo cómo crearlos; si no se
+ * pudo leer, el cliente queda como tuyo.
  */
 function SelectorDueno({
   trabajadores,
   valor,
+  conPrestamo,
   error,
   alCambiar,
 }: {
   trabajadores: Promise<OpcionTrabajador[] | null>;
   valor: string;
+  conPrestamo: boolean;
   error?: string;
   alCambiar: (id: string) => void;
 }) {
@@ -153,22 +156,26 @@ function SelectorDueno({
   if (lista === null) {
     return (
       <p className={`${campos.ayuda} ${estilos.ancho}`}>
-        No se pudo leer la lista de trabajadores: el préstamo quedará como tuyo.
+        No se pudo leer la lista de trabajadores: el cliente quedará como tuyo.
       </p>
     );
   }
   if (lista.length === 0) {
     return (
       <p className={`${campos.ayuda} ${estilos.ancho}`}>
-        El préstamo es tuyo. Para asignarlo a un trabajador, créalo primero en{" "}
+        El cliente es tuyo. Para asignarlo a un trabajador, créalo primero en{" "}
         <Link href="/admin/trabajadores">Trabajadores</Link>.
       </p>
     );
   }
-  const ayuda = valor ? "El cliente le paga al trabajador; tú ganas tu interés." : undefined;
+  const ayuda = !valor
+    ? undefined
+    : conPrestamo
+      ? "El préstamo también es del trabajador: el cliente le paga a él y tú ganas tu interés."
+      : "Lo verás en Clientes, en la pestaña De trabajadores.";
   return (
     <div className={`campo ${estilos.ancho}`}>
-      <label htmlFor={id}>¿De quién es el préstamo?</label>
+      <label htmlFor={id}>¿De quién es el cliente?</label>
       <select
         id={id}
         name="trabajador"
@@ -439,6 +446,15 @@ export function FormularioCliente({
             </div>
           );
         })}
+        <Suspense fallback={null}>
+          <SelectorDueno
+            trabajadores={trabajadores}
+            valor={prestamo.trabajador}
+            conPrestamo={conPrestamo}
+            error={errores.trabajador}
+            alCambiar={cambiarDueno}
+          />
+        </Suspense>
       </fieldset>
 
       <label className={estilos.casilla}>
@@ -458,15 +474,6 @@ export function FormularioCliente({
       {conPrestamo && (
         <fieldset className={estilos.grupo}>
           <legend>Préstamo</legend>
-
-          <Suspense fallback={null}>
-            <SelectorDueno
-              trabajadores={trabajadores}
-              valor={prestamo.trabajador}
-              error={errores.trabajador}
-              alCambiar={cambiarDueno}
-            />
-          </Suspense>
 
           <div className="campo">
             <label htmlFor={idMonto}>Monto a prestar</label>

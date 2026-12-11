@@ -1,12 +1,12 @@
 // Capa de acceso a los clientes (R-01). Cada función exige un administrador cerca del dato y usa su
 // propia sesión de Supabase, así que RLS también lo exige en la base.
 import "server-only";
-import type { DatosCliente } from "@/lib/cliente";
+import type { DatosCliente, DuenoDeCliente } from "@/lib/cliente";
 import type { PrestamoNuevo } from "@/lib/nuevo-prestamo";
 import { requerirAdministrador } from "./sesion";
 import { supabaseConSesion } from "./supabase";
 
-export interface ClienteListado {
+export interface ClienteListado extends DuenoDeCliente {
   id: string;
   cedula: string;
   nombre: string;
@@ -14,16 +14,37 @@ export interface ClienteListado {
   barrio: string;
 }
 
-/** Todos los clientes, por nombre. La cartera es pequeña: la búsqueda se hace en la pantalla. */
+interface FilaCliente {
+  id: string;
+  cedula: string;
+  nombre: string;
+  telefono: string;
+  barrio: string;
+  trabajador_id: string | null;
+  trabajador: { nombre: string } | null;
+}
+
+/**
+ * Todos los clientes, por nombre, con su dueño (T-18): `trabajadorId` vacío = del dueño. La cartera
+ * es pequeña: la búsqueda y las pestañas se hacen en la pantalla.
+ */
 export async function listarClientes(): Promise<ClienteListado[]> {
   await requerirAdministrador();
   const supabase = await supabaseConSesion();
   const { data, error } = await supabase
     .from("clientes")
-    .select("id, cedula, nombre, telefono, barrio")
-    .order("nombre");
+    .select(
+      "id, cedula, nombre, telefono, barrio, trabajador_id, " +
+        "trabajador:trabajadores!clientes_trabajador_id_fkey(nombre)",
+    )
+    .order("nombre")
+    .returns<FilaCliente[]>();
   if (error) throw new Error("No se pudo leer la lista de clientes", { cause: error });
-  return data;
+  return data.map(({ trabajador_id, trabajador, ...c }) => ({
+    ...c,
+    trabajadorId: trabajador_id,
+    trabajador: trabajador?.nombre ?? null,
+  }));
 }
 
 export type ResultadoCrearCliente =
@@ -34,17 +55,28 @@ export type ResultadoCrearCliente =
 function fallaAlGuardar(codigo: string | undefined, que: string): ResultadoCrearCliente {
   // 23505 = unique_violation (PostgreSQL, apéndice A): la única restricción única es la cédula.
   if (codigo === "23505") return { ok: false, motivo: "cedula-repetida" };
-  // 23503 = foreign_key_violation: el trabajador no existe o ya no está activo (crear_prestamo).
+  // 23503 = foreign_key_violation: el trabajador no existe o ya no está activo (crear_prestamo y el
+  // trigger clientes_trabajador_activo).
   if (codigo === "23503") return { ok: false, motivo: "trabajador-no-disponible" };
   console.error(`${que}: falla al guardar`, codigo);
   return { ok: false, motivo: "falla" };
 }
 
-/** Guarda un cliente ya validado. La base calcula el PIN (últimos 4 dígitos) con un trigger. */
-export async function crearCliente(datos: DatosCliente): Promise<ResultadoCrearCliente> {
+/**
+ * Guarda un cliente ya validado, del dueño (`trabajadorId` vacío) o de un trabajador activo (T-18).
+ * La base calcula el PIN (últimos 4 dígitos) con un trigger.
+ */
+export async function crearCliente(
+  datos: DatosCliente,
+  trabajadorId: string | null = null,
+): Promise<ResultadoCrearCliente> {
   await requerirAdministrador();
   const supabase = await supabaseConSesion();
-  const { data, error } = await supabase.from("clientes").insert(datos).select("id").single();
+  const { data, error } = await supabase
+    .from("clientes")
+    .insert({ ...datos, trabajador_id: trabajadorId })
+    .select("id")
+    .single();
   if (error) return fallaAlGuardar(error.code, "Alta de cliente");
   return { ok: true, id: data.id };
 }

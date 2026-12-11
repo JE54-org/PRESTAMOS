@@ -58,13 +58,16 @@ describe("R-01: crearClienteAccion", () => {
     crearCliente.mockResolvedValue({ ok: true, id: "id-1" });
     await crearClienteAccion(INICIAL, formulario(BUENO));
     expect(crearCliente).toHaveBeenCalledTimes(1);
-    expect(crearCliente).toHaveBeenCalledWith({
-      cedula: "1053456789",
-      nombre: "Rosa Benítez",
-      telefono: "3001234567",
-      direccion: "Calle 10 # 4-20",
-      barrio: "La Esperanza",
-    });
+    expect(crearCliente).toHaveBeenCalledWith(
+      {
+        cedula: "1053456789",
+        nombre: "Rosa Benítez",
+        telefono: "3001234567",
+        direccion: "Calle 10 # 4-20",
+        barrio: "La Esperanza",
+      },
+      null,
+    );
   });
 
   it("R-01: cédula repetida → error en el campo cédula, sin mensaje general", async () => {
@@ -383,5 +386,92 @@ describe("R-15: crearClienteAccion con trabajador", () => {
     );
     expect(r).toMatchObject({ estado: "error", errores: { tasaDueno: expect.any(String) } });
     expect(crearClienteConPrestamo).not.toHaveBeenCalled();
+  });
+});
+
+describe("T-18: dueño del cliente en el alta sin préstamo (R-01, R-15)", () => {
+  const TRABAJADOR = "00000000-0000-4000-b000-000000000001";
+
+  it("T-18: sin el campo o vacío, el cliente es del dueño (null)", async () => {
+    crearCliente.mockResolvedValue({ ok: true, id: "id-1" });
+    await crearClienteAccion(INICIAL, formulario({ ...BUENO, trabajador: "" }));
+    expect(crearCliente).toHaveBeenLastCalledWith(expect.any(Object), null);
+  });
+
+  it("T-18: con un trabajador, el cliente queda de él", async () => {
+    crearCliente.mockResolvedValue({ ok: true, id: "id-1" });
+    await crearClienteAccion(INICIAL, formulario({ ...BUENO, trabajador: ` ${TRABAJADOR} ` }));
+    expect(crearCliente).toHaveBeenCalledWith(expect.any(Object), TRABAJADOR);
+  });
+
+  it("T-18: un id de trabajador mal formado se rechaza sin tocar la base", async () => {
+    const r = await crearClienteAccion(INICIAL, formulario({ ...BUENO, trabajador: "x' or 1=1" }));
+    expect(r).toEqual({
+      estado: "error",
+      errores: { trabajador: "Elige de quién es el cliente." },
+    });
+    expect(crearCliente).not.toHaveBeenCalled();
+  });
+
+  it("T-18: trabajador inactivo o inexistente → error en el campo trabajador", async () => {
+    crearCliente.mockResolvedValue({ ok: false, motivo: "trabajador-no-disponible" });
+    const r = await crearClienteAccion(INICIAL, formulario({ ...BUENO, trabajador: TRABAJADOR }));
+    expect(r).toEqual({
+      estado: "error",
+      errores: { trabajador: "Ese trabajador ya no está disponible. Elige otro." },
+    });
+  });
+});
+
+// Probador T-18: bordes del dueño del cliente en la acción.
+describe("T-18: dueño del cliente, bordes (probador)", () => {
+  const TRABAJADOR = "00000000-0000-4000-b000-000000000001";
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T15:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("T-18: con préstamo, un trabajador mal formado da el error del préstamo, no el del cliente", async () => {
+    const r = await crearClienteAccion(
+      INICIAL,
+      formulario({ ...BUENO, ...PRESTAMO, trabajador: "x' or 1=1", tasaDueno: "5" }),
+    );
+    expect(r).toEqual({
+      estado: "error",
+      errores: { trabajador: "Elige de quién es el préstamo." },
+    });
+    expect(crearCliente).not.toHaveBeenCalled();
+    expect(crearClienteConPrestamo).not.toHaveBeenCalled();
+  });
+
+  it("T-18: con préstamo de un trabajador, el dueño viaja en el préstamo y no se llama a crearCliente", async () => {
+    crearClienteConPrestamo.mockResolvedValue({ ok: true, id: "id-t" });
+    await crearClienteAccion(
+      INICIAL,
+      formulario({ ...BUENO, ...PRESTAMO, tasa: "20", trabajador: TRABAJADOR, tasaDueno: "10" }),
+    );
+    expect(crearClienteConPrestamo.mock.calls[0][1]).toMatchObject({ trabajadorId: TRABAJADOR });
+    expect(crearCliente).not.toHaveBeenCalled();
+  });
+
+  it("T-18: sin préstamo, datos del cliente y dueño inválidos a la vez muestran los dos errores", async () => {
+    const r = await crearClienteAccion(
+      INICIAL,
+      formulario({ ...BUENO, barrio: "", trabajador: "123" }),
+    );
+    expect(r).toEqual({
+      estado: "error",
+      errores: { barrio: "Escribe el barrio.", trabajador: "Elige de quién es el cliente." },
+    });
+    expect(crearCliente).not.toHaveBeenCalled();
+  });
+
+  it("T-18: sin préstamo, cédula repetida de un cliente de trabajador sigue siendo error de la cédula", async () => {
+    crearCliente.mockResolvedValue({ ok: false, motivo: "cedula-repetida" });
+    const r = await crearClienteAccion(INICIAL, formulario({ ...BUENO, trabajador: TRABAJADOR }));
+    expect(r).toEqual({ estado: "error", errores: { cedula: "Esa cédula ya está registrada." } });
   });
 });

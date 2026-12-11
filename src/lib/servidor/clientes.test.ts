@@ -12,7 +12,7 @@ vi.mock("./supabase", () => ({ supabaseConSesion }));
 
 import type { DatosCliente } from "@/lib/cliente";
 import { validarPrestamo, type PrestamoNuevo } from "@/lib/nuevo-prestamo";
-import { crearClienteConPrestamo } from "./clientes";
+import { crearCliente, crearClienteConPrestamo, listarClientes } from "./clientes";
 
 type Respuesta = { data: unknown; error: unknown };
 
@@ -108,5 +108,153 @@ describe("R-15: crearClienteConPrestamo con trabajador (probador T-13)", () => {
       "NEXT_REDIRECT",
     );
     expect(llamadas).toHaveLength(0);
+  });
+});
+
+/** Cliente de Supabase falso para `from(...)`: anota lo que se pidió y responde lo que se le diga. */
+function tablaFalsa(respuesta: Respuesta) {
+  const anotado: { tabla?: string; columnas?: string; insertado?: unknown; orden?: string } = {};
+  const consulta = {
+    select(columnas: string) {
+      anotado.columnas = columnas;
+      return consulta;
+    },
+    insert(fila: unknown) {
+      anotado.insertado = fila;
+      return consulta;
+    },
+    order(columna: string) {
+      anotado.orden = columna;
+      return consulta;
+    },
+    returns: () => Promise.resolve(respuesta),
+    single: () => Promise.resolve(respuesta),
+  };
+  supabaseConSesion.mockResolvedValue({
+    from(tabla: string) {
+      anotado.tabla = tabla;
+      return consulta;
+    },
+  });
+  return anotado;
+}
+
+describe("T-18: listarClientes con su dueño (R-01, R-15)", () => {
+  it("T-18: trae el trabajador por la llave del cliente y lo entrega como trabajadorId/trabajador", async () => {
+    const anotado = tablaFalsa({
+      data: [
+        {
+          id: "1",
+          cedula: "1",
+          nombre: "Ana",
+          telefono: "3",
+          barrio: "B",
+          trabajador_id: null,
+          trabajador: null,
+        },
+        {
+          id: "2",
+          cedula: "2",
+          nombre: "Bea",
+          telefono: "3",
+          barrio: "B",
+          trabajador_id: TRABAJADOR,
+          trabajador: { nombre: "Pedro" },
+        },
+      ],
+      error: null,
+    });
+    const lista = await listarClientes();
+    expect(requerirAdministrador).toHaveBeenCalled();
+    expect(anotado.tabla).toBe("clientes");
+    // La llave explícita evita la ambigüedad con el camino clientes ← préstamos → trabajadores.
+    expect(anotado.columnas).toContain("trabajadores!clientes_trabajador_id_fkey(nombre)");
+    expect(lista).toEqual([
+      {
+        id: "1",
+        cedula: "1",
+        nombre: "Ana",
+        telefono: "3",
+        barrio: "B",
+        trabajadorId: null,
+        trabajador: null,
+      },
+      {
+        id: "2",
+        cedula: "2",
+        nombre: "Bea",
+        telefono: "3",
+        barrio: "B",
+        trabajadorId: TRABAJADOR,
+        trabajador: "Pedro",
+      },
+    ]);
+  });
+
+  it("T-18: si la base falla, lanza un error claro", async () => {
+    tablaFalsa({ data: null, error: { code: "XX000" } });
+    await expect(listarClientes()).rejects.toThrow("No se pudo leer la lista de clientes");
+  });
+});
+
+describe("T-18: crearCliente con su dueño (R-01, R-15)", () => {
+  it("T-18: sin trabajador guarda trabajador_id vacío (del dueño)", async () => {
+    const anotado = tablaFalsa({ data: { id: "c1" }, error: null });
+    expect(await crearCliente(CLIENTE)).toEqual({ ok: true, id: "c1" });
+    expect(anotado.insertado).toEqual({ ...CLIENTE, trabajador_id: null });
+  });
+
+  it("T-18: con trabajador lo guarda en el cliente", async () => {
+    const anotado = tablaFalsa({ data: { id: "c2" }, error: null });
+    await crearCliente(CLIENTE, TRABAJADOR);
+    expect(anotado.insertado).toEqual({ ...CLIENTE, trabajador_id: TRABAJADOR });
+  });
+
+  it("T-18: trabajador inactivo o inexistente (23503) → trabajador-no-disponible", async () => {
+    tablaFalsa({ data: null, error: { code: "23503" } });
+    expect(await crearCliente(CLIENTE, TRABAJADOR)).toEqual({
+      ok: false,
+      motivo: "trabajador-no-disponible",
+    });
+  });
+});
+
+// Probador T-18: bordes de la capa de acceso.
+describe("T-18: listarClientes y crearCliente, bordes (probador)", () => {
+  it("T-18: la lista sigue ordenada por nombre", async () => {
+    const anotado = tablaFalsa({ data: [], error: null });
+    expect(await listarClientes()).toEqual([]);
+    expect(anotado.orden).toBe("nombre");
+  });
+
+  it("T-18: sin administrador, listarClientes no toca la base", async () => {
+    requerirAdministrador.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    await expect(listarClientes()).rejects.toThrow("NEXT_REDIRECT");
+    expect(supabaseConSesion).not.toHaveBeenCalled();
+  });
+
+  it("T-18: sin administrador, crearCliente con trabajador no toca la base", async () => {
+    requerirAdministrador.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    await expect(crearCliente(CLIENTE, TRABAJADOR)).rejects.toThrow("NEXT_REDIRECT");
+    expect(supabaseConSesion).not.toHaveBeenCalled();
+  });
+
+  it("T-18: con trabajador, la cédula repetida (23505) sigue siendo cedula-repetida y otra falla es falla", async () => {
+    tablaFalsa({ data: null, error: { code: "23505" } });
+    expect(await crearCliente(CLIENTE, TRABAJADOR)).toEqual({
+      ok: false,
+      motivo: "cedula-repetida",
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    tablaFalsa({ data: null, error: { code: "42501" } });
+    expect(await crearCliente(CLIENTE, TRABAJADOR)).toEqual({ ok: false, motivo: "falla" });
+  });
+
+  it("T-18: no cambia los datos del cliente que recibe", async () => {
+    const anotado = tablaFalsa({ data: { id: "c3" }, error: null });
+    const datos = { ...CLIENTE };
+    await crearCliente(datos, TRABAJADOR);
+    expect(datos).toEqual(CLIENTE);
+    expect(anotado.tabla).toBe("clientes");
   });
 });

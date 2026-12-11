@@ -155,3 +155,47 @@ export function coincideCliente(
 export function pinDeCedula(cedula: string): string {
   return cedula.slice(-4);
 }
+
+/** Las dos pestañas de la lista de clientes (T-18): los del dueño y los de sus trabajadores. */
+export type VistaClientes = "mios" | "trabajadores";
+
+/** Lo mínimo para separar un cliente por dueño: `trabajadorId` vacío = del dueño. */
+export interface DuenoDeCliente {
+  trabajadorId: string | null;
+  trabajador: string | null;
+}
+
+/**
+ * Los clientes de una pestaña. En "trabajadores", `trabajadorId` filtra los de uno solo; vacío,
+ * todos los de trabajadores.
+ */
+export function clientesDeVista<T extends DuenoDeCliente>(
+  clientes: readonly T[],
+  vista: VistaClientes,
+  trabajadorId = "",
+): T[] {
+  if (vista === "mios") return clientes.filter((c) => c.trabajadorId === null);
+  return clientes.filter(
+    (c) => c.trabajadorId !== null && (trabajadorId === "" || c.trabajadorId === trabajadorId),
+  );
+}
+
+/** Cuántos clientes hay en cada pestaña. */
+export function contarPorDueno(clientes: readonly DuenoDeCliente[]): Record<VistaClientes, number> {
+  const mios = clientes.filter((c) => c.trabajadorId === null).length;
+  return { mios, trabajadores: clientes.length - mios };
+}
+
+/** Los trabajadores que tienen clientes, sin repetir y por nombre, para el filtro de la pestaña. */
+export function trabajadoresConClientes(
+  clientes: readonly DuenoDeCliente[],
+): { id: string; nombre: string; clientes: number }[] {
+  const porId = new Map<string, { id: string; nombre: string; clientes: number }>();
+  for (const c of clientes) {
+    if (c.trabajadorId === null) continue;
+    const t = porId.get(c.trabajadorId);
+    if (t) t.clientes += 1;
+    else porId.set(c.trabajadorId, { id: c.trabajadorId, nombre: c.trabajador ?? "", clientes: 1 });
+  }
+  return [...porId.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
