@@ -42,30 +42,38 @@ export function aPrestamoPanel(f: FilaPrestamo): PrestamoPanel {
 }
 
 /**
- * Los préstamos activos con su cliente, cuotas y abonos, y el resumen del panel a la fecha de hoy
+ * Los préstamos activos con su cliente, cuotas y abonos (solo el ciclo vigente) y la fecha de hoy
  * en Colombia. Se lee por páginas (PostgREST corta en 1000 filas) y una sola vez por petición
- * (`cache`): el panel y el contador del menú lo comparten.
+ * (`cache`): el panel, el contador del menú y la lista de clientes (T-20) lo comparten.
  */
+export const leerPrestamosActivos = cache(
+  async (): Promise<{ hoy: string; prestamos: PrestamoPanel[] }> => {
+    await requerirAdministrador();
+    const supabase = await supabaseConSesion();
+    const filas = await leerTodas<FilaPrestamo>(
+      (desde, hasta) =>
+        supabase
+          .from("prestamos")
+          .select(
+            "id, ciclo, cliente:clientes(id, nombre, telefono, barrio), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha)",
+            { count: "exact" },
+          )
+          .eq("estado", "activo")
+          .order("id")
+          .range(desde, hasta)
+          .returns<FilaPrestamo[]>(),
+      "los préstamos activos",
+    );
+    // La fecha de hoy depende de la petición, no del prerender
+    // (node_modules/next/dist/docs/app/api-reference/functions/connection.md).
+    await connection();
+    const hoy = fechaEnColombia(new Date());
+    return { hoy, prestamos: filas.map(aPrestamoPanel) };
+  },
+);
+
+/** El resumen del panel a la fecha de hoy en Colombia, con los préstamos activos. */
 export const leerResumenPanel = cache(async (): Promise<{ hoy: string; resumen: ResumenPanel }> => {
-  await requerirAdministrador();
-  const supabase = await supabaseConSesion();
-  const filas = await leerTodas<FilaPrestamo>(
-    (desde, hasta) =>
-      supabase
-        .from("prestamos")
-        .select(
-          "id, ciclo, cliente:clientes(id, nombre, telefono, barrio), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha)",
-          { count: "exact" },
-        )
-        .eq("estado", "activo")
-        .order("id")
-        .range(desde, hasta)
-        .returns<FilaPrestamo[]>(),
-    "los préstamos activos",
-  );
-  // La fecha de hoy depende de la petición, no del prerender
-  // (node_modules/next/dist/docs/app/api-reference/functions/connection.md).
-  await connection();
-  const hoy = fechaEnColombia(new Date());
-  return { hoy, resumen: resumenPanel(filas.map(aPrestamoPanel), hoy) };
+  const { hoy, prestamos } = await leerPrestamosActivos();
+  return { hoy, resumen: resumenPanel(prestamos, hoy) };
 });

@@ -38,6 +38,7 @@
 
 /* Franja de cifras: un solo bloque dividido, no tarjetas sueltas. */
 .franja {
+  overflow: hidden; /* el fondo de una cifra enlazada respeta las esquinas redondas */
   margin-bottom: 20px;
   border: 1px solid var(--borde);
   border-radius: var(--radio);
@@ -143,6 +144,11 @@
     gap: 6px;
     font-size: 14px;
   }
+
+  /* Los tres conteos van apretados: sin flecha (la celda entera sigue siendo el enlace). */
+  .cifras.conteos > div:has(.enlace) dt::after {
+    content: none;
+  }
 }
 
 .cifras [data-tono="mora"] dt::before {
@@ -171,6 +177,43 @@
 
 .cifras [data-tono="mora"] dd :global(.cifra) {
   color: var(--error-tinta);
+}
+
+/* Cifras que llevan a su lista (T-20): el enlace cubre toda la celda (mínimo 44 px de alto), con
+   una flecha en el nombre y un fondo al pasar o enfocar. */
+.cifras > div:has(.enlace) {
+  position: relative;
+  transition: background-color 0.15s;
+}
+
+.cifras > div:has(.enlace):hover,
+.cifras > div:has(.enlace:focus-visible) {
+  background: var(--superficie-2);
+}
+
+.cifras > div:has(.enlace:focus-visible) {
+  outline: 2px solid var(--principal);
+  outline-offset: -2px;
+}
+
+.cifras > div:has(.enlace) dt::after {
+  content: "›";
+  margin-left: auto;
+  color: var(--tinta-suave);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.enlace {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+.enlace::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .cifras small {

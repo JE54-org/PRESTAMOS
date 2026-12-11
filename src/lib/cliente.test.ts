@@ -351,11 +351,14 @@ describe("T-18: clientes separados por dueño (R-01, R-15)", () => {
     expect(ids(clientesDeVista(CLIENTES, "trabajadores"))).toEqual(["2", "3", "5"]);
     expect(ids(clientesDeVista(CLIENTES, "trabajadores", PEDRO))).toEqual(["2", "5"]);
     expect(ids(clientesDeVista(CLIENTES, "trabajadores", "otro"))).toEqual([]);
+    // T-20: "todos" no filtra por dueño ni por trabajador.
+    expect(ids(clientesDeVista(CLIENTES, "todos"))).toEqual(["1", "2", "3", "4", "5"]);
+    expect(ids(clientesDeVista(CLIENTES, "todos", PEDRO))).toEqual(["1", "2", "3", "4", "5"]);
   });
 
   it("T-18: cada cliente cae en una sola pestaña", () => {
-    expect(contarPorDueno(CLIENTES)).toEqual({ mios: 2, trabajadores: 3 });
-    expect(contarPorDueno([])).toEqual({ mios: 0, trabajadores: 0 });
+    expect(contarPorDueno(CLIENTES)).toEqual({ todos: 5, mios: 2, trabajadores: 3 });
+    expect(contarPorDueno([])).toEqual({ todos: 0, mios: 0, trabajadores: 0 });
   });
 
   it("T-18: el filtro lista cada trabajador con clientes una vez, por nombre y con su cuenta", () => {
@@ -400,7 +403,7 @@ describe("T-18: clientes separados por dueño, bordes (probador)", () => {
   it("T-18: solo clientes propios → «De trabajadores» vacía aunque se filtre", () => {
     const propios = [{ id: "1", trabajadorId: null, trabajador: null }];
     expect(clientesDeVista(propios, "trabajadores")).toEqual([]);
-    expect(contarPorDueno(propios)).toEqual({ mios: 1, trabajadores: 0 });
+    expect(contarPorDueno(propios)).toEqual({ todos: 1, mios: 1, trabajadores: 0 });
   });
 
   it("T-18: dos trabajadores con el mismo nombre no se juntan en el filtro", () => {

@@ -156,8 +156,11 @@ export function pinDeCedula(cedula: string): string {
   return cedula.slice(-4);
 }
 
-/** Las dos pestañas de la lista de clientes (T-18): los del dueño y los de sus trabajadores. */
-export type VistaClientes = "mios" | "trabajadores";
+/**
+ * Las pestañas de la lista de clientes: los del dueño y los de sus trabajadores (T-18), y todos
+ * (T-20: al llegar desde una cifra del panel, que cuenta a todos los clientes).
+ */
+export type VistaClientes = "todos" | "mios" | "trabajadores";
 
 /** Lo mínimo para separar un cliente por dueño: `trabajadorId` vacío = del dueño. */
 export interface DuenoDeCliente {
@@ -174,6 +177,7 @@ export function clientesDeVista<T extends DuenoDeCliente>(
   vista: VistaClientes,
   trabajadorId = "",
 ): T[] {
+  if (vista === "todos") return [...clientes];
   if (vista === "mios") return clientes.filter((c) => c.trabajadorId === null);
   return clientes.filter(
     (c) => c.trabajadorId !== null && (trabajadorId === "" || c.trabajadorId === trabajadorId),
@@ -183,7 +187,7 @@ export function clientesDeVista<T extends DuenoDeCliente>(
 /** Cuántos clientes hay en cada pestaña. */
 export function contarPorDueno(clientes: readonly DuenoDeCliente[]): Record<VistaClientes, number> {
   const mios = clientes.filter((c) => c.trabajadorId === null).length;
-  return { mios, trabajadores: clientes.length - mios };
+  return { todos: clientes.length, mios, trabajadores: clientes.length - mios };
 }
 
 /** Los trabajadores que tienen clientes, sin repetir y por nombre, para el filtro de la pestaña. */

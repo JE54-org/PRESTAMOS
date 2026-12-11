@@ -38,22 +38,41 @@ function Aviso({ que }: { que: string }) {
   );
 }
 
+/**
+ * Una cifra del panel. Con `href`, toda la celda lleva a la lista que la explica (T-20): el enlace
+ * es la cifra y su área se estira a la celda; el lector de pantalla oye qué abre.
+ */
 function Cifra({
   nombre,
   valor,
   ayuda,
   tono,
+  href,
+  abre,
 }: {
   nombre: string;
   valor: string;
   ayuda: string;
   tono?: "mora";
+  href?: string;
+  /** Qué se abre al tocarla, para el lector de pantalla. */
+  abre?: string;
 }) {
   return (
     <div data-tono={tono}>
       <dt>{nombre}</dt>
       <dd>
-        <span className="cifra">{valor}</span>
+        {href ? (
+          <Link
+            href={href}
+            className={`cifra ${estilos.enlace}`}
+            aria-label={`${nombre}: ${valor}, ${ayuda}. ${abre ?? "Ver detalle"}`}
+          >
+            {valor}
+          </Link>
+        ) : (
+          <span className="cifra">{valor}</span>
+        )}
         <small>{ayuda}</small>
       </dd>
     </div>
@@ -116,16 +135,22 @@ function Cifras({ caja }: { caja: ResumenCaja }) {
           nombre="En caja"
           valor={formatearPesos(caja.disponible)}
           ayuda="Disponible para prestar"
+          href="/admin/caja"
+          abre="Ver la caja"
         />
         <Cifra
           nombre="Prestado"
           valor={formatearPesos(caja.capitalEnCalle)}
           ayuda="Lo invertido, sin interés"
+          href="/admin/caja"
+          abre="Ver la caja"
         />
         <Cifra
           nombre="Prestado con ganancia"
           valor={formatearPesos(caja.porCobrar)}
           ayuda="Lo que te deben, con interés"
+          href="/admin/caja"
+          abre="Ver la caja"
         />
       </dl>
       <p className={estilos.pie}>
@@ -166,6 +191,8 @@ async function Cartera({ trabajadores }: { trabajadores: ReactNode }) {
             nombre="Deben"
             valor={String(d.clientesConSaldo)}
             ayuda={d.clientesConSaldo === 1 ? "cliente con saldo" : "clientes con saldo"}
+            href="/admin/clientes?estado=deben"
+            abre="Ver quiénes te deben"
           />
           <Cifra
             nombre="En mora"
@@ -176,11 +203,15 @@ async function Cartera({ trabajadores }: { trabajadores: ReactNode }) {
                 : "todos al día"
             }
             tono={d.clientesEnMora > 0 ? "mora" : undefined}
+            href="/admin/clientes?estado=mora"
+            abre="Ver los clientes en mora"
           />
           <Cifra
             nombre="Préstamos"
             valor={String(d.prestamosActivos)}
             ayuda={d.prestamosActivos === 1 ? "activo" : "activos"}
+            href="/admin/clientes?estado=activos"
+            abre="Ver los clientes con préstamo"
           />
         </dl>
       </section>

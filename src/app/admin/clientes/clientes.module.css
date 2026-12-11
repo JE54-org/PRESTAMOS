@@ -31,6 +31,51 @@
   max-width: 480px;
 }
 
+/* Filtro por estado (T-20): dos por fila en celular, los cuatro en una fila desde 520 px. */
+.estados {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  max-width: 640px;
+}
+
+.segmentosEstado {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 520px) {
+  .segmentosEstado {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.persona > .saldo {
+  margin-top: 4px;
+  color: var(--tinta);
+}
+
+.persona > .mora {
+  color: var(--error-tinta);
+  font-weight: 600;
+}
+
+.accionesFila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Con tres pestañas a 360 px, "De trabajadores" y su cuenta bajan de línea dentro de su botón. */
+.vistas label {
+  flex-wrap: wrap;
+  gap: 2px 0;
+  padding: 4px 6px;
+  text-align: center;
+  line-height: 1.2;
+}
+
 .cuentaVista {
   margin-left: 6px;
   padding: 0 8px;
