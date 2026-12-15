@@ -6,6 +6,8 @@ import { connection } from "next/server";
 import { cache } from "react";
 import type { Abono } from "@/lib/cartera";
 import { carteraTrabajador, type CarteraTrabajador } from "@/lib/cartera-trabajador";
+import type { CicloCierre } from "@/lib/cierres";
+import type { DatosTrabajador } from "@/lib/cuentas-trabajador";
 import { fechaEnColombia, type Cuota, type Frecuencia } from "@/lib/prestamo";
 import type { SolicitudNueva } from "@/lib/solicitud";
 import { leerTodas } from "./caja";
@@ -186,3 +188,63 @@ export async function crearSolicitud(s: SolicitudNueva): Promise<ResultadoSolici
   }
   return { ok: true };
 }
+
+interface FilaCuentas {
+  inicio_caja: string | null;
+  ciclos: {
+    prestamo_id: string;
+    estado: CicloCierre["estado"];
+    ciclo: Monto;
+    total: Monto;
+    abonado: Monto;
+    entregado: Monto | null;
+    en_caja: boolean;
+    abonado_en_caja: Monto;
+    interes_trabajador: Monto;
+    desembolso: string | null;
+  }[];
+  abonos: { prestamo_id: string; ciclo: Monto; valor: Monto; fecha: string }[];
+  pagos: { valor: Monto; fecha: string }[];
+}
+
+/**
+ * Lo del trabajador para su ganancia y sus cierres (T-22): sus ciclos, los abonos de sus préstamos,
+ * los pagos que le hicieron y el día en que abrió la caja. Lo da la función de la base
+ * `cuentas_del_trabajador` (solo lo suyo; sin la caja del dueño). Una vez por petición.
+ */
+export const leerCuentasDelTrabajador = cache(
+  async (): Promise<{ hoy: string; datos: DatosTrabajador }> => {
+    await requerirTrabajador();
+    const supabase = await supabaseConSesion();
+    const { data, error } = await supabase.rpc("cuentas_del_trabajador");
+    if (error) throw new Error("No se pudieron leer tus cuentas", { cause: error });
+    if (!data) throw new Error("La base no reconoce al trabajador de la sesión");
+    const f = data as FilaCuentas;
+    await connection();
+    return {
+      hoy: fechaEnColombia(new Date()),
+      datos: {
+        inicioCaja: f.inicio_caja ?? null,
+        ciclos: f.ciclos.map((c) => ({
+          prestamoId: c.prestamo_id,
+          estado: c.estado,
+          ciclo: Number(c.ciclo),
+          total: Number(c.total),
+          abonado: Number(c.abonado),
+          entregado: c.entregado === null ? null : Number(c.entregado),
+          enCaja: c.en_caja === true,
+          abonadoEnCaja: Number(c.abonado_en_caja),
+          interesTrabajador: Number(c.interes_trabajador),
+          desembolso: c.desembolso ?? null,
+        })),
+        abonos: f.abonos.map((a) => ({
+          prestamoId: a.prestamo_id,
+          ciclo: Number(a.ciclo),
+          valor: Number(a.valor),
+          fecha: a.fecha,
+        })),
+        pagos: f.pagos.map((g) => ({ valor: Number(g.valor), fecha: g.fecha })),
+      },
+    };
+  },
+);

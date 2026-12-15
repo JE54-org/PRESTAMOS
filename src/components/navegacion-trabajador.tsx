@@ -27,6 +27,17 @@ const SECCIONES = [
     ),
   },
   {
+    ruta: "/trabajador/ganancia",
+    nombre: "Mi ganancia",
+    icono: (
+      <>
+        <rect x="3" y="6" width="18" height="12" rx="2.5" />
+        <circle cx="12" cy="12" r="2.6" />
+        <path d="M6.5 9.5v5M17.5 9.5v5" />
+      </>
+    ),
+  },
+  {
     ruta: "/trabajador/simulador",
     nombre: "Simulador",
     icono: (

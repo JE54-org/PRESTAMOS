@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-11 (tras T-17, T-18, T-14a, T-07c, T-19, T-20 y T-21). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-11 (tras T-17, T-18, T-14a, T-07c, T-19, T-20, T-21 y T-22). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -23,6 +23,7 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-19/caja-ordenada` | Sobre T-07c: caja más clara | No |
 | `T-20/panel-filtros` | Sobre T-19: cifras del panel que llevan a la lista de clientes filtrada | No |
 | `T-21/ganancia-trabajadores` | Sobre T-20: ganancia de cada trabajador y pago solo de préstamos cerrados | No |
+| `T-22/ganancia-del-trabajador` | Sobre T-21: "Mi ganancia" y cierres en el área del trabajador | No |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía).
 
@@ -40,6 +41,13 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 ### T-20 · Panel con cifras que llevan a su lista (R-09, R-01, R-04) — Hecha (2026-12-11); cierre corto
 - Las cifras de "Quién te debe" abren `/admin/clientes?estado=deben|mora|activos`; las de "Tu dinero", la caja. La lista suma la pestaña "Todos", filtros por estado, saldo y mora de cada cliente y botón Abonar.
 - Lógica en `src/lib/estado-clientes.ts` (mismas reglas que `resumenPanel`, con prueba de paridad). `leerPrestamosActivos` (`src/lib/servidor/panel.ts`, con `cache`) lo comparten el panel, el contador del menú y la lista.
+
+### T-22 · "Mi ganancia" del trabajador (R-15, R-16, R-18) — Hecha (2026-12-11)
+- Base: migración `20261211140000_cuentas_del_trabajador.sql` (vuelta atrás en `supabase/rollback/`; probada subir → bajar → subir). `cuentas_del_trabajador()` devuelve en jsonb, solo del trabajador de la sesión: sus ciclos (sin anulados), sus abonos, sus pagos y la fecha de apertura de la caja; null para quien no es trabajador activo.
+- Lógica: `src/lib/cuentas-trabajador.ts` (`cuentasTrabajador`, `calculadoraDelTrabajador`) reutiliza `resumenTrabajadores`, `deudasConTrabajadores` y los cierres del dueño, así que cuadra con lo que el dueño ve. Lectura en `leerCuentasDelTrabajador` (`src/lib/servidor/area-trabajador.ts`).
+- Pantalla `/trabajador/ganancia` con su botón "Mi ganancia" en el menú (4 botones; caben a 360 px).
+- **La batería pgTAP completa tiene 5 fallas de conteo (`caja`, `esquema`, `integridad_y_roles`) solo por los datos de prueba agregados a mano** (2 préstamos, 1 cliente, 6 cuotas y el ingreso de 500.000). Con `npm run db:reiniciar` vuelven a pasar, pero se borran esos datos.
+- Siguiente: T-08 (despliegue).
 
 ### T-21 · Ganancia de cada trabajador; se le paga solo lo de préstamos cerrados (R-15, R-18) — Hecha (2026-12-11)
 - Regla nueva (cambia T-17): la deuda con el trabajador es su parte de lo cobrado en caja en ciclos **cerrados** (préstamo pagado o ciclo renovado) − lo pagado; lo de ciclos abiertos queda `guardadoTrabajadores`. `cicloCerrado` en `src/lib/caja.ts`; en `src/lib/cierres.ts` la deuda nace el día del cierre del ciclo (`debido` por periodo).
