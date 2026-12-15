@@ -141,6 +141,7 @@ describe("R-06: formulario", () => {
     cliente: { nombre: "Ana", cedula: "1", barrio: "Centro" },
     trabajador: { id: TRABAJADOR, nombre: "Luis", activo: true },
     saldo: 170_000,
+    interesTrabajadorPendiente: 10_000,
     meses: 2,
     frecuencia: "quincenal",
     tasa: 2050,

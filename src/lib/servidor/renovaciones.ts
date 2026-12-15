@@ -4,6 +4,7 @@ import "server-only";
 import { connection } from "next/server";
 import { estadoPrestamo } from "@/lib/cartera";
 import { fechaEnColombia, type Frecuencia } from "@/lib/prestamo";
+import { interesTrabajadorPendiente } from "@/lib/reparto";
 import { esIdPrestamo, type PrestamoParaRenovar, type RenovacionNueva } from "@/lib/renovacion";
 import { falloDeEscritura } from "./errores";
 import { requerirAdministrador } from "./sesion";
@@ -20,6 +21,9 @@ interface FilaPrestamo {
   frecuencia: Frecuencia;
   tasa: number;
   tasa_dueno: number | null;
+  interes: Monto;
+  interes_dueno: Monto;
+  interes_trabajador_arrastrado: Monto;
   desembolso: string;
   cliente: { nombre: string; cedula: string; barrio: string } | null;
   trabajador: { id: string; nombre: string; activo: boolean } | null;
@@ -38,7 +42,16 @@ export function aPrestamoParaRenovar(f: FilaPrestamo): PrestamoParaRenovar {
   const abonos = f.abonos
     .filter((a) => Number(a.ciclo) === ciclo)
     .map((a) => ({ valor: Number(a.valor), fecha: a.fecha }));
-  const { saldo } = estadoPrestamo(cuotas, abonos, "9999-12-31");
+  const { saldo, total, pagado } = estadoPrestamo(cuotas, abonos, "9999-12-31");
+  // Lo del trabajador que el cliente no ha pagado: pasa al ciclo nuevo (T-24; la base lo recalcula).
+  const pendienteTrabajador =
+    f.trabajador === null
+      ? 0
+      : interesTrabajadorPendiente(
+          pagado,
+          total,
+          Number(f.interes) - Number(f.interes_dueno) + Number(f.interes_trabajador_arrastrado),
+        );
 
   // La renovación vigente es el último evento 'renovacion' de este ciclo (como en la base). Se
   // deshace solo si guardó el ciclo anterior y todavía no tiene abonos.
@@ -60,6 +73,7 @@ export function aPrestamoParaRenovar(f: FilaPrestamo): PrestamoParaRenovar {
     cliente: f.cliente,
     trabajador: f.trabajador,
     saldo,
+    interesTrabajadorPendiente: pendienteTrabajador,
     meses: Number(f.meses),
     frecuencia: f.frecuencia,
     tasa: Number(f.tasa),
@@ -82,7 +96,7 @@ export async function leerPrestamoParaRenovar(
   const { data, error } = await supabase
     .from("prestamos")
     .select(
-      "id, ciclo, estado, meses, frecuencia, tasa, tasa_dueno, desembolso, cliente:clientes(nombre, cedula, barrio), trabajador:trabajadores(id, nombre, activo), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha), eventos(id, tipo, datos)",
+      "id, ciclo, estado, meses, frecuencia, tasa, tasa_dueno, interes, interes_dueno, interes_trabajador_arrastrado, desembolso, cliente:clientes(nombre, cedula, barrio), trabajador:trabajadores(id, nombre, activo), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha), eventos(id, tipo, datos)",
     )
     .eq("id", id)
     .eq("estado", "activo")

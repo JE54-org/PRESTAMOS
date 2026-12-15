@@ -49,3 +49,17 @@ export function parteDelDueno(abonado: number, total: number, interesTrabajador:
   // BigInt: abonado × total puede pasar de 2^53 en préstamos grandes.
   return Number((BigInt(abonado) * BigInt(total - interesTrabajador)) / BigInt(total));
 }
+
+/**
+ * El interés del trabajador que el cliente todavía no ha pagado en un ciclo: su interés menos su
+ * parte de lo abonado (la que no es del dueño, con `parteDelDueno`). Al renovar, esto pasa al ciclo
+ * nuevo como interés del trabajador (T-24, decisión del responsable del 2026-12-15); la base hace
+ * la misma cuenta en `renovar_prestamo`. Con el ciclo pagado completo da 0.
+ */
+export function interesTrabajadorPendiente(
+  abonado: number,
+  total: number,
+  interesTrabajador: number,
+): number {
+  return interesTrabajador - (abonado - parteDelDueno(abonado, total, interesTrabajador));
+}

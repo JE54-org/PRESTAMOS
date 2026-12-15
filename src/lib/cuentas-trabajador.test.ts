@@ -175,3 +175,97 @@ describe("T-23 · R-18: cuentas del trabajador con un préstamo renovado de ante
     expect(mes).toMatchObject({ parteTrabajador: 5_833, pagado: 4_000, deudaAlCierre: 1_833 });
   });
 });
+
+describe("T-24 · R-15: cuentas del trabajador tras renovar con su interés sin pagar", () => {
+  // 300.000 al 20 % (dueño 10 %): 360.000, 30.000 suyos. Pagó 180.000 el 5/12 (15.000 suyos) y se
+  // renueva el 10/12 con 120.000: el ciclo nuevo trae sus 30.000 + 15.000 arrastrados = 45.000.
+  const RENOVADO: DatosTrabajador = {
+    inicioCaja: "2026-12-01",
+    ciclos: [
+      {
+        ...ciclo("R", 180_000, "activo"),
+        total: 360_000,
+        entregado: 300_000,
+        interesTrabajador: 30_000,
+      },
+      {
+        ...ciclo("R", 0, "activo"),
+        ciclo: 2,
+        total: 360_000,
+        entregado: 120_000,
+        interesTrabajador: 45_000,
+        desembolso: "2026-12-10",
+      },
+    ],
+    abonos: [{ prestamoId: "R", ciclo: 1, valor: 180_000, fecha: "2026-12-05" }],
+    pagos: [],
+  };
+
+  it("T-24: ya ganó 15.000 y le faltan 45.000 (60.000 en total)", () => {
+    expect(cuentasTrabajador(RENOVADO)).toMatchObject({
+      porGanar: 45_000,
+      yaGano: 15_000,
+      deuda: 15_000,
+      prestamosActivos: 1,
+    });
+  });
+});
+
+// Probador T-24: el trabajador ve lo mismo que el dueño tras abonar al ciclo renovado.
+describe("T-24 · R-16: cuentas del trabajador al abonar el ciclo renovado (probador T-24)", () => {
+  const DATOS_ABONADO: DatosTrabajador = {
+    inicioCaja: "2026-12-01",
+    ciclos: [
+      {
+        ...ciclo("R", 180_000, "activo"),
+        total: 360_000,
+        entregado: 300_000,
+        interesTrabajador: 30_000,
+      },
+      {
+        ...ciclo("R", 180_000, "activo"),
+        ciclo: 2,
+        total: 360_000,
+        entregado: 120_000,
+        interesTrabajador: 45_000,
+        desembolso: "2026-12-10",
+      },
+    ],
+    abonos: [
+      { prestamoId: "R", ciclo: 1, valor: 180_000, fecha: "2026-12-05" },
+      { prestamoId: "R", ciclo: 2, valor: 180_000, fecha: "2026-12-12" },
+    ],
+    pagos: [{ valor: 10_000, fecha: "2026-12-13" }],
+  };
+
+  it("T-24: ya ganó 15.000 + 22.500, le faltan 22.500 y se le deben 37.500 − 10.000", () => {
+    expect(cuentasTrabajador(DATOS_ABONADO)).toMatchObject({
+      porGanar: 22_500,
+      yaGano: 37_500,
+      pagado: 10_000,
+      deuda: 27_500,
+      prestamosActivos: 1,
+    });
+  });
+
+  it("T-24: es lo mismo que ve el dueño en la caja y en sus cierres", () => {
+    const ciclos = DATOS_ABONADO.ciclos.map((c) => ({ ...c, trabajadorId: "t1" }));
+    const pagos = DATOS_ABONADO.pagos.map((p) => ({ ...p, trabajadorId: "t1" }));
+    const r = cuentasTrabajador(DATOS_ABONADO);
+    const delDueno = resumenTrabajadores(ciclos).get("t1");
+    expect(r.yaGano).toBe(delDueno?.gananciaTrabajadorCobrada);
+    expect(r.porGanar).toBe(delDueno?.gananciaTrabajadorPorCobrar);
+    expect(r.deuda).toBe(deudasConTrabajadores(ciclos, pagos).get("t1"));
+    const cierre = calculadoraDeCierres({
+      inicioCaja: DATOS_ABONADO.inicioCaja,
+      ciclos: ciclos.map((c) => ({ ...c, abonado: 0, abonadoEnCaja: 0 })),
+      abonos: DATOS_ABONADO.abonos,
+      movimientos: [],
+      pagos,
+    })(periodoDe("mes", "2026-12-01"));
+    expect(cierre.trabajadores[0]).toMatchObject({
+      deudaAlCierre: 27_500,
+      parteTrabajador: 37_500,
+    });
+  });
+});

@@ -37,6 +37,7 @@ const DEL_DUENO: PrestamoParaRenovar = {
   cliente: { nombre: "Ana", cedula: "1", barrio: "Centro" },
   trabajador: null,
   saldo: 170_000,
+  interesTrabajadorPendiente: 0,
   meses: 1,
   frecuencia: "semanal",
   tasa: 1000,

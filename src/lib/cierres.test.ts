@@ -1276,3 +1276,62 @@ describe("R-18: lo cobrado hasta la fecha en los cierres, casos combinados (prob
     });
   });
 });
+
+// Probador T-24: abonos después de renovar con el interés del trabajador arrastrado.
+describe("R-18: cierres tras renovar con interés del trabajador arrastrado (probador T-24)", () => {
+  // 300.000 al 20 % (dueño 10 %): 360.000, 30.000 de T1. Pagó 180.000 el 5/12 (15.000 suyos) y
+  // renovó el 10/12 con 120.000: el ciclo 2 trae 30.000 + 15.000 arrastrados = 45.000. Abona
+  // 180.000 el 12/12 (22.500 suyos) y 180.000 el 20/12 (otros 22.500).
+  const datos: DatosCierre = {
+    inicioCaja: "2026-12-01",
+    ciclos: [
+      ciclo("R", 360_000, 300_000, "2026-12-01", true, {
+        estado: "pagado",
+        trabajadorId: T1,
+        interesTrabajador: 30_000,
+      }),
+      ciclo("R", 360_000, 120_000, "2026-12-10", true, {
+        estado: "pagado",
+        ciclo: 2,
+        trabajadorId: T1,
+        interesTrabajador: 45_000,
+      }),
+    ],
+    abonos: [
+      abono("R", 180_000, "2026-12-05"),
+      abono("R", 180_000, "2026-12-12", 2),
+      abono("R", 180_000, "2026-12-20", 2),
+    ],
+    movimientos: [{ tipo: "ingreso", valor: 500_000, fecha: "2026-12-01" }],
+    pagos: [],
+  };
+
+  it("T-24 · R-18: la deuda con el trabajador sube con su parte de 45.000/360.000 desde cada abono", () => {
+    const cierre = calculadoraDeCierres(datos);
+    const dia = (d: string) => cierre({ tipo: "semana", desde: d, hasta: d }).deudaAlCierre;
+    expect(dia("2026-12-04")).toBe(0);
+    expect(dia("2026-12-05")).toBe(15_000);
+    expect(dia("2026-12-10")).toBe(15_000); // renovar no le debe nada nuevo
+    expect(dia("2026-12-11")).toBe(15_000);
+    expect(dia("2026-12-12")).toBe(37_500);
+    expect(dia("2026-12-20")).toBe(60_000);
+    const q1 = cierre(periodoDe("quincena", "2026-12-01"));
+    const q2 = cierre(periodoDe("quincena", "2026-12-16"));
+    expect(q1.trabajadores[0]).toMatchObject({ parteTrabajador: 37_500, deudaAlCierre: 37_500 });
+    expect(q2.trabajadores[0]).toMatchObject({ parteTrabajador: 22_500, deudaAlCierre: 60_000 });
+    // El dueño gana sus 30.000 de cada ciclo: 540.000 cobrados − 420.000 de capital − 60.000.
+    expect(q1.gananciaDueno + q2.gananciaDueno).toBe(540_000 - 420_000 - 60_000);
+  });
+
+  it("T-24 · R-18: los cierres cuadran con la caja del dueño", () => {
+    const q2 = calculadoraDeCierres(datos)(periodoDe("quincena", "2026-12-16"));
+    const ciclos: CicloCaja[] = [
+      { ...datos.ciclos[0], abonado: 180_000, abonadoEnCaja: 180_000 },
+      { ...datos.ciclos[1], abonado: 360_000, abonadoEnCaja: 360_000 },
+    ];
+    const r = resumenCaja(ciclos, datos.movimientos);
+    expect(r.deudaTrabajadores).toBe(q2.deudaAlCierre);
+    expect(r.efectivo).toBe(q2.cajaAlCierre);
+    expect(deudasConTrabajadores(ciclos, []).get(T1)).toBe(60_000);
+  });
+});

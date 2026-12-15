@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-15 (tras T-23, pago a los trabajadores por lo cobrado). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-15 (tras T-24, interés del trabajador al renovar). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -26,6 +26,7 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-22/ganancia-del-trabajador` | Sobre T-21: "Mi ganancia" y cierres en el área del trabajador | Sí (desde 2026-12-15) |
 | `T-04/renovacion` | Sobre T-22: renovar y deshacer una renovación | No |
 | `T-23/pago-lo-cobrado` | Sobre T-04: al trabajador se le paga su parte de lo cobrado hasta la fecha (cambia T-21) | No |
+| `T-24/interes-trabajador-al-renovar` | Sobre T-23: al renovar, el interés del trabajador que el cliente no había pagado sigue siendo suyo en el ciclo nuevo | No |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía; T-15 a T-22 se subieron el 2026-12-15).
 
@@ -34,6 +35,14 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 **Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
 ## 2. Qué se hizo
+
+### T-24 · Interés del trabajador al renovar (R-06, R-15) — Hecha en local (2026-12-15), cerrada con los 4 agentes y con commit
+- Decisión del responsable del 2026-12-15: al renovar el préstamo de un trabajador, su interés que el cliente no había pagado pasa al ciclo nuevo como suyo y se le paga a medida que el cliente pague. Ejemplo: 300.000 al 20 %/10 %, pagó 180.000 (15.000 del trabajador), renueva con 120.000 → ciclo nuevo con 30.000 del dueño y 30.000 + 15.000 = 45.000 del trabajador.
+- Base: migración `20261215140000_interes_trabajador_arrastrado.sql` (vuelta atrás en `supabase/rollback/`, probada subir → bajar → subir comparando el esquema). Columna `prestamos.interes_trabajador_arrastrado` (0 por defecto y siempre 0 sin trabajador). **El interés del trabajador del ciclo vigente es `interes − interes_dueno + interes_trabajador_arrastrado`**: lo usan `ciclos_caja`, `renovar_prestamo`, `src/lib/servidor/area-trabajador.ts` y `src/lib/servidor/renovaciones.ts`. Si algo nuevo necesita ese interés, que lea la vista o use esa suma.
+- `renovar_prestamo` (misma firma y mismo retorno) calcula lo arrastrado con el reparto de R-15 y lo guarda en el préstamo y en el evento (`interes_trabajador` con el arrastre, `interes_trabajador_arrastrado`, y `anterior.interes_trabajador_arrastrado`). `anular_renovacion` lo devuelve (0 si la renovación es de antes de T-24).
+- App: `interesTrabajadorPendiente` en `src/lib/reparto.ts`; `PrestamoParaRenovar.interesTrabajadorPendiente`; la pantalla de renovar muestra el reparto con el arrastre y la frase "Incluye X del interés de <trabajador> que el cliente no ha pagado…". Caja, cierres y "Mi ganancia" no cambiaron: leen la vista.
+- Verificado: `npm test` (1029), lint, formato, tipos y build en verde; pgTAP nueva (22) y de renovación en verde, batería completa solo con las 5 fallas de conteo conocidas; pantalla de renovar en Chromium a 360 y 1366 px sin guardar (préstamo PRUEBA del trabajador: 10.000 pendientes).
+- **No verificado:** guardar una renovación de trabajador desde la pantalla, "Mis clientes" y "Mi ganancia" del trabajador en pantalla, celular real y producción. Las renovaciones hechas antes de esta migración no se recalcularon (en local solo hay datos de prueba).
 
 ### T-23 · Al trabajador se le paga lo cobrado hasta la fecha (R-15, R-18) — Hecha (2026-12-15)
 - Decisión del responsable del 2026-12-15 (en `Docs/decisiones.md`): la deuda con el trabajador es su parte (reparto de `src/lib/reparto.ts`) de cada abono que entró a la caja − lo pagado, aunque el préstamo siga abierto o se haya renovado. Reemplaza la regla de T-21 (solo préstamos cerrados) y vuelve a la de T-17.

@@ -206,7 +206,8 @@ select throws_ok(
   $$select renovar_prestamo('00000000-0000-4000-9000-000000000805', 40000, 1, 'quincenal', 2000,
     1000, 360000, 480000)$$,
   'PR001', null, 'R-15: no se renueva el préstamo de un trabajador inactivo');
--- P4: 360.000 + 40.000 = 400.000 a 1 mes quincenal al 20 % → 480.000; el dueño gana 40.000.
+-- P4: 360.000 + 40.000 = 400.000 a 1 mes quincenal al 20 % → 480.000; el dueño gana 40.000 y el
+-- trabajador 40.000 + los 30.000 de su interés que el cliente no había pagado (T-24).
 select is(
   renovar_prestamo('00000000-0000-4000-9000-000000000804', 40000, 1, 'quincenal', 2000, 1000,
     360000, 480000),
@@ -220,8 +221,8 @@ select results_eq(
 select results_eq(
   $$select ciclo, interes_trabajador from ciclos_caja
     where prestamo_id = '00000000-0000-4000-9000-000000000804' order by ciclo$$,
-  $$values (1, 30000::bigint), (2, 40000::bigint)$$,
-  'R-15: cada ciclo conserva el interés de su trabajador');
+  $$values (1, 30000::bigint), (2, 70000::bigint)$$,
+  'R-15: cada ciclo conserva el interés de su trabajador (T-24: el ciclo 2 trae los 30.000 sin pagar)');
 select results_eq(
   $$select vence from cuotas
     where prestamo_id = '00000000-0000-4000-9000-000000000804' and ciclo = 2 order by numero$$,

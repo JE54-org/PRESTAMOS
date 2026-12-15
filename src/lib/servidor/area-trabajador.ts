@@ -21,6 +21,7 @@ interface FilaPrestamo {
   ciclo: number;
   interes: Monto;
   interes_dueno: Monto;
+  interes_trabajador_arrastrado: Monto;
   cliente: { nombre: string; telefono: string; barrio: string } | null;
   cuotas: { ciclo: number; numero: number; vence: string; valor: Monto }[];
   abonos: { ciclo: number; valor: Monto; fecha: string }[];
@@ -39,7 +40,7 @@ export const leerCarteraDelTrabajador = cache(
         supabase
           .from("prestamos")
           .select(
-            "id, ciclo, interes, interes_dueno, cliente:clientes(nombre, telefono, barrio), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha)",
+            "id, ciclo, interes, interes_dueno, interes_trabajador_arrastrado, cliente:clientes(nombre, telefono, barrio), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha)",
             { count: "exact" },
           )
           .eq("estado", "activo")
@@ -68,7 +69,9 @@ export const leerCarteraDelTrabajador = cache(
         {
           id: f.id,
           cliente: f.cliente,
-          interesTrabajador: Number(f.interes) - Number(f.interes_dueno),
+          // Con lo que pasó de su interés sin pagar al renovar (T-24), como en ciclos_caja.
+          interesTrabajador:
+            Number(f.interes) - Number(f.interes_dueno) + Number(f.interes_trabajador_arrastrado),
           cuotas,
           abonos,
         },

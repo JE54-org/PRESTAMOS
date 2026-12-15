@@ -909,6 +909,77 @@ describe("R-15: resumenTrabajadores", () => {
     expect(r.get("t1")?.gananciaTrabajador).toBe(30_000);
   });
 
+  it("T-24 · R-15: al renovar, su interés sin pagar pasa al ciclo nuevo y el dueño no se lo gana", () => {
+    // Ejemplo del responsable: 300.000 al 20 % (dueño 10 %), total 360.000, 30.000 del trabajador;
+    // pagó 180.000 (15.000 suyos) y renueva con 120.000: 300.000 → 360.000, con 30.000 del
+    // trabajador + 15.000 arrastrados = 45.000 (así lo da la vista ciclos_caja).
+    const ciclos: CicloCaja[] = [
+      {
+        ...ciclo("p", 1, 360_000, 180_000, 300_000),
+        trabajadorId: "t1",
+        interesTrabajador: 30_000,
+      },
+      { ...ciclo("p", 2, 360_000, 0, 120_000), trabajadorId: "t1", interesTrabajador: 45_000 },
+    ];
+    const r = resumenTrabajadores(ciclos).get("t1") as ResumenTrabajador;
+    expect(r.gananciaTrabajadorCobrada).toBe(15_000); // ya ganó
+    expect(r.gananciaTrabajadorPorCobrar).toBe(45_000); // le falta
+    expect(r.gananciaTrabajador).toBe(60_000); // sus 30.000 de cada ciclo
+    // El dueño gana sus 30.000 de cada ciclo (60.000), no 75.000: los 15.000 no son suyos.
+    expect(r.gananciaDueno).toBe(60_000);
+    expect(r.gananciaDuenoCobrada).toBe(15_000);
+    expect(deudasConTrabajadores(ciclos, []).get("t1")).toBe(15_000);
+  });
+
+  // Probador T-24: abonos después de renovar con arrastre.
+  it("T-24 · R-15, R-18: abonar al ciclo renovado le da su parte de 45.000/360.000", () => {
+    // Abona 180.000 al ciclo 2: del dueño floor(180.000 × 315.000 / 360.000) = 157.500; del
+    // trabajador 22.500. Se le deben 15.000 del ciclo 1 + 22.500 = 37.500; le faltan 22.500.
+    const ciclos: CicloCaja[] = [
+      {
+        ...ciclo("p", 1, 360_000, 180_000, 300_000),
+        trabajadorId: "t1",
+        interesTrabajador: 30_000,
+      },
+      {
+        ...ciclo("p", 2, 360_000, 180_000, 120_000),
+        trabajadorId: "t1",
+        interesTrabajador: 45_000,
+      },
+    ];
+    const r = resumenTrabajadores(ciclos).get("t1") as ResumenTrabajador;
+    expect(r.gananciaTrabajadorCobrada).toBe(37_500);
+    expect(r.gananciaTrabajadorPorCobrar).toBe(22_500);
+    expect(deudasConTrabajadores(ciclos, []).get("t1")).toBe(37_500);
+    expect(deudasConTrabajadores(ciclos, [{ trabajadorId: "t1", valor: 15_000 }]).get("t1")).toBe(
+      22_500,
+    );
+    const caja = resumenCaja(ciclos, [{ tipo: "ingreso", valor: 500_000 }]);
+    expect(caja.deudaTrabajadores).toBe(37_500);
+    expect(caja.disponible).toBe(caja.efectivo - 37_500);
+  });
+
+  it("T-24 · R-15: pagado el ciclo renovado, cobró justo su interés de los dos ciclos (60.000)", () => {
+    // 15.000 del ciclo 1 + los 45.000 del ciclo 2 (30.000 suyos + 15.000 arrastrados): 60.000, ni
+    // un peso más ni menos que los 30.000 de cada ciclo.
+    const ciclos: CicloCaja[] = [
+      {
+        ...ciclo("p", 1, 360_000, 180_000, 300_000, "pagado"),
+        trabajadorId: "t1",
+        interesTrabajador: 30_000,
+      },
+      {
+        ...ciclo("p", 2, 360_000, 360_000, 120_000, "pagado"),
+        trabajadorId: "t1",
+        interesTrabajador: 45_000,
+      },
+    ];
+    const r = resumenTrabajadores(ciclos).get("t1") as ResumenTrabajador;
+    expect(r.gananciaTrabajadorCobrada).toBe(60_000);
+    expect(r.gananciaTrabajadorPorCobrar).toBe(0);
+    expect(deudasConTrabajadores(ciclos, []).get("t1")).toBe(60_000);
+  });
+
   it("R-15: sin préstamos de trabajadores, el mapa queda vacío", () => {
     expect(resumenTrabajadores([ciclo("mio", 1, 110_000, 0, 100_000)]).size).toBe(0);
   });

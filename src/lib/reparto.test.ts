@@ -1,7 +1,7 @@
 // R-15: reparto de la ganancia entre el dueño y sus trabajadores (T-13).
 import { describe, expect, it } from "vitest";
 import { ErrorPrestamo } from "./prestamo";
-import { interesDelDueno, parteDelDueno } from "./reparto";
+import { interesDelDueno, interesTrabajadorPendiente, parteDelDueno } from "./reparto";
 
 describe("R-15: interesDelDueno", () => {
   it("R-15: 100.000 a 1 mes, el dueño al 10 % → 10.000", () => {
@@ -76,5 +76,34 @@ describe("R-15: parteDelDueno", () => {
     expect(() => parteDelDueno(1.5, 120_000, 10_000)).toThrow(ErrorPrestamo);
     expect(() => parteDelDueno(10, 120_000, 120_000)).toThrow(ErrorPrestamo);
     expect(() => parteDelDueno(10, 120_000, -1)).toThrow(ErrorPrestamo);
+  });
+});
+
+describe("R-15, R-06: interesTrabajadorPendiente (T-24)", () => {
+  // 300.000 al 20 % con el dueño al 10 %: total 360.000, del trabajador 30.000.
+  it("R-15: el ejemplo del responsable: pagó 180.000 → le quedan 15.000 pendientes", () => {
+    expect(interesTrabajadorPendiente(180_000, 360_000, 30_000)).toBe(15_000);
+  });
+
+  it("R-15: sin abonos, todo su interés está pendiente", () => {
+    expect(interesTrabajadorPendiente(0, 360_000, 30_000)).toBe(30_000);
+  });
+
+  it("R-15: pagado completo (o de más) no queda nada pendiente", () => {
+    expect(interesTrabajadorPendiente(360_000, 360_000, 30_000)).toBe(0);
+    expect(interesTrabajadorPendiente(365_000, 360_000, 30_000)).toBe(0);
+  });
+
+  it("R-15: redondea como el reparto (igual que la base): 100.001 abonados → 21.666", () => {
+    // Del dueño floor(100.001 × 330.000 / 360.000) = 91.667; del trabajador 8.334.
+    expect(interesTrabajadorPendiente(100_001, 360_000, 30_000)).toBe(21_666);
+  });
+
+  it("R-15: con un ciclo que ya traía arrastre (45.000 del trabajador) → 32.500", () => {
+    expect(interesTrabajadorPendiente(100_000, 360_000, 45_000)).toBe(32_500);
+  });
+
+  it("R-15: un préstamo del dueño no tiene nada pendiente del trabajador", () => {
+    expect(interesTrabajadorPendiente(50_000, 330_000, 0)).toBe(0);
   });
 });

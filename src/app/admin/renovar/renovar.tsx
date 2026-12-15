@@ -135,6 +135,12 @@ export function Renovar({ prestamo, hoy }: { prestamo: PrestamoParaRenovar; hoy:
   const ayudaEntregado = "El dinero que le das hoy. Se suma a lo que debe.";
   const ayudaTasaDueno = "Lo que te paga el trabajador; el resto del interés es de él.";
   const inactivo = prestamo.trabajador !== null && !prestamo.trabajador.activo;
+  // T-24: el interés del trabajador que el cliente no ha pagado sigue siendo suyo en el préstamo nuevo.
+  const pendienteTrabajador = prestamo.interesTrabajadorPendiente;
+  const textoArrastre =
+    prestamo.trabajador !== null && pendienteTrabajador > 0
+      ? `Incluye ${formatearPesos(pendienteTrabajador)} del interés de ${prestamo.trabajador.nombre} que el cliente no ha pagado: pasa al préstamo nuevo y sigue siendo suyo.`
+      : null;
 
   return (
     <>
@@ -351,10 +357,13 @@ export function Renovar({ prestamo, hoy }: { prestamo: PrestamoParaRenovar; hoy:
                         <small>Tu ganancia · del trabajador</small>
                         <b className="cifra">
                           {formatearPesos(calculo.interesDueno)} ·{" "}
-                          {formatearPesos(calculo.calculo.interes - calculo.interesDueno)}
+                          {formatearPesos(
+                            calculo.calculo.interes - calculo.interesDueno + pendienteTrabajador,
+                          )}
                         </b>
                       </p>
                     )}
+                    {textoArrastre && <p className={estilos.nota}>{textoArrastre}</p>}
                   </>
                 ) : (
                   <p className={campos.ayuda}>
@@ -382,7 +391,7 @@ export function Renovar({ prestamo, hoy }: { prestamo: PrestamoParaRenovar; hoy:
                   <b className="cifra">{formatearPesos(revisado.calculo.total)}</b> en{" "}
                   {textoCuotas(revisado.calculo.numeroCuotas, revisado.datos.frecuencia)}{" "}
                   <b className="cifra">{formatearPesos(revisado.calculo.valorCuota)}</b>, desde el{" "}
-                  {fechaLarga(revisado.cuotas[0].vence)}.
+                  {fechaLarga(revisado.cuotas[0].vence)}.{textoArrastre && ` ${textoArrastre}`}
                 </p>
                 <div className={estilos.botones}>
                   <button type="submit" className="boton" disabled={enviando}>

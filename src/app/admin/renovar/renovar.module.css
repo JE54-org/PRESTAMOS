@@ -103,6 +103,14 @@
   font-size: 1.25rem;
 }
 
+.vistaPrevia p.nota {
+  display: block;
+  flex-basis: 100%;
+  color: var(--tinta-suave);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
 .confirmar {
   margin: 0;
   padding: 14px;

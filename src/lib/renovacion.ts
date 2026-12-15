@@ -7,7 +7,8 @@
  * - Solo se renueva un préstamo activo con saldo; uno pagado es un préstamo nuevo.
  * - Siempre se entrega dinero nuevo (> 0). Capital nuevo = saldo + entregado.
  * - La renovación es de hoy; plazo, frecuencia y tasa se eligen otra vez (se proponen los de ahora).
- * - Un préstamo de un trabajador sigue siendo suyo, con la tasa del cliente y la del dueño.
+ * - Un préstamo de un trabajador sigue siendo suyo, con la tasa del cliente y la del dueño. Su
+ *   interés que el cliente no había pagado pasa al ciclo nuevo como suyo (T-24).
  */
 
 import { MOTIVO_MAXIMO, MOTIVO_MINIMO } from "./abono";
@@ -30,6 +31,11 @@ export interface PrestamoParaRenovar {
   trabajador: { id: string; nombre: string; activo: boolean } | null;
   /** Saldo del ciclo vigente (todo lo que falta pagar). */
   saldo: number;
+  /**
+   * Interés del trabajador que el cliente no ha pagado en el ciclo vigente: al renovar pasa al
+   * préstamo nuevo como suyo (T-24). 0 si el préstamo es del dueño.
+   */
+  interesTrabajadorPendiente: number;
   meses: number;
   frecuencia: Frecuencia;
   /** Tasa del cliente, en centésimas de punto. */

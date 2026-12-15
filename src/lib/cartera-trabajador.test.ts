@@ -74,3 +74,26 @@ describe("R-16: carteraTrabajador", () => {
     expect(c.filas.map((f) => f.cliente.nombre)).toEqual(["Carlos", "Zoila"]);
   });
 });
+
+// Probador T-24: un préstamo renovado con su interés sin pagar arrastrado.
+describe("R-16 · T-24: cartera con un préstamo renovado con arrastre", () => {
+  it("R-15: su ganancia es la del ciclo con el arrastre (45.000) y la cobrada su parte del abono", () => {
+    // Ciclo 2 de 300.000 al 20 % (dueño 10 %): 360.000 en 4 cuotas; 30.000 + 15.000 arrastrados.
+    const p: PrestamoTrabajador = {
+      id: "r",
+      cliente: { nombre: "Ana", telefono: "3000000000", barrio: "Centro" },
+      interesTrabajador: 45_000,
+      cuotas: ["2026-12-17", "2026-12-24", "2026-12-31", "2027-01-07"].map((vence, i) => ({
+        numero: i + 1,
+        vence,
+        valor: 90_000,
+      })),
+      abonos: [{ valor: 180_000, fecha: "2026-12-10" }],
+    };
+    const c = carteraTrabajador([p], HOY);
+    expect(c.ganancia).toBe(45_000);
+    // Del dueño floor(180.000 × 315.000 / 360.000) = 157.500; del trabajador 22.500.
+    expect(c.gananciaCobrada).toBe(22_500);
+    expect(c.porCobrar).toBe(180_000);
+  });
+});

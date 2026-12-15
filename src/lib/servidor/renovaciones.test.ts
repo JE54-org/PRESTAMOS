@@ -33,7 +33,7 @@ function clienteFalso(respuesta: Respuesta) {
 
 const ID = "00000000-0000-4000-9000-000000000801";
 
-const FILA = {
+const FILA: Parameters<typeof aPrestamoParaRenovar>[0] = {
   id: ID,
   ciclo: 2,
   estado: "activo",
@@ -41,6 +41,9 @@ const FILA = {
   frecuencia: "semanal" as const,
   tasa: 1000,
   tasa_dueno: null,
+  interes: "20000",
+  interes_dueno: "20000",
+  interes_trabajador_arrastrado: "0",
   desembolso: "2026-12-10",
   cliente: { nombre: "Ana", cedula: "1", barrio: "Centro" },
   trabajador: null,
@@ -93,6 +96,47 @@ describe("R-06: aPrestamoParaRenovar", () => {
   it("R-06: una renovación sin la copia del ciclo anterior no se ofrece deshacer", () => {
     const p = aPrestamoParaRenovar({ ...FILA, eventos: FILA.eventos.slice(0, 2) });
     expect(p.deshacer).toBeNull();
+  });
+
+  it("R-15: un préstamo del dueño no tiene interés del trabajador pendiente", () => {
+    expect(aPrestamoParaRenovar(FILA).interesTrabajadorPendiente).toBe(0);
+  });
+
+  // T-24, el ejemplo del responsable: 300.000 al 20 % (dueño 10 %), total 360.000, del trabajador
+  // 30.000; pagó 180.000 → le quedan 15.000 que pasan al préstamo nuevo.
+  const DEL_TRABAJADOR: Parameters<typeof aPrestamoParaRenovar>[0] = {
+    ...FILA,
+    ciclo: 1,
+    tasa: 2000,
+    tasa_dueno: 1000,
+    interes: 60000,
+    interes_dueno: "30000",
+    interes_trabajador_arrastrado: "0",
+    trabajador: { id: "00000000-0000-4000-b000-000000000081", nombre: "Luis", activo: true },
+    cuotas: [1, 2, 3, 4].map((numero) => ({
+      ciclo: 1,
+      numero,
+      vence: "2026-12-20",
+      valor: "90000",
+    })),
+    abonos: [{ ciclo: 1, valor: "180000", fecha: "2026-12-01" }],
+    eventos: [],
+  };
+
+  it("R-15 (T-24): calcula el interés del trabajador que pasa al préstamo nuevo", () => {
+    const p = aPrestamoParaRenovar(DEL_TRABAJADOR);
+    expect(p.saldo).toBe(180_000);
+    expect(p.interesTrabajadorPendiente).toBe(15_000);
+  });
+
+  it("R-15 (T-24): cuenta lo que el ciclo ya traía arrastrado", () => {
+    // Ciclo con 45.000 del trabajador (30.000 + 15.000 arrastrados); pagó 100.000 → 32.500.
+    const p = aPrestamoParaRenovar({
+      ...DEL_TRABAJADOR,
+      interes_trabajador_arrastrado: "15000",
+      abonos: [{ ciclo: 1, valor: "100000", fecha: "2026-12-01" }],
+    });
+    expect(p.interesTrabajadorPendiente).toBe(32_500);
   });
 
   it("R-06: un préstamo sin renovar no tiene qué deshacer", () => {
