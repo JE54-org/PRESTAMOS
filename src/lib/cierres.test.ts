@@ -193,7 +193,7 @@ const DATOS: DatosCierre = {
   inicioCaja: "2026-12-01",
   ciclos: [
     ciclo("A", 110_000, 100_000, "2026-12-02", true),
-    // B se paga completo el 15/12: ese día se cierra y su parte es deuda con el trabajador (T-21).
+    // B se paga completo el 15/12; su parte de cada abono se le debe desde el día del abono (T-23).
     ciclo("B", 120_000, 100_000, "2026-12-03", true, {
       trabajadorId: T1,
       interesTrabajador: 10_000,
@@ -255,7 +255,6 @@ describe("R-18: cierre de un periodo con totales conocidos", () => {
         capital: 0,
         gananciaDueno: 0,
         parteTrabajador: 0,
-        debido: 0,
         pagado: 0,
         deudaAlInicio: 0,
         deudaAlCierre: 0,
@@ -263,7 +262,7 @@ describe("R-18: cierre de un periodo con totales conocidos", () => {
     ]);
   });
 
-  it("R-18 · T-21: semana del 7 al 13: con el préstamo abierto, la parte del trabajador todavía no es deuda", () => {
+  it("R-18 · T-23: semana del 7 al 13: con el préstamo abierto, su parte del abono ya es deuda", () => {
     const c = cierre(periodoDe("semana", "2026-12-10"));
     expect(c).toMatchObject({
       cajaAlInicio: 965_000,
@@ -276,7 +275,7 @@ describe("R-18: cierre de un periodo con totales conocidos", () => {
       parteTrabajador: 5_000,
       cajaAlCierre: 1_030_000,
       deudaAlInicio: 0,
-      deudaAlCierre: 0,
+      deudaAlCierre: 5_000,
     });
     expect(c.trabajadores[0]).toMatchObject({
       cobrado: 60_000,
@@ -284,11 +283,11 @@ describe("R-18: cierre de un periodo con totales conocidos", () => {
       gananciaDueno: 5_000,
       parteTrabajador: 5_000,
       pagado: 0,
-      deudaAlCierre: 0,
+      deudaAlCierre: 5_000,
     });
   });
 
-  it("R-18 · T-21: semana del 14 al 20: el préstamo se cierra y se le deben sus 10.000; el pago baja la deuda", () => {
+  it("R-18 · T-23: semana del 14 al 20: se le debían 5.000, suma su parte del abono y el pago baja la deuda", () => {
     const c = cierre(periodoDe("semana", "2026-12-14"));
     expect(c).toMatchObject({
       cajaAlInicio: 1_030_000,
@@ -296,12 +295,13 @@ describe("R-18: cierre de un periodo con totales conocidos", () => {
       parteTrabajador: 5_000,
       pagadoTrabajadores: 5_000,
       cajaAlCierre: 1_085_000,
-      deudaAlInicio: 0,
+      deudaAlInicio: 5_000,
       deudaAlCierre: 5_000,
     });
     expect(c.trabajadores[0]).toMatchObject({
+      parteTrabajador: 5_000,
       pagado: 5_000,
-      deudaAlInicio: 0,
+      deudaAlInicio: 5_000,
       deudaAlCierre: 5_000,
     });
   });
@@ -438,9 +438,8 @@ describe("R-18: renovación y redondeos", () => {
     expect(semanas.map((s) => s.parteTrabajador)).toEqual([3_334, 3_333, 3_333]);
     expect(semanas.reduce((s, c) => s + c.parteTrabajador, 0)).toBe(10_000);
     expect(semanas.reduce((s, c) => s + c.capital, 0)).toBe(100_000);
-    // T-21: se le debe todo el día en que se paga (16/12), no un poco cada semana.
-    expect(semanas.map((s) => s.deudaAlCierre)).toEqual([0, 0, 10_000]);
-    expect(semanas[2].debidoTrabajadores).toBe(10_000);
+    // T-23: se le debe su parte de cada abono desde ese día, aunque el préstamo siga abierto.
+    expect(semanas.map((s) => s.deudaAlCierre)).toEqual([3_334, 6_667, 10_000]);
   });
 });
 
@@ -567,8 +566,8 @@ describe("R-18: invariantes de los cierres", () => {
         expect(c.cajaAlCierre).toBe(
           c.cajaAlInicio + c.ingresos - c.retiros - c.prestado + c.cobrado - c.pagadoTrabajadores,
         );
-        // T-21: la deuda crece con lo que se cierra en el periodo, no con cada abono.
-        expect(c.deudaAlCierre).toBe(c.deudaAlInicio + c.debidoTrabajadores - c.pagadoTrabajadores);
+        // T-23: la deuda crece con su parte de cada abono del periodo y baja con los pagos.
+        expect(c.deudaAlCierre).toBe(c.deudaAlInicio + c.parteTrabajador - c.pagadoTrabajadores);
         expect(c.cobrado).toBe(c.capital + c.gananciaDueno + c.parteTrabajador);
         expect(c.cobrado).toBe(c.dueno.cobrado + c.trabajadores.reduce((s, t) => s + t.cobrado, 0));
         for (const k of Object.keys(suma) as (keyof typeof suma)[]) suma[k] += c[k];
@@ -593,9 +592,7 @@ describe("R-18: invariantes de los cierres", () => {
       expect(ultimo.cajaAlCierre).toBe(r.efectivo);
       expect(ultimo.deudaAlCierre).toBe(r.deudaTrabajadores);
       expect(suma.prestado).toBe(r.prestadoEnCaja);
-      expect(suma.cobrado).toBe(
-        r.cobradoEnCaja + r.deudaTrabajadores + r.guardadoTrabajadores + r.pagadoTrabajadores,
-      );
+      expect(suma.cobrado).toBe(r.cobradoEnCaja + r.deudaTrabajadores + r.pagadoTrabajadores);
 
       // Un mes es la suma de sus días (cualquier corte da lo mismo).
       const mes = cierre(periodoDe("mes", "2026-11-15"));
@@ -710,7 +707,7 @@ describe("R-18: cierres, bordes de la caja y de los trabajadores (probador T-17)
     expect(antes).toMatchObject({ prestado: 0, cobrado: 0, cajaAlCierre: 0, capital: 0 });
   });
 
-  it("R-18 · T-21: préstamo de un trabajador de antes de abrir la caja: solo lo abonado desde la apertura se le debe, al cerrarse", () => {
+  it("R-18 · T-23: préstamo de un trabajador de antes de abrir la caja: solo lo abonado desde la apertura se le debe, aunque siga abierto", () => {
     // 100.000 al 20 %/10 % → 120.000 (10.000 del trabajador). 20.000 antes de abrir y 40.000 después.
     // Parte del dueño acumulada: 18.333 antes y 55.000 al final → 36.667 en caja; del trabajador 3.333.
     const datos: DatosCierre = {
@@ -730,8 +727,8 @@ describe("R-18: cierres, bordes de la caja y de los trabajadores (probador T-17)
       prestado: 0,
       cobrado: 40_000,
       parteTrabajador: 3_333,
-      // Sigue abierto: los 3.333 están guardados, todavía no se le deben.
-      deudaAlCierre: 0,
+      // T-23: sigue abierto, pero los 3.333 ya se le deben.
+      deudaAlCierre: 3_333,
       cajaAlCierre: 540_000,
     });
     expect(c.gananciaDueno + c.capital).toBe(36_667);
@@ -740,10 +737,9 @@ describe("R-18: cierres, bordes de la caja y de los trabajadores (probador T-17)
       datos.movimientos,
     );
     expect(r.deudaTrabajadores).toBe(c.deudaAlCierre);
-    expect(r.guardadoTrabajadores).toBe(3_333);
     expect(r.efectivo).toBe(c.cajaAlCierre);
     expect(r.cobradoEnCaja).toBe(36_667);
-    // Si se cierra (pagado el 3/12), se le deben esos 3.333 desde ese día.
+    // Que el préstamo quede pagado no cambia la deuda.
     const pagado = { ...datos, ciclos: [{ ...datos.ciclos[0], estado: "pagado" as const }] };
     expect(cierreDe(pagado, periodoDe("mes", "2026-12-01")).deudaAlCierre).toBe(3_333);
   });
@@ -840,8 +836,8 @@ describe("R-18: cierres, bordes de la caja y de los trabajadores (probador T-17)
       deudaAlInicio: 0,
       deudaAlCierre: -1_000,
     });
-    // T-21: el préstamo de T1 todavía no se cierra esa semana (se paga el 15/12): no se le debe nada.
-    expect(c.deudaAlCierre).toBe(0 - 1_000);
+    // T-23: a T1 se le deben 5.000 del abono del 8/12, aunque su préstamo sigue abierto.
+    expect(c.deudaAlCierre).toBe(5_000 - 1_000);
   });
 
   it("R-18: el préstamo anulado de un trabajador no lo hace aparecer ni crea deuda", () => {
@@ -861,7 +857,7 @@ describe("R-18: cierres, bordes de la caja y de los trabajadores (probador T-17)
       periodoDe("semana", "2026-12-10"),
     );
     expect(c.trabajadores.map((t) => t.trabajadorId)).toEqual([T1]);
-    expect(c.deudaAlCierre).toBe(0); // T-21: el de T1 aún no se cierra esa semana
+    expect(c.deudaAlCierre).toBe(5_000); // T-23: su parte del abono de B del 8/12
     expect(c.cajaAlCierre).toBe(1_030_000);
   });
 
@@ -890,11 +886,14 @@ describe("R-18: cierres, bordes de la caja y de los trabajadores (probador T-17)
     const cierre = calculadoraDeCierres(datos);
     const q1 = cierre(periodoDe("quincena", "2026-12-01"));
     const q2 = cierre(periodoDe("quincena", "2026-12-16"));
-    // T-21: el ciclo 1 se cierra el día en que sale el dinero del ciclo 2: desde ahí se le deben sus 5.000.
-    expect(q1.trabajadores[0].debido).toBe(5_000);
+    // T-23: su parte del ciclo 1 se le debe desde el día del abono (5/12), no desde la renovación.
+    expect(q1.trabajadores[0]).toMatchObject({ parteTrabajador: 5_000, deudaAlCierre: 5_000 });
     const dia = (d: string) => cierre({ tipo: "semana", desde: d, hasta: d }).deudaAlCierre;
-    expect(dia("2026-12-09")).toBe(0);
+    expect(dia("2026-12-04")).toBe(0);
+    expect(dia("2026-12-05")).toBe(5_000);
+    expect(dia("2026-12-09")).toBe(5_000);
     expect(dia("2026-12-10")).toBe(5_000);
+    expect(dia("2026-12-19")).toBe(5_000);
     expect(dia("2026-12-20")).toBe(15_000);
     expect(q1).toMatchObject({
       prestado: 140_000,
@@ -1063,7 +1062,8 @@ describe("R-18: invariantes con renovaciones, varios trabajadores, anulados y bi
             c.cajaAlInicio + c.ingresos - c.retiros - c.prestado + c.cobrado - c.pagadoTrabajadores,
           );
           for (const t of c.trabajadores) {
-            expect(t.deudaAlCierre).toBe(t.deudaAlInicio + t.debido - t.pagado);
+            // T-23: deuda al inicio + su parte de lo cobrado − lo pagado = deuda al cierre.
+            expect(t.deudaAlCierre).toBe(t.deudaAlInicio + t.parteTrabajador - t.pagado);
             expect(t.cobrado).toBe(t.capital + t.gananciaDueno + t.parteTrabajador);
           }
           expect(c.dueno.parteTrabajador).toBe(0);
@@ -1137,7 +1137,7 @@ describe("R-18: redondeo del capital que vuelve en cada cierre (probador T-17, 2
       capital: 5_833,
       gananciaDueno: 583,
       parteTrabajador: 584,
-      deudaAlCierre: 0, // T-21: W sigue abierto
+      deudaAlCierre: 584, // T-23: W sigue abierto, pero su parte del abono ya se le debe
     });
     const s2 = cierre(periodoDe("semana", "2027-01-11"));
     expect(s2.dueno).toMatchObject({ cobrado: 6_000, capital: 5_454, gananciaDueno: 546 });
@@ -1165,5 +1165,114 @@ describe("R-18: redondeo del capital que vuelve en cada cierre (probador T-17, 2
     expect(caja.capitalEnCalle).toBe(200_000 - mes.capital);
     expect(mes.cajaAlCierre).toBe(caja.efectivo);
     expect(mes.deudaAlCierre).toBe(caja.deudaTrabajadores);
+  });
+});
+
+// Probador T-23: la deuda es su parte de lo cobrado hasta ese día, con renovaciones de antes de abrir
+// la caja, varios trabajadores y abonos anulados después de pagarle.
+describe("R-18: lo cobrado hasta la fecha en los cierres, casos combinados (probador T-23)", () => {
+  const deT = (trabajadorId: string) => ({ trabajadorId, interesTrabajador: 10_000 });
+  // Todos: 100.000 al 20 %/10 % → 120.000 (10.000 del trabajador). La caja abre el 1/12.
+  const DATOS_T23: DatosCierre = {
+    inicioCaja: "2026-12-01",
+    ciclos: [
+      // R (t1): de antes de abrir; renovado el 10/12 con 40.000 nuevos.
+      ciclo("R", 120_000, 100_000, "2026-11-01", false, deT("t1")),
+      ciclo("R", 120_000, 40_000, "2026-12-10", true, { ...deT("t1"), ciclo: 2 }),
+      // S (t2): abierto.
+      ciclo("S", 120_000, 100_000, "2026-12-02", true, deT("t2")),
+      // U (t3): su abono se anuló después de pagarle 2.000.
+      ciclo("U", 120_000, 100_000, "2026-12-02", true, deT("t3")),
+    ],
+    abonos: [
+      abono("R", 20_000, "2026-11-20"),
+      abono("R", 40_000, "2026-12-03"),
+      abono("R", 30_000, "2026-12-12", 2),
+      abono("S", 60_000, "2026-12-06"),
+    ],
+    movimientos: [{ tipo: "ingreso", valor: 500_000, fecha: "2026-12-01" }],
+    pagos: [
+      { trabajadorId: "t3", valor: 2_000, fecha: "2026-12-05" },
+      { trabajadorId: "t1", valor: 4_000, fecha: "2026-12-11" },
+    ],
+  };
+  const cierre = calculadoraDeCierres(DATOS_T23);
+  const deudaDe = (t: string, d: string) =>
+    cierre({ tipo: "semana", desde: d, hasta: d }).trabajadores.find((x) => x.trabajadorId === t)
+      ?.deudaAlCierre;
+
+  it("T-23 · R-18: renovado de antes de abrir: se le debe desde cada abono en caja; renovar no cambia la deuda", () => {
+    expect(deudaDe("t1", "2026-12-02")).toBe(0); // el abono del 20/11 fue antes de abrir
+    expect(deudaDe("t1", "2026-12-03")).toBe(3_333);
+    expect(deudaDe("t1", "2026-12-09")).toBe(3_333);
+    expect(deudaDe("t1", "2026-12-10")).toBe(3_333); // día de la renovación
+    expect(deudaDe("t1", "2026-12-11")).toBe(3_333 - 4_000);
+    expect(deudaDe("t1", "2026-12-12")).toBe(3_333 + 2_500 - 4_000);
+  });
+
+  it("T-23 · R-18: varios trabajadores: cada uno con su deuda desde el día de su abono o su pago", () => {
+    expect(deudaDe("t2", "2026-12-05")).toBe(0);
+    expect(deudaDe("t2", "2026-12-06")).toBe(5_000); // S sigue abierto
+    expect(deudaDe("t3", "2026-12-04")).toBe(0);
+    expect(deudaDe("t3", "2026-12-05")).toBe(-2_000); // adelanto
+    const mes = cierre(periodoDe("mes", "2026-12-01"));
+    expect(
+      mes.trabajadores.map((t) => [t.trabajadorId, t.parteTrabajador, t.deudaAlCierre]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["t1", 5_833, 1_833],
+        ["t2", 5_000, 5_000],
+        ["t3", 0, -2_000],
+      ]),
+    );
+    expect(mes).toMatchObject({
+      cobrado: 130_000,
+      parteTrabajador: 10_833,
+      pagadoTrabajadores: 6_000,
+      deudaAlInicio: 0,
+      deudaAlCierre: 4_833,
+      cajaAlCierre: 384_000,
+    });
+    // Coincide con la caja de hoy y con la deuda de cada trabajador.
+    const ciclos: CicloCaja[] = [
+      { ...DATOS_T23.ciclos[0], abonado: 60_000, abonadoEnCaja: 40_000 },
+      { ...DATOS_T23.ciclos[1], abonado: 30_000, abonadoEnCaja: 30_000 },
+      { ...DATOS_T23.ciclos[2], abonado: 60_000, abonadoEnCaja: 60_000 },
+      { ...DATOS_T23.ciclos[3] },
+    ];
+    const r = resumenCaja(ciclos, DATOS_T23.movimientos, DATOS_T23.pagos);
+    expect(r.efectivo).toBe(mes.cajaAlCierre);
+    expect(r.deudaTrabajadores).toBe(mes.deudaAlCierre);
+    expect(r.disponible).toBe(379_167);
+    const deudas = deudasConTrabajadores(ciclos, DATOS_T23.pagos);
+    for (const t of mes.trabajadores) expect(deudas.get(t.trabajadorId)).toBe(t.deudaAlCierre);
+  });
+
+  it("T-23 · R-18: anular un abono ya pagado: la deuda pasa a adelanto desde el pago y lo cobrado desaparece del cierre", () => {
+    const conAbono: DatosCierre = {
+      inicioCaja: "2026-12-01",
+      ciclos: [ciclo("U", 120_000, 100_000, "2026-12-02", true, deT("t3"))],
+      abonos: [abono("U", 60_000, "2026-12-03")],
+      movimientos: [{ tipo: "ingreso", valor: 500_000, fecha: "2026-12-01" }],
+      pagos: [{ trabajadorId: "t3", valor: 5_000, fecha: "2026-12-05" }],
+    };
+    const anulado: DatosCierre = { ...conAbono, abonos: [] };
+    const semana = periodoDe("semana", "2026-12-01");
+    expect(cierreDe(conAbono, semana).trabajadores[0]).toMatchObject({
+      parteTrabajador: 5_000,
+      pagado: 5_000,
+      deudaAlCierre: 0,
+    });
+    expect(cierreDe(anulado, semana).trabajadores[0]).toMatchObject({
+      cobrado: 0,
+      parteTrabajador: 0,
+      pagado: 5_000,
+      deudaAlCierre: -5_000,
+    });
+    // Y sigue así en la semana siguiente, que empieza con el adelanto.
+    expect(cierreDe(anulado, periodoDe("semana", "2026-12-08")).trabajadores[0]).toMatchObject({
+      deudaAlInicio: -5_000,
+      deudaAlCierre: -5_000,
+    });
   });
 });

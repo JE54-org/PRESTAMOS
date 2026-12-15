@@ -12,11 +12,10 @@
  *   los redondeos no se pierden ni se duplican.
  * - Caja al cierre = caja al inicio + ingresos − retiros − prestado + cobrado − pagado a
  *   trabajadores. Es el efectivo: incluye lo que se les debe a los trabajadores.
- * - Deuda con un trabajador al cierre = su parte de lo cobrado en caja en los ciclos que se cerraron
- *   hasta ese día − lo que se le pagó hasta ese día (T-21: se le paga solo lo de préstamos cerrados).
- *   Un ciclo se cierra el día de su último abono, si el préstamo quedó pagado, o el día en que salió
- *   el dinero del ciclo siguiente, si se renovó. "Parte del trabajador" de un cierre sigue siendo su
- *   parte de lo cobrado en el periodo, cerrado o no.
+ * - Deuda con un trabajador al cierre = su parte de lo cobrado en caja hasta ese día − lo que se le
+ *   pagó hasta ese día (T-23: se le paga lo cobrado hasta la fecha, aunque el préstamo siga abierto
+ *   o se haya renovado). Su parte de cada abono se le debe desde el día del abono. Así, en cada
+ *   periodo, deuda al inicio + parte del trabajador − pagado = deuda al cierre.
  * - La pérdida de un préstamo cerrado con faltante no entra a ningún cierre (no se sabe su fecha);
  *   los préstamos anulados no cuentan.
  */
@@ -85,8 +84,6 @@ export interface CuentaCierre {
 
 export interface CierreTrabajador extends CuentaCierre {
   trabajadorId: string;
-  /** Lo que se le empezó a deber en el periodo: su parte de los préstamos que se cerraron (T-21). */
-  debido: number;
   /** Lo que se le pagó en el periodo. */
   pagado: number;
   /** Lo que se le debía al empezar el periodo y al cerrarlo. */
@@ -103,8 +100,6 @@ export interface Cierre extends CuentaCierre {
   retiros: number;
   /** Lo pagado a todos los trabajadores en el periodo. */
   pagadoTrabajadores: number;
-  /** Lo que se les empezó a deber en el periodo por préstamos que se cerraron (T-21). */
-  debidoTrabajadores: number;
   /** Lo que se les debía a todos los trabajadores al empezar y al cerrar. */
   deudaAlInicio: number;
   deudaAlCierre: number;
@@ -204,8 +199,6 @@ const esPesos = (n: number) => Number.isSafeInteger(n) && n >= 0;
 /** Un préstamo no anulado con sus ciclos en orden y lo abonado a cada ciclo, con su fecha. */
 interface PrestamoCierre {
   trabajadorId: string | null;
-  /** El préstamo quedó pagado (su último ciclo está cerrado). */
-  pagado: boolean;
   ciclos: CicloCierre[];
   /** Abonos de cada ciclo (mismo orden que `ciclos`). */
   abonos: AbonoCierre[][];
@@ -281,7 +274,6 @@ function prepararPrestamos(datos: DatosCierre): Map<string, PrestamoCierre> {
     }
     const p = prestamos.get(c.prestamoId) ?? {
       trabajadorId: c.trabajadorId,
-      pagado: false,
       ciclos: [],
       abonos: [],
     };
@@ -298,8 +290,6 @@ function prepararPrestamos(datos: DatosCierre): Map<string, PrestamoCierre> {
       }
     });
     p.abonos = p.ciclos.map(() => []);
-    // Como en la caja, el estado del préstamo es el de su último ciclo.
-    p.pagado = (p.ciclos.at(-1) as CicloCierre).estado === "pagado";
   }
   for (const a of datos.abonos) {
     if (!esPesos(a.valor) || a.valor === 0 || !leerFechaIso(a.fecha)) {
@@ -375,38 +365,6 @@ export function calculadoraDeCierres(datos: DatosCierre): (periodo: Periodo) => 
     return grupos;
   }
 
-  /**
-   * Día en que se cerró cada ciclo (null si sigue abierto): el día en que salió el dinero del ciclo
-   * siguiente, o el del último abono si el préstamo quedó pagado. Sin fecha conocida (ciclo
-   * siguiente de antes de abrir la caja, o pagado sin abonos) se toma como cerrado desde siempre.
-   */
-  function diaDeCierre(p: PrestamoCierre, i: number): string | null {
-    if (i < p.ciclos.length - 1) return p.ciclos[i + 1].desembolso ?? MIN;
-    if (!p.pagado) return null;
-    return p.abonos[i].reduce((ultimo, a) => (a.fecha > ultimo ? a.fecha : ultimo), MIN);
-  }
-
-  /**
-   * Parte del trabajador de lo abonado en caja a cada ciclo cerrado, con su día de cierre: lo que
-   * se le debe desde ese día. Con el reparto acumulado de src/lib/caja.ts (todo menos lo de antes).
-   */
-  const debidos: { trabajadorId: string; dia: string; valor: number }[] = [];
-  if (inicio !== null) {
-    const antes = mas(inicio, -1);
-    for (const p of prestamos.values()) {
-      if (p.trabajadorId === null) continue;
-      p.ciclos.forEach((c, i) => {
-        const dia = diaDeCierre(p, i);
-        if (dia === null) return;
-        const todo = p.abonos[i].reduce((s, a) => s + a.valor, 0);
-        const previo = p.abonos[i].reduce((s, a) => (a.fecha <= antes ? s + a.valor : s), 0);
-        const delTrabajador = (ab: number) => ab - parteDelDueno(ab, c.total, c.interesTrabajador);
-        const valor = delTrabajador(todo) - delTrabajador(previo);
-        debidos.push({ trabajadorId: p.trabajadorId as string, dia, valor });
-      });
-    }
-  }
-
   function suma<T extends { fecha: string; valor: number }>(
     lista: T[],
     desde: string,
@@ -428,12 +386,10 @@ export function calculadoraDeCierres(datos: DatosCierre): (periodo: Periodo) => 
     const deudas = new Map<string, number>();
     for (const [clave, g] of grupos) {
       efectivo += g.cobrado - g.prestado;
+      // Su parte de lo cobrado en caja hasta ese día (lo que no es del dueño) − lo que se le pagó.
       if (clave !== "") {
-        const debido = debidos.reduce(
-          (s, d) => (d.trabajadorId === clave && d.dia <= fecha ? s + d.valor : s),
-          0,
-        );
-        deudas.set(clave, debido - suma(datos.pagos, MIN, fecha, (p) => p.trabajadorId === clave));
+        const pagado = suma(datos.pagos, MIN, fecha, (p) => p.trabajadorId === clave);
+        deudas.set(clave, g.cobrado - g.dueno - pagado);
       }
     }
     return { efectivo, deudas };
@@ -471,13 +427,6 @@ export function calculadoraDeCierres(datos: DatosCierre): (periodo: Periodo) => 
       return {
         trabajadorId: t,
         ...c,
-        debido: debidos.reduce(
-          (s, d) =>
-            d.trabajadorId === t && d.dia >= periodo.desde && d.dia <= periodo.hasta
-              ? s + d.valor
-              : s,
-          0,
-        ),
         pagado: suma(datos.pagos, periodo.desde, periodo.hasta, (p) => p.trabajadorId === t),
         deudaAlInicio: saldoIni.deudas.get(t) as number,
         deudaAlCierre: saldoFin.deudas.get(t) as number,
@@ -493,7 +442,6 @@ export function calculadoraDeCierres(datos: DatosCierre): (periodo: Periodo) => 
       ingresos: suma(datos.movimientos, periodo.desde, periodo.hasta, (m) => m.tipo === "ingreso"),
       retiros: suma(datos.movimientos, periodo.desde, periodo.hasta, (m) => m.tipo === "retiro"),
       pagadoTrabajadores: suma(datos.pagos, periodo.desde, periodo.hasta, () => true),
-      debidoTrabajadores: porTrabajador.reduce((s, t) => s + t.debido, 0),
       deudaAlInicio: sumaDeudas(saldoIni.deudas),
       deudaAlCierre: sumaDeudas(saldoFin.deudas),
       dueno,

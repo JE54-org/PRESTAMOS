@@ -328,7 +328,7 @@ const CICLO_TRABAJADOR = {
   desembolso: "2026-12-03",
 };
 
-/** El mismo ciclo con el préstamo ya cerrado: su parte es deuda con el trabajador (T-21). */
+/** El mismo ciclo con el préstamo ya pagado (desde T-23, abierto o pagado, su parte es deuda con el trabajador). */
 const CERRADO = { ...CICLO_TRABAJADOR, estado: "pagado" };
 
 describe("R-18: pagos a trabajadores en la caja", () => {
@@ -342,7 +342,7 @@ describe("R-18: pagos a trabajadores en la caja", () => {
       },
     });
     const r = await leerResumenCaja();
-    // Abono de 60.000: 55.000 tuyos y 5.000 del trabajador (préstamo cerrado: T-21); se le pagaron 2.000.
+    // Abono de 60.000: 55.000 tuyos y 5.000 del trabajador (se le debe desde el abono: T-23); se le pagaron 2.000.
     expect(r).toMatchObject({
       efectivo: 458_000,
       deudaTrabajadores: 3_000,

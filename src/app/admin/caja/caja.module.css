@@ -332,7 +332,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Ganancia de cada trabajador (T-21): espera ganar y ya ganó, lado a lado desde 360 px. */
+/* Ganancia de cada trabajador (T-21, T-23): le falta ganar y ya ganó, lado a lado desde 360 px. */
 .liquidacion > li {
   padding: 12px 0;
   border-bottom: 1px solid var(--borde);

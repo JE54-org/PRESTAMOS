@@ -1,5 +1,5 @@
-// Mi ganancia (T-22; R-16, R-18, R-15): lo que el trabajador ya ganó, lo que espera ganar, lo que
-// le pagaron y lo que se le debe, y sus cierres por semana, quincena o mes. El periodo va en la
+// Mi ganancia (T-22, T-23; R-16, R-18, R-15): lo que el trabajador ya ganó, lo que le falta ganar,
+// lo que le pagaron y lo que se le debe, y sus cierres por semana, quincena o mes. El periodo va en la
 // dirección (?periodo=semana|quincena|mes&fecha=AAAA-MM-DD) para ir al anterior y al siguiente.
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
@@ -91,13 +91,13 @@ async function Ganancia({
           <Cifra
             nombre="Ya ganaste"
             valor={cuentas.yaGano}
-            ayuda="Tu parte de los préstamos ya cerrados"
+            ayuda="Tu parte de lo que han pagado tus clientes"
           />
           <Cifra
-            nombre="Esperas ganar"
-            valor={cuentas.esperaGanar}
+            nombre="Te falta ganar"
+            valor={cuentas.porGanar}
             ayuda={`En ${cuentas.prestamosActivos} ${
-              cuentas.prestamosActivos === 1 ? "préstamo abierto" : "préstamos abiertos"
+              cuentas.prestamosActivos === 1 ? "préstamo activo" : "préstamos activos"
             }`}
           />
           <Cifra
@@ -108,10 +108,16 @@ async function Ganancia({
         </dl>
       </section>
       <p className={caja.nota} style={{ marginBlockEnd: "1.25rem" }}>
-        Tu ganancia es tu parte del interés de tus préstamos. Se te paga cuando cada préstamo se
-        cierra (pagado o renovado).
-        {cuentas.guardado > 0 &&
-          ` De lo que ya pagaron tus clientes, ${pesos(cuentas.guardado)} son tuyos y se te deben cuando sus préstamos se cierren.`}
+        Tu ganancia es tu parte del interés de tus préstamos. Se te paga a medida que tus clientes
+        pagan.
+        {cuentas.antesDeLaCaja > 0 && (
+          <>
+            {" "}
+            Lo que cobraste antes de que se abriera la caja (
+            <b className="cifra">{pesos(cuentas.antesDeLaCaja)}</b>) ya está en “Ya ganaste”, pero
+            no en “Te deben”: ya está saldado por fuera.
+          </>
+        )}
       </p>
 
       <section className="panel" aria-labelledby="titulo-cierres">
@@ -159,9 +165,8 @@ async function Ganancia({
           <div className={caja.cifras}>
             <dl className={cierres.cuadre}>
               <Fila nombre="Cobrado a tus clientes" valor={c.cobrado} />
-              <Fila nombre="De eso, tu parte" valor={c.parteTrabajador} />
               <Fila nombre="Te debían al empezar" valor={c.deudaAlInicio} />
-              <Fila nombre="Tu parte de préstamos que se cerraron" valor={c.debido} signo="+" />
+              <Fila nombre="Tu parte de lo cobrado" valor={c.parteTrabajador} signo="+" />
               <Fila nombre="Te pagaron" valor={c.pagado} signo="−" />
               <Fila
                 nombre={enCurso ? "Te deben hoy" : "Te debían al cierre"}
@@ -181,7 +186,7 @@ export default function PaginaGanancia({ searchParams }: PageProps<"/trabajador/
     <main className="contenido">
       <header className="encabezado-pagina">
         <h1>Mi ganancia</h1>
-        <p>Lo que ya ganaste, lo que esperas ganar y tus cierres por semana, quincena o mes.</p>
+        <p>Lo que ya ganaste, lo que te falta ganar y tus cierres por semana, quincena o mes.</p>
       </header>
       <Suspense fallback={<p className="panel">Calculando tus cuentas…</p>}>
         <Ganancia parametros={searchParams} />

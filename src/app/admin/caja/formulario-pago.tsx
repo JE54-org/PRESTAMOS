@@ -107,8 +107,8 @@ export function FormularioPago({ trabajadorId, nombre, deuda }: Props) {
         {avisoGuardado}
         <p className={estilos.vacio}>
           {deuda < 0
-            ? `Le adelantaste ${formatearPesos(-deuda)}: se descuenta de lo que gane cuando se cierren sus préstamos.`
-            : "Está al día: no se le debe nada por préstamos cerrados."}
+            ? `Le adelantaste ${formatearPesos(-deuda)}: se descuenta de lo que paguen sus clientes.`
+            : "Está al día: no se le debe nada."}
         </p>
       </>
     );

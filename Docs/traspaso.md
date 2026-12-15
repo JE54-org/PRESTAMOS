@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-15 (tras T-04, renovación). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-15 (tras T-23, pago a los trabajadores por lo cobrado). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -25,6 +25,7 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-21/ganancia-trabajadores` | Sobre T-20: ganancia de cada trabajador y pago solo de préstamos cerrados | Sí (desde 2026-12-15) |
 | `T-22/ganancia-del-trabajador` | Sobre T-21: "Mi ganancia" y cierres en el área del trabajador | Sí (desde 2026-12-15) |
 | `T-04/renovacion` | Sobre T-22: renovar y deshacer una renovación | No |
+| `T-23/pago-lo-cobrado` | Sobre T-04: al trabajador se le paga su parte de lo cobrado hasta la fecha (cambia T-21) | No |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía; T-15 a T-22 se subieron el 2026-12-15).
 
@@ -33,6 +34,17 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 **Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
 ## 2. Qué se hizo
+
+### T-23 · Al trabajador se le paga lo cobrado hasta la fecha (R-15, R-18) — Hecha (2026-12-15)
+- Decisión del responsable del 2026-12-15 (en `Docs/decisiones.md`): la deuda con el trabajador es su parte (reparto de `src/lib/reparto.ts`) de cada abono que entró a la caja − lo pagado, aunque el préstamo siga abierto o se haya renovado. Reemplaza la regla de T-21 (solo préstamos cerrados) y vuelve a la de T-17.
+- `src/lib/caja.ts`: se quitaron `cicloCerrado`, `ultimosCiclos` y `guardadoTrabajadores`; efectivo = disponible + deuda (el disponible no cambia). `ResumenTrabajador`: en vez de `gananciaTrabajadorEspera`/`Ganada`, `gananciaTrabajadorPorCobrar` (= esperada − cobrada); "ya ganó" es `gananciaTrabajadorCobrada`.
+- `src/lib/cierres.ts`: se quitaron `debido`, `debidoTrabajadores` y el día de cierre de cada ciclo; la deuda de un día = (cobrado − parte del dueño) acumulado del trabajador − sus pagos. En cada periodo: deuda al inicio + su parte de lo cobrado − pagado = deuda al cierre.
+- `src/lib/cuentas-trabajador.ts`: `porGanar` (antes `esperaGanar`) y `yaGano` = lo cobrado; sin `guardado`.
+- Pantallas: caja ("Le falta ganar" / "Ya ganó", sin "guardado", "Cómo se calcula" sin el renglón de lo guardado), cierres del dueño y "Mi ganancia" ("+ Su/Tu parte de lo cobrado"; en las cuentas del trabajador se quitó el "De eso, la parte del trabajador" para no repetir la cifra), aviso del formulario de pago.
+- Sin cambios de base. `/admin/trabajadores` no cambió (usa `gananciaTrabajador` y `gananciaTrabajadorCobrada`).
+- Ajustes del revisor: en la caja, un adelanto a los trabajadores (deuda < 0) se explica en la tarjeta "Disponible para prestar" y en "Cómo se calcula" se lee "+ Les adelantaste" con la cifra positiva. Lo que el trabajador ganó antes de abrir la caja está en "Ya ganó" pero no en la deuda: `resumenTrabajadores` da `gananciaTrabajadorAntesDeCaja` y `cuentasTrabajador` da `antesDeLaCaja` (ya ganó = eso + pagado + deuda, con pruebas); la caja ("Ya ganó") y "Mi ganancia" lo aclaran como ya saldado por fuera cuando es mayor que cero.
+- Verificado: pantallas del administrador revisadas en Chromium a 360 y 1366 px (caja y cierres; sin desborde) y, con un abono temporal de 60.000 al préstamo PRUEBA del trabajador (borrado después), las cifras cuadraron: efectivo 260.000 = disponible 255.000 + deuda 5.000; Le falta ganar 25.000 + Ya ganó 5.000 = 30.000; cierre 0 + 5.000 − 0 = 5.000. pgTAP: solo las 5 fallas de conteo conocidas; `caja.test.sql` corrida aparte sin el ingreso manual: 36/39, las 3 fallas son los conteos de los 2 préstamos PRUEBA.
+- **No verificado:** "Mi ganancia" del trabajador en pantalla (sin su contraseña; su lógica tiene pruebas de paridad con la del dueño), celular real y producción. Los ajustes del revisor en pantalla (nota de adelanto y "saldado por fuera") solo se verificaron con pruebas unitarias, tipos y build.
 
 ### T-04 · Renovar y deshacer una renovación (R-06) — Hecha (2026-12-15)
 - Reglas del responsable: solo préstamos activos con saldo (uno pagado es un préstamo nuevo), siempre con dinero nuevo, con fecha de hoy (no hay renovación con fecha pasada: los préstamos del cuaderno se cargan con sus fechas). Deshacer: solo el administrador, con motivo; criterio del agente: solo la del ciclo vigente y sin abonos.

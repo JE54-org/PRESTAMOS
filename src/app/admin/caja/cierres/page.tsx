@@ -45,8 +45,11 @@ function Fila({ nombre, valor, signo = "" }: { nombre: string; valor: number; si
   );
 }
 
-/** Lo de un grupo de préstamos: prestado, cobrado y su reparto. */
-function Cuenta({ c, conTrabajador }: { c: CuentaCierre; conTrabajador: boolean }) {
+/**
+ * Lo prestado y lo cobrado de un grupo. En los de un trabajador, su parte de lo cobrado no va aquí
+ * sino en su cuenta de la deuda ("+ Su parte de lo cobrado"), para no repetir la cifra (T-23).
+ */
+function Cuenta({ c }: { c: CuentaCierre }) {
   return (
     <>
       <Fila
@@ -56,7 +59,6 @@ function Cuenta({ c, conTrabajador }: { c: CuentaCierre; conTrabajador: boolean 
       <Fila nombre="Cobrado" valor={c.cobrado} />
       <Fila nombre="De eso, capital que volvió" valor={c.capital} />
       <Fila nombre="De eso, tu ganancia" valor={c.gananciaDueno} />
-      {conTrabajador && <Fila nombre="De eso, la parte del trabajador" valor={c.parteTrabajador} />}
     </>
   );
 }
@@ -169,8 +171,8 @@ function Detalle({
               ? "La caja todavía no ha abierto: registra tu primer ingreso."
               : c.periodo.hasta < inicio
                 ? `La caja empezó el ${fechaLarga(inicio)}: lo de antes no pasa por los cierres.`
-                : c.deudaAlCierre !== 0
-                  ? `De eso, ${pesos(c.deudaAlCierre)} se lo debes a tus trabajadores (préstamos cerrados).`
+                : c.deudaAlCierre > 0
+                  ? `De eso, ${pesos(c.deudaAlCierre)} se lo debes a tus trabajadores.`
                   : "Efectivo en la caja."}
           </p>
         </Billete>
@@ -207,7 +209,7 @@ function Detalle({
         <section className={`panel ${caja.cifras}`} aria-labelledby="titulo-mios">
           <h2 id="titulo-mios">Tus préstamos</h2>
           <dl className={estilos.cuadre}>
-            <Cuenta c={c.dueno} conTrabajador={false} />
+            <Cuenta c={c.dueno} />
           </dl>
         </section>
 
@@ -219,9 +221,9 @@ function Detalle({
           >
             <h2>{nombre(t.trabajadorId)}</h2>
             <dl className={estilos.cuadre}>
-              <Cuenta c={t} conTrabajador />
+              <Cuenta c={t} />
               <Fila nombre="Le debías al empezar" valor={t.deudaAlInicio} />
-              <Fila nombre="Su parte de préstamos que se cerraron" valor={t.debido} signo="+" />
+              <Fila nombre="Su parte de lo cobrado" valor={t.parteTrabajador} signo="+" />
               <Fila nombre="Le pagaste" valor={t.pagado} signo="−" />
               <Fila
                 nombre={enCurso ? "Le debes hoy" : "Le debías al cierre"}
