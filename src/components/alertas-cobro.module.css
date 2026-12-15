@@ -145,9 +145,14 @@
   color: var(--principal-tinta);
 }
 
-/* Atajo a la pantalla de abonar con el préstamo ya elegido (T-07c). */
-.abonar {
-  justify-self: start;
+/* Atajos a abonar (T-07c) y, en los préstamos que terminan, a renovar (T-04). */
+.atajos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.atajo {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -160,7 +165,7 @@
   text-decoration: none;
 }
 
-.abonar:hover {
+.atajo:hover {
   background: var(--principal);
   color: var(--principal-tinta);
 }

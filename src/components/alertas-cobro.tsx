@@ -92,13 +92,24 @@ function Grupo({
                 <b>{r.cliente.nombre}</b>
                 <span>{r.cliente.barrio}</span>
                 <span className={estilos.detalle}>{r.detalle}</span>
-                <Link
-                  href={`/admin/abonar?prestamo=${r.clave}`}
-                  className={estilos.abonar}
-                  aria-label={`Abonar a ${r.cliente.nombre}`}
-                >
-                  Abonar
-                </Link>
+                <div className={estilos.atajos}>
+                  <Link
+                    href={`/admin/abonar?prestamo=${r.clave}`}
+                    className={estilos.atajo}
+                    aria-label={`Abonar a ${r.cliente.nombre}`}
+                  >
+                    Abonar
+                  </Link>
+                  {tipo === "termina" && (
+                    <Link
+                      href={`/admin/renovar?prestamo=${r.clave}`}
+                      className={estilos.atajo}
+                      aria-label={`Renovar el préstamo de ${r.cliente.nombre}`}
+                    >
+                      Renovar
+                    </Link>
+                  )}
+                </div>
               </div>
               <span className={`cifra ${estilos.valor}`}>{formatearPesos(r.valor)}</span>
               <a

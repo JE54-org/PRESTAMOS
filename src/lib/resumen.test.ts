@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { calcularPrestamo, calendarioCuotas, type DatosPrestamo } from "./prestamo";
-import { conSaldo, cuotasPorMesTexto, fechaLarga, resumenTexto, textoTasa } from "./resumen";
+import {
+  conSaldo,
+  cuotasPorMesTexto,
+  fechaLarga,
+  NOMBRE_FRECUENCIA,
+  resumenTexto,
+  textoCuotas,
+  textoTasa,
+} from "./resumen";
 
 const datos: DatosPrestamo = { capital: 1_000_000, meses: 3, frecuencia: "semanal", tasa: 1000 };
 
@@ -115,6 +123,23 @@ describe("textos de apoyo", () => {
     [10000, "100 %"],
   ])("tasa %i → %j", (tasa, texto) => {
     expect(textoTasa(tasa)).toBe(texto);
+  });
+
+  it.each([
+    [1, "semanal", "1 cuota de"],
+    [12, "semanal", "12 cuotas semanales de"],
+    [6, "quincenal", "6 cuotas quincenales de"],
+    [3, "mensual", "3 cuotas mensuales de"],
+  ] as const)("%i cuota(s) %s → %j", (numero, frecuencia, texto) => {
+    expect(textoCuotas(numero, frecuencia)).toBe(texto);
+  });
+
+  it("nombre de cada frecuencia", () => {
+    expect(NOMBRE_FRECUENCIA).toEqual({
+      semanal: "Semanal",
+      quincenal: "Quincenal",
+      mensual: "Mensual",
+    });
   });
 
   it("fecha larga en español sin correrse por la zona horaria", () => {

@@ -31,6 +31,24 @@ const NOMBRE_PAGO: Record<Frecuencia, string> = {
   mensual: "pago mensual",
 };
 
+/** Nombre de la frecuencia para botones y etiquetas ("Semanal"). */
+export const NOMBRE_FRECUENCIA: Record<Frecuencia, string> = {
+  semanal: "Semanal",
+  quincenal: "Quincenal",
+  mensual: "Mensual",
+};
+
+const PLURAL_FRECUENCIA: Record<Frecuencia, string> = {
+  semanal: "semanales",
+  quincenal: "quincenales",
+  mensual: "mensuales",
+};
+
+/** "4 cuotas semanales de" o, si es una sola, "1 cuota de". */
+export function textoCuotas(numero: number, frecuencia: Frecuencia): string {
+  return numero === 1 ? "1 cuota de" : `${numero} cuotas ${PLURAL_FRECUENCIA[frecuencia]} de`;
+}
+
 const FORMATO_FECHA_LARGA = new Intl.DateTimeFormat("es-CO", {
   day: "numeric",
   month: "long",

@@ -18,10 +18,9 @@ import {
   leerPesos,
   PLAZO_MAXIMO,
   TASA_POR_DEFECTO,
-  type Frecuencia,
 } from "@/lib/prestamo";
 import { TASA_CLIENTE_TRABAJADOR_POR_DEFECTO, TASA_DUENO_POR_DEFECTO } from "@/lib/reparto";
-import { fechaLarga } from "@/lib/resumen";
+import { fechaLarga, NOMBRE_FRECUENCIA, textoCuotas } from "@/lib/resumen";
 import type { OpcionTrabajador } from "@/lib/servidor/trabajadores";
 import { crearClienteAccion, type ErroresAlta, type EstadoNuevoCliente } from "../acciones";
 import campos from "@/components/campos.module.css";
@@ -49,23 +48,6 @@ const PRESTAMO_INICIAL: Required<FormularioPrestamo> = {
 };
 
 const INICIAL: EstadoNuevoCliente = { estado: "inicial" };
-
-const NOMBRE_FRECUENCIA: Record<Frecuencia, string> = {
-  semanal: "Semanal",
-  quincenal: "Quincenal",
-  mensual: "Mensual",
-};
-
-const PLURAL_FRECUENCIA: Record<Frecuencia, string> = {
-  semanal: "semanales",
-  quincenal: "quincenales",
-  mensual: "mensuales",
-};
-
-/** "4 cuotas semanales de" o, si es una sola, "1 cuota de". */
-function textoCuotas(numero: number, frecuencia: Frecuencia): string {
-  return numero === 1 ? "1 cuota de" : `${numero} cuotas ${PLURAL_FRECUENCIA[frecuencia]} de`;
-}
 
 const MILES = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
 

@@ -1,6 +1,7 @@
 "use client";
 // Pantalla de abonar (R-04, T-07c): buscar al cliente, elegir el préstamo, escribir el valor,
 // confirmar y guardar. Pensada para el celular: menos de 30 s de principio a fin.
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import campos from "@/components/campos.module.css";
@@ -252,6 +253,12 @@ function FichaAbono({
             </dd>
           </div>
         </dl>
+        <Link
+          href={`/admin/renovar?prestamo=${prestamo.id}`}
+          className={`boton boton-secundario ${estilos.renovar}`}
+        >
+          Renovar
+        </Link>
       </section>
 
       {estado.estado === "guardado" && (

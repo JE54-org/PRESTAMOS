@@ -103,6 +103,10 @@
   font-weight: 700;
 }
 
+.renovar {
+  margin-top: 14px;
+}
+
 .formulario {
   display: grid;
   gap: 14px;

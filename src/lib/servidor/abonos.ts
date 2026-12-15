@@ -10,6 +10,7 @@ import {
 } from "@/lib/abono";
 import { fechaEnColombia } from "@/lib/prestamo";
 import { leerTodas } from "./caja";
+import { falloDeEscritura } from "./errores";
 import { requerirAdministrador } from "./sesion";
 import { supabaseConSesion } from "./supabase";
 
@@ -72,16 +73,6 @@ export async function listarPrestamosParaAbonar(): Promise<{
 
 export type ResultadoEscritura = { ok: true; saldo: number } | { ok: false; mensaje?: string };
 
-/** Errores de la base pensados para el usuario (código PR001); los demás se registran y no se muestran. */
-function fallo(
-  contexto: string,
-  error: { code?: string; message: string },
-): { ok: false; mensaje?: string } {
-  if (error.code === "PR001") return { ok: false, mensaje: error.message };
-  console.error(`Abonos: falla al ${contexto}`, error.code);
-  return { ok: false };
-}
-
 /** Guarda un abono ya validado. La base bloquea el préstamo y revisa el saldo otra vez. */
 export async function registrarAbono(abono: AbonoNuevo): Promise<ResultadoEscritura> {
   await requerirAdministrador();
@@ -91,7 +82,7 @@ export async function registrarAbono(abono: AbonoNuevo): Promise<ResultadoEscrit
     p_valor: abono.valor,
     p_fecha: abono.fecha,
   });
-  if (error) return fallo("guardar el abono", error);
+  if (error) return falloDeEscritura("Abonos", "guardar el abono", error);
   return { ok: true, saldo: Number((data as { saldo: Monto }).saldo) };
 }
 
@@ -103,6 +94,6 @@ export async function anularAbono(abonoId: string, motivo: string): Promise<Resu
     p_abono_id: abonoId,
     p_motivo: motivo,
   });
-  if (error) return fallo("anular el abono", error);
+  if (error) return falloDeEscritura("Abonos", "anular el abono", error);
   return { ok: true, saldo: Number((data as { saldo: Monto }).saldo) };
 }

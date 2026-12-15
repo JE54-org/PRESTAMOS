@@ -1,0 +1,160 @@
+/* Renovar (R-06, T-04). Celular primero (360 px): una columna y botones de 44 px o más.
+   En PC (900 px o más) la ficha y el formulario no se estiran de más (máximo 640 px). */
+
+.volver {
+  margin-bottom: 14px;
+}
+
+.ficha,
+.formulario,
+.listo,
+.deshacer,
+.aviso {
+  max-width: 640px;
+}
+
+.ficha {
+  margin-bottom: 16px;
+}
+
+.ficha h2,
+.listo h2 {
+  margin: 0;
+}
+
+.dato {
+  margin: 4px 0 0;
+  color: var(--tinta-suave);
+  font-size: 0.9rem;
+}
+
+.cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+}
+
+.cifras dt {
+  color: var(--tinta-suave);
+  font-size: 0.85rem;
+}
+
+.cifras dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+}
+
+.formulario {
+  display: grid;
+  gap: 14px;
+}
+
+/* Debe + le entregas = préstamo nuevo, como una suma: un renglón por cifra. */
+.cuenta {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+}
+
+.cuenta p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.cuenta small {
+  color: var(--tinta-suave);
+}
+
+.resultado {
+  padding-top: 6px;
+  border-top: 1px solid var(--borde);
+}
+
+.resultado b {
+  font-size: 1.15rem;
+}
+
+.vistaPrevia {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding: 14px 16px;
+  border-radius: var(--radio-chico);
+  border: 1px dashed var(--borde);
+}
+
+.vistaPrevia p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.vistaPrevia small {
+  color: var(--tinta-suave);
+}
+
+.vistaPrevia b.cifra {
+  font-size: 1.25rem;
+}
+
+.confirmar {
+  margin: 0;
+  padding: 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+  line-height: 1.5;
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.botones :global(.boton) {
+  flex: 1 1 160px;
+}
+
+.listo {
+  display: grid;
+  gap: 12px;
+}
+
+.listo p {
+  margin: 0;
+}
+
+.aviso {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+}
+
+.deshacer {
+  margin-top: 28px;
+}
+
+.deshacer h2 {
+  font-size: 1.1rem;
+}
+
+.deshacer summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--error-tinta);
+  cursor: pointer;
+}
+
+.deshacer form {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
