@@ -25,6 +25,10 @@ supabase/.branches/
 # Logs
 npm-debug.log*
 
+# Registros de los scripts y respaldos de la base (datos personales: nunca se versionan)
+.registros/
+respaldos/
+
 # Sistema y editor
 .DS_Store
 .vscode/

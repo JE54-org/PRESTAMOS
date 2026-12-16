@@ -27,7 +27,8 @@ Plataforma web instalable para administrar una cartera de préstamos de dinero: 
 - Pruebas: `npm test`
 - Lint y formato: `npm run lint` y `npm run format:check` (corregir formato: `npm run format`)
 - Tipos: `npm run typecheck`
-- Base de datos local (Docker): `npm run db:iniciar` · `npm run db:reiniciar` (migraciones + datos de prueba) · `npm run db:probar` (pgTAP) · `npm run db:parar` · `npm run db:admin` (crea el administrador local con los datos de `.env.local`; `-- --simulacro` para ver qué haría)
+- Base de datos local (Docker): `npm run db:iniciar` · `npm run db:reiniciar` (migraciones + datos de prueba) · `npm run db:probar` (pgTAP) · `npm run db:parar` · `npm run db:admin` (crea el administrador local con los datos de `.env.local`; `-- --simulacro` para ver qué haría) · `npm run db:respaldo` (respaldo de la base local en `respaldos/`; `-- --simulacro`)
+- Producción (solo con OK, guía en `Docs/despliegue.md`; lee `.env.produccion`, no versionado): `npm run db:admin:produccion` · `npm run db:respaldo:produccion` (ambos con `-- --simulacro`)
 
 ## Definición de terminado
 - Pruebas según `Docs/pruebas.md`, con la tabla requisito → prueba al día; lint y formato en verde.
@@ -47,8 +48,8 @@ Plataforma web instalable para administrar una cartera de préstamos de dinero: 
 - Tipos (si aplica): `npm run typecheck`
 - Base de datos de pruebas (cómo se levanta y se borra): Supabase local en Docker. Levantar: `npm run db:iniciar`; dejarla limpia con migraciones y datos sintéticos: `npm run db:reiniciar`; apagar: `npm run db:parar` (`npx supabase stop --no-backup` borra sus datos)
 - Migraciones (subir / bajar, solo con OK fuera de pruebas): archivos en `supabase/migrations/`; subir en local: `npx supabase migration up --local`; bajar: el script de `supabase/rollback/` con el mismo nombre (y borrar su fila de `supabase_migrations.schema_migrations`). Pruebas de base: `npm run db:probar`
-- Desplegar (solo con OK): `...` · Vuelta atrás: `...` · Chequeo de salud: `...` (T-08, cuando el responsable lo diga)
-- Entornos y a qué base apunta cada uno: **local** → Supabase en Docker (API 127.0.0.1:54321, Postgres 127.0.0.1:54322, panel 127.0.0.1:54323). Producción: no existe todavía (T-08).
+- Desplegar (solo con OK; pasos en `Docs/despliegue.md`): base → respaldo, `npx supabase db push --remote --dry-run` y luego `npx supabase db push --remote`; app → merge a `main` (rama de producción en Vercel; confirmarlo en Settings al crear el proyecto) · Vuelta atrás: app → *Instant Rollback* en Vercel (Hobby: solo al despliegue anterior) o `npx vercel promote <despliegue>`; base → script de `supabase/rollback/` con psql + `npx supabase migration repair --status reverted <versión> --remote`, o restaurar un respaldo en un proyecto nuevo · Chequeo de salud: `curl -s https://<dominio>/api/salud` → 200 `{"estado":"ok"}` (503 `sin-base` si la base no responde)
+- Entornos y a qué base apunta cada uno: **local** → Supabase en Docker (API 127.0.0.1:54321, Postgres 127.0.0.1:54322, panel 127.0.0.1:54323). **producción** (cuando exista, T-08) → Vercel (variables solo en *Production*) contra el proyecto de Supabase alojado (región `us-east-1`); los scripts de producción leen `.env.produccion`. Las vistas previas de Vercel no llevan claves y no ven ninguna base.
 
 ### Lista de revisión
 - **Datos:** el SQL destructivo tiene `WHERE` y se dijo contra qué base corre; los cambios de esquema van en una migración nueva, con su vuelta atrás; ninguna migración ya aplicada se editó.

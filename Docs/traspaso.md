@@ -1,16 +1,18 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-16 (T-07d y T-25 cerradas con los 4 agentes, con commit y push en la rama `T-07d/ficha-cliente`). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-16 (T-08a, preparar el despliegue: hecha en local en la rama `T-08a/preparar-despliegue`, cerrada con los 4 agentes, sin commit; repo de trabajo nuevo `JE54-org/PRESTAMOS`, todavía vacío y sin permiso de escritura para `jhogarciacu`; antes, T-07d y T-25 cerradas con commit y push al repo anterior). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
 ## 1. Dónde está el código (ramas)
 
-Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene el esqueleto inicial; el responsable hace los merges en GitHub.
+Las ramas están **apiladas** en una sola cadena: cada una sale de la anterior. `main` solo tiene el esqueleto inicial; el responsable hace los merges en GitHub. **Un PR de `T-08a/preparar-despliegue` a `main` lleva todo el trabajo** (no hace falta un PR por rama).
 
-| Rama | Contenido | ¿En GitHub? |
+**Remotos (desde 2026-12-16):** el repo de trabajo es `git@github.com:JE54-org/PRESTAMOS.git` (remoto `origin`); el anterior, `jhogarciacu/PRESTAMOS`, quedó como remoto `personal`. **En la columna "¿En GitHub?" de abajo, "Sí" se refiere al repo anterior (`personal`); en `JE54-org` todavía no hay nada.** Ese repo está vacío y `jhogarciacu` aún no tiene permiso de escritura (el responsable debe darle rol Write o Admin en la organización). Con el permiso: `git push -u origin main`, luego `git push -u origin T-08a/preparar-despliegue` y después el PR de T-08a a `main` (ver `Docs/despliegue.md`, paso 0).
+
+| Rama | Contenido | ¿En GitHub? (repo anterior, `personal`) |
 |---|---|---|
-| `T-01/base-proyecto` → `T-02/motor-calculo` → `T-09/diseno-marca` → `T-05/base-datos` → `T-06/ingreso` | Base, motor de cálculo, identidad visual, base de datos, ingreso | Sí (`origin`) |
+| `T-01/base-proyecto` → `T-02/motor-calculo` → `T-09/diseno-marca` → `T-05/base-datos` → `T-06/ingreso` | Base, motor de cálculo, identidad visual, base de datos, ingreso | Sí (`personal`) |
 | `T-07a/clientes` | Sobre T-06: commits T-03 (abonos y mora en el motor), T-09 (mejora visual), T-11 (alertas de cobro con datos de ejemplo) y T-07a (alta y lista de clientes) | Sí (desde 2026-12-07) |
 | `T-07b/cliente-con-prestamo` | Sobre T-07a: alta de cliente con su préstamo | Sí (desde 2026-12-07) |
 | `T-12/caja` | Sobre T-07b: caja y resumen financiero (commit "T-12: caja y resumen financiero") y este traspaso | Sí (desde 2026-12-07) |
@@ -24,18 +26,29 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-20/panel-filtros` | Sobre T-19: cifras del panel que llevan a la lista de clientes filtrada | Sí (desde 2026-12-15) |
 | `T-21/ganancia-trabajadores` | Sobre T-20: ganancia de cada trabajador y pago solo de préstamos cerrados | Sí (desde 2026-12-15) |
 | `T-22/ganancia-del-trabajador` | Sobre T-21: "Mi ganancia" y cierres en el área del trabajador | Sí (desde 2026-12-15) |
-| `T-04/renovacion` | Sobre T-22: renovar y deshacer una renovación | No |
-| `T-23/pago-lo-cobrado` | Sobre T-04: al trabajador se le paga su parte de lo cobrado hasta la fecha (cambia T-21) | No |
-| `T-24/interes-trabajador-al-renovar` | Sobre T-23: al renovar, el interés del trabajador que el cliente no había pagado sigue siendo suyo en el ciclo nuevo | No |
-| `T-07d/ficha-cliente` | Sobre T-24: ficha del cliente y préstamo nuevo para un cliente que ya existe (T-07d) y, encima, cambiar el dueño de un cliente (T-25). Van en **commits separados** (`T-07d: …` y luego `T-25: …`); sin commit todavía | No |
+| `T-04/renovacion` | Sobre T-22: renovar y deshacer una renovación | Sí (desde 2026-12-16) |
+| `T-23/pago-lo-cobrado` | Sobre T-04: al trabajador se le paga su parte de lo cobrado hasta la fecha (cambia T-21) | Sí (desde 2026-12-16) |
+| `T-24/interes-trabajador-al-renovar` | Sobre T-23: al renovar, el interés del trabajador que el cliente no había pagado sigue siendo suyo en el ciclo nuevo | Sí (desde 2026-12-16) |
+| `T-07d/ficha-cliente` | Sobre T-24: ficha del cliente y préstamo nuevo para un cliente que ya existe (T-07d) y, encima, cambiar el dueño de un cliente (T-25). Van en **commits separados** (`T-07d: …` y luego `T-25: …`) | Sí (desde 2026-12-16) |
+| `T-08a/preparar-despliegue` | Sobre T-07d: preparar el despliegue (script del administrador para producción, `/api/salud`, encabezados de seguridad, respaldo, prueba de registro abierto y `Docs/despliegue.md`) | No (sin commit) |
 
-Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía; T-15 a T-22 se subieron el 2026-12-15).
+Orden de merge: basta un PR de la última rama (`T-08a/preparar-despliegue`) a `main`. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía; T-15 a T-22 se subieron el 2026-12-15 y T-04, T-23, T-24 y T-07d el 2026-12-16).
 
 **Trabajo en paralelo (2026-12-10, terminado el 2026-12-11):** varias sesiones, una por tarea, cada una en su worktree (`../Prestamos-T14`, `../Prestamos-T17`, `../Prestamos-T18`) y rama desde `fb90a5f`. La sesión de la carpeta principal coordina y hace todos los commits; las demás no hacen commit ni push. Base local compartida: nadie la reinicia; cada migración se aplica con psql en una transacción y su fila en `supabase_migrations.schema_migrations` (la CLI no sirve porque cada carpeta tiene solo sus migraciones). Fechas: T-16 120000, T-17 160000, T-14 180000 (quincenal 15 días: NO se deja aplicada hasta unir T-14) y 220000, T-18 200000. Orden de unión: T-16 → T-17 → T-18 → T-14. Procesos pesados y datos manuales dentro de `flock /tmp/prestamos-pesado.lock`. Puertos: 3000 del responsable, 3100 (T-16), 3114, 3117, 3120. Ya no hay sesiones paralelas: el código de las tres está en `revision/todo`.
 
 **Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
 ## 2. Qué se hizo
+
+### T-08a · Preparar el despliegue (R-13, R-12, R-10) — Hecha en local (2026-12-16), cerrada con los 4 agentes; sin commit
+- Pedido del responsable: "haz los cambios necesarios para el despliegue". No se creó ninguna cuenta ni se desplegó; todo se probó contra la base local.
+- **Guía para el responsable: `Docs/despliegue.md`** (Supabase en `us-east-1`, cerrar el registro público, `db push --remote` con `--dry-run` primero, administrador, Vercel con variables solo en Production y `SESION_SECRETO` nuevo, salud, celular y R-10, respaldo, restaurar y volver atrás, con fuentes). `CLAUDE.md` ya tiene los comandos de desplegar, vuelta atrás, salud y entornos.
+- `scripts/crear-admin.mjs`: local (`npm run db:admin`) y producción (`npm run db:admin:produccion`, lee `.env.produccion`). Si ya es administrador no hace nada; la contraseña solo cambia con `-- --cambiar-contrasena`; un usuario de Auth sin perfil se rechaza salvo con esa opción (entonces cambia la contraseña y crea el perfil); rechaza cobradores y URLs no locales sin `--produccion`; registro en `.registros/crear-admin.log`.
+- `scripts/respaldo.mjs`: `npm run db:respaldo` (local) y `npm run db:respaldo:produccion` (`RESPALDO_DB_URL` de `.env.produccion`); deja `roles.sql`, `schema.sql`, `data.sql` y `LEEME.txt` en `respaldos/<origen>-<fecha>/`. `.registros/` y `respaldos/` están en `.gitignore`.
+- `GET /api/salud` (`src/app/api/salud/route.ts`, lógica en `src/lib/servidor/salud.ts`): 200 `ok` / 503 `sin-base`, sin sesión ni datos.
+- `next.config.ts`: encabezados de seguridad para todas las rutas (sin CSP: propuesta).
+- pgTAP `supabase/tests/database/registro_abierto.test.sql` (12): un usuario registrado sin perfil no ve ni cambia nada.
+- Verificado y no verificado: ver la fila T-08a de `Docs/plan.md`. **Lo que falta lo hace el responsable con sus cuentas** (pasos de `Docs/despliegue.md`).
 
 ### T-25 · Cambiar el dueño de un cliente (R-15, R-01, R-16, R-02) — Hecha en local (2026-12-16), cerrada con los 4 agentes y con commit
 - Decisión del responsable (2026-12-16): desde la ficha, el administrador pasa el cliente a sí mismo o a otro trabajador activo. Los préstamos viejos siguen siendo del trabajador anterior; los nuevos, del dueño nuevo. Así un cliente de un trabajador inactivo vuelve a recibir préstamos.
@@ -173,9 +186,11 @@ Cada tarea nueva se explica al responsable y espera su OK antes de construirla (
    - ~~Renovación (T-04 + pantalla)~~ **Hecha en T-04** (ver arriba).
 2. **T-14b:** pagos del trabajador que el dueño aprueba, y cuadre por trabajador (R-16; T-14a ya está, ver arriba). **Orden confirmado por el responsable el 2026-12-11:** primero cerrar T-17, T-18 y T-14a; después el abono rápido de T-07 (su función de guardar abonos la usa la confirmación de T-14b); después T-14b. Criterios en `Docs/decisiones.md` (2026-12-11).
 3. **T-10:** portal del cliente completo en `/mi-cuenta`.
-4. **R-11 (PWA)** y **T-08 (despliegue en Vercel)**: T-08 solo cuando el responsable lo diga.
+4. **R-11 (PWA)** y **T-08 (despliegue en Vercel)**: T-08 solo cuando el responsable lo diga. El repo ya está listo (T-08a); faltan las cuentas y seguir `Docs/despliegue.md`.
 
 ## 4. Decisiones pendientes del responsable
+
+- **Vercel Hobby con un repo de organización (T-08):** Hobby es para uso personal no comercial y no permitiría desplegar repos privados de una organización de GitHub (pediría Pro, con costo); choca con R-13 (costo $0). Por confirmar en la documentación de Vercel ("Git integrations" y "Plans → Hobby"). Salidas: Pro, desplegar desde un repo personal o hacer público el repo. Ver `Docs/despliegue.md`, paso 5.
 
 - Límite hacia atrás de la fecha de desembolso (hoy no tiene; un año mal escrito deja todas las cuotas en mora). Ver propuestas del plan.
 - Cédulas con ceros a la izquierda ("0012345" y "12345" son clientes distintos).

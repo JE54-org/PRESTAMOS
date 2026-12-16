@@ -17,7 +17,10 @@
     "db:probar": "supabase test db",
     "db:parar": "supabase stop",
     "db:estado": "supabase status",
-    "db:admin": "node --env-file=.env.local scripts/crear-admin.mjs"
+    "db:admin": "node --env-file=.env.local scripts/crear-admin.mjs",
+    "db:admin:produccion": "node --env-file=.env.produccion scripts/crear-admin.mjs --produccion",
+    "db:respaldo": "node scripts/respaldo.mjs",
+    "db:respaldo:produccion": "node --env-file=.env.produccion scripts/respaldo.mjs --produccion"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.1",
