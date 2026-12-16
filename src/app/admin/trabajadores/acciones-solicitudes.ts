@@ -26,6 +26,8 @@ const MENSAJES: Record<MotivoFallaSolicitud, string> = {
   "trabajador-no-disponible": "El trabajador ya no está activo: no se le pueden dar préstamos.",
   "fecha-invalida":
     "La fecha de la transferencia no es válida: no puede ser futura ni antes de la solicitud.",
+  "cliente-de-otro":
+    "Este cliente ya no es de ese trabajador (le cambiaron el dueño): rechaza la solicitud.",
   falla: "No se pudo guardar. Intenta de nuevo en un momento.",
 };
 

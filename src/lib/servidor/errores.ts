@@ -1,4 +1,4 @@
-// Errores de las funciones de escritura de la base (abonos, renovaciones).
+// Errores de las funciones de escritura de la base (abonos, renovaciones, dueño del cliente).
 
 /**
  * Errores de la base pensados para el usuario (código PR001); los demás se registran con `modulo`

@@ -6,8 +6,15 @@ import { createElement } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { leerFichaCliente } = vi.hoisted(() => ({ leerFichaCliente: vi.fn() }));
+const { leerFichaCliente, opcionesTrabajadores } = vi.hoisted(() => ({
+  leerFichaCliente: vi.fn(),
+  opcionesTrabajadores: vi.fn(),
+}));
 vi.mock("@/lib/servidor/clientes", () => ({ leerFichaCliente }));
+vi.mock("@/lib/servidor/trabajadores", () => ({ opcionesTrabajadores }));
+// La sección "Cambiar dueño" importa su acción, que importa la sesión.
+vi.mock("@/lib/servidor/sesion", () => ({ requerirAdministrador: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 import { prestamoDeFicha, type PrestamoDelCliente } from "@/lib/ficha-cliente";
 import type { FichaCliente } from "@/lib/servidor/clientes";
@@ -66,6 +73,11 @@ const enlace = (href: string) => `href="${href.replace(/&/g, "&amp;")}"`;
 
 beforeEach(() => {
   leerFichaCliente.mockReset();
+  opcionesTrabajadores.mockReset();
+  opcionesTrabajadores.mockResolvedValue([
+    { id: "t-1", nombre: "Beto" },
+    { id: "t-2", nombre: "Caro" },
+  ]);
 });
 
 describe("T-07d (probador): página de la ficha", () => {
@@ -153,7 +165,7 @@ describe("T-07d (probador): página de la ficha", () => {
     expect(html).toContain("De Beto (inactivo)");
     expect(html).not.toContain("/nuevo-prestamo");
     expect(html).toContain(
-      "Beto ya no está activo: a sus clientes no se les dan préstamos nuevos.",
+      "Beto ya no está activo: para darle un préstamo nuevo, pasa el cliente a ti o a otro trabajador en «Cambiar dueño».",
     );
   });
 
@@ -186,5 +198,60 @@ describe("T-07d (probador): página de la ficha", () => {
     // 330.000 + 300.000 = 630.000; el pagado con 30.000 de faltante no cuenta.
     expect(html).toMatch(/Debe en total<\/dt><dd[^>]*>\$\s?630\.000</);
     expect(html).toContain("2 activos de 3");
+  });
+});
+
+describe("T-25: cambiar el dueño desde la ficha", () => {
+  it("R-15: el cliente de un trabajador inactivo invita a cambiar el dueño: tú u otro activo", async () => {
+    opcionesTrabajadores.mockResolvedValue([{ id: "t-2", nombre: "Caro" }]);
+    leerFichaCliente.mockResolvedValue({
+      hoy: HOY,
+      ficha: ficha({ trabajador: { id: "t-1", nombre: "Beto", activo: false } }),
+    });
+    const html = await render(CLIENTE);
+    expect(html).toContain('href="#cambiar-dueno"');
+    expect(html).toContain('id="cambiar-dueno"');
+    expect(html).toContain(">Tú (el dueño)</option>");
+    expect(html).toContain(">Caro</option>");
+    expect(html).not.toContain(">Beto</option>");
+    expect(html).toContain("Revisar cambio");
+  });
+
+  it("R-15: un cliente tuyo se pasa solo a trabajadores (sin la opción 'Tú')", async () => {
+    leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: ficha() });
+    const html = await render(CLIENTE);
+    expect(html).not.toContain("Tú (el dueño)");
+    expect(html).toContain(">Beto</option>");
+    expect(html).toContain(">Caro</option>");
+  });
+
+  it("R-15: el cliente de un trabajador activo se pasa a ti o a otro, no a él mismo", async () => {
+    leerFichaCliente.mockResolvedValue({
+      hoy: HOY,
+      ficha: ficha({ trabajador: { id: "t-1", nombre: "Beto", activo: true } }),
+    });
+    const html = await render(CLIENTE);
+    expect(html).toContain(">Tú (el dueño)</option>");
+    expect(html).not.toContain(">Beto</option>");
+    expect(html).not.toContain('href="#cambiar-dueno"');
+  });
+
+  it("R-15: sin trabajadores activos, un cliente tuyo no tiene a quién pasarse", async () => {
+    opcionesTrabajadores.mockResolvedValue([]);
+    leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: ficha() });
+    const html = await render(CLIENTE);
+    expect(html).toContain("No hay trabajadores activos a quien pasarlo.");
+    expect(html).not.toContain("Revisar cambio");
+  });
+
+  it("R-15: si no se pudo leer la lista de trabajadores, lo dice", async () => {
+    opcionesTrabajadores.mockResolvedValue(null);
+    leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: ficha() });
+    expect(await render(CLIENTE)).toContain("No se pudo leer la lista de trabajadores.");
+  });
+
+  it("R-01: 'Cliente no encontrado' no ofrece cambiar el dueño", async () => {
+    leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: null });
+    expect(await render(CLIENTE)).not.toContain("Cambiar dueño");
   });
 });

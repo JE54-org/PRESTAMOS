@@ -52,8 +52,8 @@ export const leerCarteraDelTrabajador = cache(
     await connection();
     const hoy = fechaEnColombia(new Date());
     const prestamos = filas.flatMap((f) => {
-      // Si el préstamo es del trabajador pero el cliente quedó de otro dueño, RLS no deja ver el
-      // cliente: se omite ese préstamo en vez de tumbar toda la pantalla.
+      // Desde T-25 RLS le deja ver el cliente de cada préstamo suyo aunque el cliente haya pasado a
+      // otro dueño. Si aun así no llega, se omite ese préstamo en vez de tumbar toda la pantalla.
       if (!f.cliente) {
         console.error("Cartera del trabajador: préstamo sin cliente visible", f.id);
         return [];
@@ -87,13 +87,17 @@ export interface MiCliente {
   cedula: string;
 }
 
-/** Los clientes del trabajador, por nombre (para pedir un crédito a uno de ellos). */
+/**
+ * Los clientes del trabajador, por nombre (para pedir un crédito a uno de ellos). Solo los que hoy
+ * son suyos: RLS también le deja ver los de sus préstamos viejos que pasaron a otro dueño (T-25).
+ */
 export async function listarMisClientes(): Promise<MiCliente[]> {
-  await requerirTrabajador();
+  const { trabajadorId } = await requerirTrabajador();
   const supabase = await supabaseConSesion();
   const { data, error } = await supabase
     .from("clientes")
     .select("id, nombre, cedula")
+    .eq("trabajador_id", trabajadorId)
     .order("nombre")
     .returns<MiCliente[]>();
   if (error) throw new Error("No se pudo leer la lista de tus clientes", { cause: error });

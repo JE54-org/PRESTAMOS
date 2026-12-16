@@ -14,6 +14,7 @@ vi.mock("next/server", () => ({ connection: vi.fn() }));
 import { validarPrestamo, type PrestamoNuevo } from "@/lib/nuevo-prestamo";
 import {
   aFichaCliente,
+  cambiarDuenoCliente,
   crearPrestamoDeCliente,
   leerClienteParaPrestamo,
   leerFichaCliente,
@@ -227,14 +228,18 @@ describe("T-07d: leerClienteParaPrestamo", () => {
 });
 
 describe("T-07d: crearPrestamoDeCliente", () => {
-  it("R-02: llama a crear_prestamo con el cliente, el cálculo del motor y las cuotas", async () => {
+  it("R-02: llama a crear_prestamo_de_cliente con el cliente, el dueño visto, el cálculo y las cuotas", async () => {
     const llamadas = rpcFalso({ data: "p-nuevo", error: null });
-    expect(await crearPrestamoDeCliente(CLIENTE, prestamo())).toEqual({ ok: true, id: "p-nuevo" });
+    expect(await crearPrestamoDeCliente(CLIENTE, null, prestamo())).toEqual({
+      ok: true,
+      id: "p-nuevo",
+    });
     expect(requerirAdministrador).toHaveBeenCalled();
     expect(llamadas).toHaveLength(1);
-    expect(llamadas[0].funcion).toBe("crear_prestamo");
-    expect(llamadas[0].args).toMatchObject({
+    expect(llamadas[0].funcion).toBe("crear_prestamo_de_cliente");
+    expect(llamadas[0].args).toEqual({
       p_cliente_id: CLIENTE,
+      p_dueno_visto: null,
       p_capital: 100_000,
       p_meses: 1,
       p_frecuencia: "mensual",
@@ -246,25 +251,34 @@ describe("T-07d: crearPrestamoDeCliente", () => {
       p_ultima_cuota: 110_000,
       p_desembolso: "2026-12-01",
       p_cuotas: [{ numero: 1, vence: "2027-01-01", valor: 110_000 }],
-      p_trabajador_id: null,
       p_tasa_dueno: null,
     });
   });
 
-  it("R-15: con trabajador manda su id y la tasa del dueño", async () => {
+  it("R-15: con trabajador manda el dueño visto y la tasa del dueño; el trabajador lo pone la base", async () => {
     const llamadas = rpcFalso({ data: "p-nuevo", error: null });
-    await crearPrestamoDeCliente(CLIENTE, prestamo(TRABAJADOR, "20", "10"));
+    await crearPrestamoDeCliente(CLIENTE, TRABAJADOR, prestamo(TRABAJADOR, "20", "10"));
     expect(llamadas[0].args).toMatchObject({
+      p_dueno_visto: TRABAJADOR,
       p_tasa: 2000,
       p_total: 120_000,
-      p_trabajador_id: TRABAJADOR,
       p_tasa_dueno: 1000,
+    });
+    expect(llamadas[0].args).not.toHaveProperty("p_trabajador_id");
+  });
+
+  it("R-15 (T-25): PR001 (dueño cambiado o cliente que no existe) trae el mensaje de la base", async () => {
+    rpcFalso({ data: null, error: { code: "PR001", message: "El dueño de este cliente cambió." } });
+    expect(await crearPrestamoDeCliente(CLIENTE, null, prestamo())).toEqual({
+      ok: false,
+      motivo: "rechazado",
+      mensaje: "El dueño de este cliente cambió.",
     });
   });
 
   it("R-15: 23503 (cliente o trabajador que ya no está) es 'no-disponible'", async () => {
     rpcFalso({ data: null, error: { code: "23503", message: "fk" } });
-    expect(await crearPrestamoDeCliente(CLIENTE, prestamo())).toEqual({
+    expect(await crearPrestamoDeCliente(CLIENTE, null, prestamo())).toEqual({
       ok: false,
       motivo: "no-disponible",
     });
@@ -273,7 +287,7 @@ describe("T-07d: crearPrestamoDeCliente", () => {
   it("R-02: otro error es 'falla' y se registra solo el código", async () => {
     const registro = vi.spyOn(console, "error").mockImplementation(() => {});
     rpcFalso({ data: null, error: { code: "23514", message: "detalle interno" } });
-    expect(await crearPrestamoDeCliente(CLIENTE, prestamo())).toEqual({
+    expect(await crearPrestamoDeCliente(CLIENTE, null, prestamo())).toEqual({
       ok: false,
       motivo: "falla",
     });
@@ -284,7 +298,45 @@ describe("T-07d: crearPrestamoDeCliente", () => {
   it("R-12: sin administrador no llama a la base", async () => {
     requerirAdministrador.mockRejectedValue(new Error("NEXT_REDIRECT"));
     const llamadas = rpcFalso({ data: "x", error: null });
-    await expect(crearPrestamoDeCliente(CLIENTE, prestamo())).rejects.toThrow("NEXT_REDIRECT");
+    await expect(crearPrestamoDeCliente(CLIENTE, null, prestamo())).rejects.toThrow(
+      "NEXT_REDIRECT",
+    );
+    expect(llamadas).toHaveLength(0);
+  });
+});
+
+describe("T-25: cambiarDuenoCliente", () => {
+  it("R-15: llama a cambiar_dueno_cliente con el cliente, el dueño nuevo y el dueño visto", async () => {
+    const llamadas = rpcFalso({ data: null, error: null });
+    expect(await cambiarDuenoCliente(CLIENTE, TRABAJADOR, null)).toEqual({ ok: true });
+    expect(requerirAdministrador).toHaveBeenCalled();
+    expect(llamadas).toEqual([
+      {
+        funcion: "cambiar_dueno_cliente",
+        args: { p_cliente_id: CLIENTE, p_trabajador_id: TRABAJADOR, p_dueno_visto: null },
+      },
+    ]);
+  });
+
+  it("R-15: PR001 trae el mensaje de la base para el usuario", async () => {
+    rpcFalso({ data: null, error: { code: "PR001", message: "El cliente ya es de ese dueño." } });
+    expect(await cambiarDuenoCliente(CLIENTE, null, TRABAJADOR)).toEqual({
+      ok: false,
+      mensaje: "El cliente ya es de ese dueño.",
+    });
+  });
+
+  it("R-15: otro error no muestra el mensaje interno y registra solo el código", async () => {
+    const registro = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpcFalso({ data: null, error: { code: "42501", message: "detalle interno" } });
+    expect(await cambiarDuenoCliente(CLIENTE, null, TRABAJADOR)).toEqual({ ok: false });
+    expect(JSON.stringify(registro.mock.calls)).not.toContain("detalle interno");
+  });
+
+  it("R-12: sin administrador no llama a la base", async () => {
+    requerirAdministrador.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    const llamadas = rpcFalso({ data: null, error: null });
+    await expect(cambiarDuenoCliente(CLIENTE, null, TRABAJADOR)).rejects.toThrow("NEXT_REDIRECT");
     expect(llamadas).toHaveLength(0);
   });
 });

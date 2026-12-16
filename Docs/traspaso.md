@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-16 (tras el cierre de T-07d, ficha del cliente y préstamo nuevo para un cliente, con los 4 agentes; sin commit). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-16 (T-07d y T-25 cerradas con los 4 agentes, con commit y push en la rama `T-07d/ficha-cliente`). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -27,7 +27,7 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-04/renovacion` | Sobre T-22: renovar y deshacer una renovación | No |
 | `T-23/pago-lo-cobrado` | Sobre T-04: al trabajador se le paga su parte de lo cobrado hasta la fecha (cambia T-21) | No |
 | `T-24/interes-trabajador-al-renovar` | Sobre T-23: al renovar, el interés del trabajador que el cliente no había pagado sigue siendo suyo en el ciclo nuevo | No |
-| `T-07d/ficha-cliente` | Sobre T-24: ficha del cliente y préstamo nuevo para un cliente que ya existe (sin commit hasta el cierre) | No |
+| `T-07d/ficha-cliente` | Sobre T-24: ficha del cliente y préstamo nuevo para un cliente que ya existe (T-07d) y, encima, cambiar el dueño de un cliente (T-25). Van en **commits separados** (`T-07d: …` y luego `T-25: …`); sin commit todavía | No |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía; T-15 a T-22 se subieron el 2026-12-15).
 
@@ -37,7 +37,14 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 
 ## 2. Qué se hizo
 
-### T-07d · Ficha del cliente y préstamo nuevo para un cliente (R-01, R-02, R-03, R-04, R-05, R-15) — Hecha en local (2026-12-16), cerrada con los 4 agentes; sin commit
+### T-25 · Cambiar el dueño de un cliente (R-15, R-01, R-16, R-02) — Hecha en local (2026-12-16), cerrada con los 4 agentes y con commit
+- Decisión del responsable (2026-12-16): desde la ficha, el administrador pasa el cliente a sí mismo o a otro trabajador activo. Los préstamos viejos siguen siendo del trabajador anterior; los nuevos, del dueño nuevo. Así un cliente de un trabajador inactivo vuelve a recibir préstamos.
+- Migración `supabase/migrations/20261216120000_cambiar_dueno_cliente.sql` (vuelta atrás con el mismo nombre en `supabase/rollback/`; aplicada en la base local): `cambiar_dueno_cliente(cliente, trabajador o null, dueño visto)`; registro `cambios_dueno_cliente` (trigger de `clientes`); `crear_prestamo_de_cliente` (préstamo nuevo con el dueño visto); triggers de `solicitudes_credito` que revisan el dueño al guardar y al aprobar; política "trabajador ve los clientes de sus préstamos".
+- Reglas del agente: no se cambia el dueño con una solicitud pendiente; el trabajador anterior sigue viendo el cliente de sus préstamos viejos (solo lectura) pero no le pide créditos.
+- App: sección "Cambiar dueño" en `src/app/admin/clientes/[id]/` (`cambiar-dueno.tsx`, `acciones.ts`); `cambiarDuenoCliente` y `crearPrestamoDeCliente` (ahora con el dueño visto) en `src/lib/servidor/clientes.ts`; `leerDueno` y `textoConfirmarCambioDueno` en `src/lib/ficha-cliente.ts`; `listarMisClientes` filtra por `trabajador_id`; aprobar una solicitud con el cliente de otro da el motivo `cliente-de-otro`.
+- Verificado: `npm test` 1152, lint, formato, tipos y build en verde; pgTAP `cambiar_dueno_cliente.test.sql` 45/45 y la batería completa solo con las 5 fallas conocidas; subir → bajar → subir la migración; Chromium a 360 y 1366 px (puerto 3126) de la ficha y el paso de confirmar, sin guardar. **No verificado:** confirmar el cambio en pantalla, el aviso del trabajador inactivo en pantalla, el área del trabajador tras un cambio, la carrera real con dos sesiones, celular y producción.
+
+### T-07d · Ficha del cliente y préstamo nuevo para un cliente (R-01, R-02, R-03, R-04, R-05, R-15) — Hecha en local (2026-12-16), cerrada con los 4 agentes y con commit
 - `/admin/clientes/[id]` (`src/app/admin/clientes/[id]/page.tsx`): datos, de quién es, "Debe en total", Llamar, "Nuevo préstamo" y la lista de sus préstamos (activos primero) con estado, saldo del ciclo vigente, próxima cuota y atajos Abonar / Renovar. Id inválido o inexistente: "Cliente no encontrado" (el inválido sin consultar la base). La lista de clientes enlaza cada cliente a su ficha.
 - `/admin/clientes/[id]/nuevo-prestamo`: mismos campos y resumen del alta (componente `src/app/admin/clientes/campos-prestamo.tsx`, que ahora usa también el alta), paso de revisar y confirmar, acción `crearPrestamoAccion` que lee el cliente de la base y guarda con `crearPrestamoDeCliente` → `crear_prestamo`. **El préstamo es del dueño del cliente** (si es de un trabajador, 20 % / 10 % por defecto). Cliente de un trabajador inactivo: bloqueado con aviso (decisión pendiente del responsable, en Propuestas).
 - Lógica pura en `src/lib/ficha-cliente.ts`; lecturas en `src/lib/servidor/clientes.ts` (`leerFichaCliente`, `leerClienteParaPrestamo`); `resumenDelPrestamo` en `src/lib/nuevo-prestamo.ts`. Sin migraciones; pgTAP nueva `supabase/tests/database/ficha_cliente.test.sql` (9).
@@ -162,6 +169,7 @@ Cada tarea nueva se explica al responsable y espera su OK antes de construirla (
 1. **Resto de T-07 (R-04, R-10):** (la renovación quedó hecha en T-04)
    - ~~Abono rápido~~ **Hecho en T-07c** (registrar y anular). Falta, si se quiere, un abono más rápido desde la lista de clientes.
    - ~~Ficha del cliente y "Nuevo préstamo" para un cliente existente~~ **Hecho en T-07d** (cerrada con los 4 agentes el 2026-12-16). Queda la edición de los datos del cliente.
+   - ~~Cambiar el dueño de un cliente~~ **Hecho en T-25** (2026-12-16, cerrada con los 4 agentes).
    - ~~Renovación (T-04 + pantalla)~~ **Hecha en T-04** (ver arriba).
 2. **T-14b:** pagos del trabajador que el dueño aprueba, y cuadre por trabajador (R-16; T-14a ya está, ver arriba). **Orden confirmado por el responsable el 2026-12-11:** primero cerrar T-17, T-18 y T-14a; después el abono rápido de T-07 (su función de guardar abonos la usa la confirmación de T-14b); después T-14b. Criterios en `Docs/decisiones.md` (2026-12-11).
 3. **T-10:** portal del cliente completo en `/mi-cuenta`.

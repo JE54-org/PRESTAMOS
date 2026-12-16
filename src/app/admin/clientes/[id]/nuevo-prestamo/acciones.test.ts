@@ -13,6 +13,7 @@ vi.mock("@/lib/servidor/clientes", () => ({ leerClienteParaPrestamo, crearPresta
 vi.mock("@/lib/servidor/sesion", () => ({ requerirAdministrador }));
 vi.mock("next/cache", () => ({ refresh }));
 
+import type { ClienteParaPrestamo } from "@/lib/servidor/clientes";
 import { crearPrestamoAccion as accion } from "./acciones";
 
 const CLIENTE = "00000000-0000-4000-8000-000000000d11";
@@ -20,8 +21,18 @@ const TRABAJADOR = "00000000-0000-4000-b000-000000000d11";
 const OTRO_TRABAJADOR = "00000000-0000-4000-b000-000000000d99";
 const INICIAL = { estado: "inicial" } as const;
 
-/** Como la usa el formulario: con el id del cliente atado (`bind`). */
-const crearPrestamoAccion = accion.bind(null, CLIENTE);
+/** El dueño que vio la pantalla (T-25): el del cliente que devuelve la base, salvo que se cambie. */
+let duenoVisto: string | null = null;
+
+/** Como la usa el formulario: con el id del cliente y el dueño visto atados (`bind`). */
+const crearPrestamoAccion = (anterior: Parameters<typeof accion>[2], f: FormData) =>
+  accion(CLIENTE, duenoVisto, anterior, f);
+
+/** El cliente que devuelve la base; la pantalla lo vio con ese mismo dueño. */
+function clienteEnBase(c: ClienteParaPrestamo | null) {
+  leerClienteParaPrestamo.mockResolvedValue(c);
+  duenoVisto = c?.trabajador?.id ?? null;
+}
 
 const DEL_DUENO = { id: CLIENTE, nombre: "Ana", cedula: "1", barrio: "Centro", trabajador: null };
 const DE_TRABAJADOR = {
@@ -53,7 +64,7 @@ beforeEach(() => {
   crearPrestamoDeCliente.mockReset();
   requerirAdministrador.mockReset();
   refresh.mockReset();
-  leerClienteParaPrestamo.mockResolvedValue(DEL_DUENO);
+  clienteEnBase(DEL_DUENO);
   crearPrestamoDeCliente.mockResolvedValue({ ok: true, id: "p-nuevo" });
 });
 
@@ -67,8 +78,9 @@ describe("T-07d: crearPrestamoAccion", () => {
     expect(requerirAdministrador).toHaveBeenCalled();
     expect(leerClienteParaPrestamo).toHaveBeenCalledWith(CLIENTE);
     expect(crearPrestamoDeCliente).toHaveBeenCalledOnce();
-    const [clienteId, prestamo] = crearPrestamoDeCliente.mock.calls[0];
+    const [clienteId, visto, prestamo] = crearPrestamoDeCliente.mock.calls[0];
     expect(clienteId).toBe(CLIENTE);
+    expect(visto).toBeNull();
     expect(prestamo).toMatchObject({
       desembolso: "2026-12-01",
       trabajadorId: null,
@@ -91,12 +103,12 @@ describe("T-07d: crearPrestamoAccion", () => {
   });
 
   it("R-15: el préstamo es del trabajador del cliente, leído de la base, no del navegador", async () => {
-    leerClienteParaPrestamo.mockResolvedValue(DE_TRABAJADOR);
+    clienteEnBase(DE_TRABAJADOR);
     const r = await crearPrestamoAccion(
       INICIAL,
       formulario({ trabajador: OTRO_TRABAJADOR, tasa: "20", tasaDueno: "10" }),
     );
-    const prestamo = crearPrestamoDeCliente.mock.calls[0][1];
+    const prestamo = crearPrestamoDeCliente.mock.calls[0][2];
     expect(prestamo).toMatchObject({ trabajadorId: TRABAJADOR, tasaDueno: 1000 });
     expect(r).toMatchObject({
       estado: "creado",
@@ -106,14 +118,14 @@ describe("T-07d: crearPrestamoAccion", () => {
 
   it("R-15: si el cliente es del dueño, un trabajador o una tasa del dueño enviados se ignoran", async () => {
     await crearPrestamoAccion(INICIAL, formulario({ trabajador: OTRO_TRABAJADOR, tasaDueno: "5" }));
-    expect(crearPrestamoDeCliente.mock.calls[0][1]).toMatchObject({
+    expect(crearPrestamoDeCliente.mock.calls[0][2]).toMatchObject({
       trabajadorId: null,
       tasaDueno: null,
     });
   });
 
   it("R-15: en un cliente de un trabajador la tasa del dueño es obligatoria y no pasa la del cliente", async () => {
-    leerClienteParaPrestamo.mockResolvedValue(DE_TRABAJADOR);
+    clienteEnBase(DE_TRABAJADOR);
     const sin = await crearPrestamoAccion(INICIAL, formulario({ tasa: "20", tasaDueno: "" }));
     expect(sin).toMatchObject({ estado: "error", errores: { tasaDueno: expect.any(String) } });
     const mayor = await crearPrestamoAccion(INICIAL, formulario({ tasa: "20", tasaDueno: "25" }));
@@ -122,7 +134,7 @@ describe("T-07d: crearPrestamoAccion", () => {
   });
 
   it("R-15: no da préstamos a un cliente de un trabajador inactivo", async () => {
-    leerClienteParaPrestamo.mockResolvedValue({
+    clienteEnBase({
       ...DE_TRABAJADOR,
       trabajador: { id: TRABAJADOR, nombre: "Beto", activo: false },
     });
@@ -130,13 +142,14 @@ describe("T-07d: crearPrestamoAccion", () => {
     expect(r).toEqual({
       estado: "error",
       errores: {},
-      mensaje: "Beto ya no está activo: a sus clientes no se les dan préstamos nuevos.",
+      mensaje:
+        "Beto ya no está activo: para darle un préstamo nuevo, pasa el cliente a ti o a otro trabajador en «Cambiar dueño».",
     });
     expect(crearPrestamoDeCliente).not.toHaveBeenCalled();
   });
 
   it("R-01: un cliente que no existe no se guarda", async () => {
-    leerClienteParaPrestamo.mockResolvedValue(null);
+    clienteEnBase(null);
     const r = await crearPrestamoAccion(INICIAL, formulario());
     expect(r).toEqual({ estado: "error", errores: {}, mensaje: "No se encontró el cliente." });
     expect(crearPrestamoDeCliente).not.toHaveBeenCalled();
@@ -155,7 +168,7 @@ describe("T-07d: crearPrestamoAccion", () => {
       { id: CLIENTE },
     ];
     for (const id of malos) {
-      const r = await accion(id, INICIAL, formulario());
+      const r = await accion(id, null, INICIAL, formulario());
       expect(r).toEqual({ estado: "error", errores: {}, mensaje: "No se encontró el cliente." });
     }
     expect(requerirAdministrador).toHaveBeenCalledTimes(malos.length);
@@ -226,7 +239,7 @@ describe("T-07d: crearPrestamoAccion", () => {
   it("R-12: sin administrador no lee ni guarda nada", async () => {
     requerirAdministrador.mockRejectedValue(new Error("NEXT_REDIRECT"));
     await expect(crearPrestamoAccion(INICIAL, formulario())).rejects.toThrow("NEXT_REDIRECT");
-    await expect(accion("nada", INICIAL, formulario())).rejects.toThrow("NEXT_REDIRECT");
+    await expect(accion("nada", null, INICIAL, formulario())).rejects.toThrow("NEXT_REDIRECT");
     expect(leerClienteParaPrestamo).not.toHaveBeenCalled();
     expect(crearPrestamoDeCliente).not.toHaveBeenCalled();
   });
@@ -234,16 +247,16 @@ describe("T-07d: crearPrestamoAccion", () => {
 
 describe("T-07d (probador): crearPrestamoAccion, bordes", () => {
   it("R-15: aunque el navegador mande el trabajador vacío, el préstamo es del trabajador del cliente", async () => {
-    leerClienteParaPrestamo.mockResolvedValue(DE_TRABAJADOR);
+    clienteEnBase(DE_TRABAJADOR);
     await crearPrestamoAccion(INICIAL, formulario({ trabajador: "", tasa: "20", tasaDueno: "10" }));
-    expect(crearPrestamoDeCliente.mock.calls[0][1]).toMatchObject({
+    expect(crearPrestamoDeCliente.mock.calls[0][2]).toMatchObject({
       trabajadorId: TRABAJADOR,
       tasaDueno: 1000,
     });
   });
 
   it("R-15: el préstamo se guarda para el id del cliente leído de la base", async () => {
-    leerClienteParaPrestamo.mockResolvedValue({ ...DEL_DUENO, id: "id-de-la-base" });
+    clienteEnBase({ ...DEL_DUENO, id: "id-de-la-base" });
     await crearPrestamoAccion(INICIAL, formulario());
     expect(crearPrestamoDeCliente.mock.calls[0][0]).toBe("id-de-la-base");
   });
@@ -253,5 +266,50 @@ describe("T-07d (probador): crearPrestamoAccion, bordes", () => {
     expect(viejo).toMatchObject({ estado: "creado" });
     const raro = await crearPrestamoAccion(INICIAL, formulario({ desembolso: "15/12/2026" }));
     expect(raro).toMatchObject({ estado: "error", errores: { desembolso: expect.any(String) } });
+  });
+});
+
+describe("T-25: el dueño no cambió desde que se revisó el préstamo", () => {
+  const CAMBIO =
+    "El dueño de este cliente cambió mientras revisabas el préstamo. Vuelve a la ficha y revísalo otra vez.";
+
+  it("R-15: si el cliente pasó a otro trabajador, no guarda y lo dice", async () => {
+    leerClienteParaPrestamo.mockResolvedValue(DE_TRABAJADOR);
+    const r = await accion(CLIENTE, null, INICIAL, formulario({ tasa: "20", tasaDueno: "10" }));
+    expect(r).toEqual({ estado: "error", errores: {}, mensaje: CAMBIO });
+    expect(crearPrestamoDeCliente).not.toHaveBeenCalled();
+  });
+
+  it("R-15: si el cliente pasó al dueño, no guarda el préstamo revisado para el trabajador", async () => {
+    const r = await accion(
+      CLIENTE,
+      TRABAJADOR,
+      INICIAL,
+      formulario({ tasa: "20", tasaDueno: "10" }),
+    );
+    expect(r).toEqual({ estado: "error", errores: {}, mensaje: CAMBIO });
+    expect(crearPrestamoDeCliente).not.toHaveBeenCalled();
+  });
+
+  it("R-15: manda a la base el dueño visto para que lo compare otra vez", async () => {
+    clienteEnBase(DE_TRABAJADOR);
+    await crearPrestamoAccion(INICIAL, formulario({ tasa: "20", tasaDueno: "10" }));
+    expect(crearPrestamoDeCliente.mock.calls[0][1]).toBe(TRABAJADOR);
+  });
+
+  it("R-01: un dueño visto mal formado no llega a la base", async () => {
+    for (const malo of [42, "nada", { id: TRABAJADOR }, undefined, TRABAJADOR.toUpperCase()]) {
+      const r = await accion(CLIENTE, malo, INICIAL, formulario());
+      expect(r).toEqual({ estado: "error", errores: {}, mensaje: CAMBIO });
+    }
+    expect(leerClienteParaPrestamo).not.toHaveBeenCalled();
+    expect(crearPrestamoDeCliente).not.toHaveBeenCalled();
+  });
+
+  it("R-15: si la base dice que el dueño cambió (carrera), muestra su mensaje sin refrescar", async () => {
+    crearPrestamoDeCliente.mockResolvedValue({ ok: false, motivo: "rechazado", mensaje: CAMBIO });
+    const r = await crearPrestamoAccion(INICIAL, formulario());
+    expect(r).toEqual({ estado: "error", errores: {}, mensaje: CAMBIO });
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

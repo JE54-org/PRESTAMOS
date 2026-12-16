@@ -17,7 +17,7 @@ vi.mock("react", async (original) => ({
 vi.mock("./sesion", () => ({ requerirTrabajador, requerirAdministrador: vi.fn() }));
 vi.mock("./supabase", () => ({ supabaseConSesion }));
 
-import { leerCarteraDelTrabajador } from "./area-trabajador";
+import { leerCarteraDelTrabajador, listarMisClientes } from "./area-trabajador";
 
 type Respuesta = { data: unknown; error: unknown };
 
@@ -100,5 +100,21 @@ describe("R-16 · T-24: leerCarteraDelTrabajador con interés arrastrado", () =>
     expect(cartera.ganancia).toBe(30_000);
     // Del dueño floor(180.000 × 330.000 / 360.000) = 165.000; del trabajador 15.000.
     expect(cartera.gananciaCobrada).toBe(15_000);
+  });
+});
+
+describe("T-25: listarMisClientes", () => {
+  it("R-16: solo los clientes que hoy son suyos, aunque RLS le deje ver los de sus préstamos viejos", async () => {
+    requerirTrabajador.mockResolvedValue({ id: "u-1", nombre: "Ana", trabajadorId: "t-ana" });
+    const llamadas = clienteFalso({
+      data: [{ id: "c-1", nombre: "Uno", cedula: "1" }],
+      error: null,
+    });
+    expect(await listarMisClientes()).toEqual([{ id: "c-1", nombre: "Uno", cedula: "1" }]);
+    expect(llamadas).toContainEqual({
+      tabla: "clientes",
+      metodo: "eq",
+      args: ["trabajador_id", "t-ana"],
+    });
   });
 });

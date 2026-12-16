@@ -12,6 +12,7 @@ import {
 } from "@/lib/ficha-cliente";
 import type { PrestamoNuevo } from "@/lib/nuevo-prestamo";
 import { fechaEnColombia, type Frecuencia } from "@/lib/prestamo";
+import { falloDeEscritura } from "./errores";
 import { requerirAdministrador } from "./sesion";
 import { supabaseConSesion } from "./supabase";
 
@@ -263,22 +264,27 @@ export async function leerClienteParaPrestamo(id: string): Promise<ClienteParaPr
 }
 
 export type ResultadoCrearPrestamo =
-  { ok: true; id: string } | { ok: false; motivo: "no-disponible" | "falla" };
+  | { ok: true; id: string }
+  | { ok: false; motivo: "no-disponible" | "falla" }
+  | { ok: false; motivo: "rechazado"; mensaje: string };
 
 /**
  * Guarda un préstamo ya validado para un cliente que ya existe, con sus cuotas y su evento de
- * creación en una transacción (`crear_prestamo`, T-07b; RLS exige administrador). El trabajador
- * del préstamo debe ser el dueño del cliente: lo pone quien llama, leído de la base.
+ * creación en una transacción (`crear_prestamo_de_cliente`, T-25; RLS exige administrador). La base
+ * bloquea el cliente, comprueba que su dueño siga siendo `duenoVisto` (el que vio la pantalla; null
+ * = el dueño) y crea el préstamo a nombre de ese dueño. `prestamo.trabajadorId` no se envía.
  */
 export async function crearPrestamoDeCliente(
   clienteId: string,
+  duenoVisto: string | null,
   prestamo: PrestamoNuevo,
 ): Promise<ResultadoCrearPrestamo> {
   await requerirAdministrador();
   const supabase = await supabaseConSesion();
-  const { datos, calculo, desembolso, cuotas, trabajadorId, tasaDueno } = prestamo;
-  const { data, error } = await supabase.rpc("crear_prestamo", {
+  const { datos, calculo, desembolso, cuotas, tasaDueno } = prestamo;
+  const { data, error } = await supabase.rpc("crear_prestamo_de_cliente", {
     p_cliente_id: clienteId,
+    p_dueno_visto: duenoVisto,
     p_capital: calculo.capital,
     p_meses: datos.meses,
     p_frecuencia: datos.frecuencia,
@@ -290,14 +296,36 @@ export async function crearPrestamoDeCliente(
     p_ultima_cuota: calculo.ultimaCuota,
     p_desembolso: desembolso,
     p_cuotas: cuotas,
-    p_trabajador_id: trabajadorId,
     p_tasa_dueno: tasaDueno,
   });
   if (error) {
-    // 23503 = foreign_key_violation: el cliente ya no existe o el trabajador no está activo.
+    // PR001: mensaje para el usuario (el cliente no existe o su dueño cambió).
+    if (error.code === "PR001") return { ok: false, motivo: "rechazado", mensaje: error.message };
+    // 23503 = foreign_key_violation: el trabajador no está activo.
     if (error.code === "23503") return { ok: false, motivo: "no-disponible" };
     console.error("Préstamo de un cliente: falla al guardar", error.code);
     return { ok: false, motivo: "falla" };
   }
   return { ok: true, id: String(data) };
+}
+
+/**
+ * Pasa el cliente al dueño (`trabajadorId` null) o a otro trabajador activo (T-25), con
+ * `cambiar_dueno_cliente`: exige administrador, compara `duenoVisto` con el dueño actual, no deja
+ * cambiarlo con una solicitud pendiente y registra el cambio. Los préstamos viejos no cambian.
+ */
+export async function cambiarDuenoCliente(
+  clienteId: string,
+  trabajadorId: string | null,
+  duenoVisto: string | null,
+): Promise<{ ok: true } | { ok: false; mensaje?: string }> {
+  await requerirAdministrador();
+  const supabase = await supabaseConSesion();
+  const { error } = await supabase.rpc("cambiar_dueno_cliente", {
+    p_cliente_id: clienteId,
+    p_trabajador_id: trabajadorId,
+    p_dueno_visto: duenoVisto,
+  });
+  if (error) return falloDeEscritura("Clientes", "cambiar el dueño", error);
+  return { ok: true };
 }

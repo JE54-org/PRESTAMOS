@@ -11,6 +11,8 @@ import { formatearCedula } from "@/lib/ingreso";
 import { formatearPesos } from "@/lib/prestamo";
 import { fechaLarga, NOMBRE_FRECUENCIA, textoTasa } from "@/lib/resumen";
 import { leerFichaCliente } from "@/lib/servidor/clientes";
+import { opcionesTrabajadores } from "@/lib/servidor/trabajadores";
+import { CambiarDueno } from "./cambiar-dueno";
 import estilos from "./ficha.module.css";
 
 export const metadata = { title: "Ficha del cliente" };
@@ -97,7 +99,10 @@ function TarjetaPrestamo({ p, nombre }: { p: PrestamoDeFicha; nombre: string }) 
 
 async function Ficha({ parametros }: { parametros: PageProps<"/admin/clientes/[id]">["params"] }) {
   const { id } = await parametros;
-  const { ficha } = await leerFichaCliente(id);
+  const [{ ficha }, trabajadores] = await Promise.all([
+    leerFichaCliente(id),
+    opcionesTrabajadores(),
+  ]);
   if (!ficha) {
     return (
       <div className={`panel ${estilos.vacio}`}>
@@ -117,51 +122,66 @@ async function Ficha({ parametros }: { parametros: PageProps<"/admin/clientes/[i
 
   return (
     <div className={estilos.ficha}>
-      <section className={`panel ${estilos.datos}`} aria-labelledby="ficha-nombre">
-        <h1 id="ficha-nombre">{ficha.nombre}</h1>
-        <span className={estilos.dueno}>
-          {trabajador
-            ? `De ${trabajador.nombre}${trabajador.activo ? "" : " (inactivo)"}`
-            : "Cliente tuyo"}
-        </span>
-        <dl className={estilos.listaDatos}>
-          <div>
-            <dt>Cédula</dt>
-            <dd className="cifra">{formatearCedula(ficha.cedula)}</dd>
+      <div className={estilos.columna}>
+        <section className={`panel ${estilos.datos}`} aria-labelledby="ficha-nombre">
+          <h1 id="ficha-nombre">{ficha.nombre}</h1>
+          <span className={estilos.dueno}>
+            {trabajador
+              ? `De ${trabajador.nombre}${trabajador.activo ? "" : " (inactivo)"}`
+              : "Cliente tuyo"}
+          </span>
+          <dl className={estilos.listaDatos}>
+            <div>
+              <dt>Cédula</dt>
+              <dd className="cifra">{formatearCedula(ficha.cedula)}</dd>
+            </div>
+            <div>
+              <dt>Teléfono</dt>
+              <dd className="cifra">{formatearTelefono(ficha.telefono)}</dd>
+            </div>
+            <div>
+              <dt>Dirección</dt>
+              <dd>{ficha.direccion}</dd>
+            </div>
+            <div>
+              <dt>Barrio</dt>
+              <dd>{ficha.barrio}</dd>
+            </div>
+            <div>
+              <dt>Debe en total</dt>
+              <dd className={`cifra ${estilos.debe}`}>{formatearPesos(debe)}</dd>
+            </div>
+          </dl>
+          <div className={estilos.botones}>
+            <a
+              href={enlaceTelefono(ficha.telefono)}
+              className="boton boton-secundario"
+              aria-label={`Llamar a ${ficha.nombre}, ${formatearTelefono(ficha.telefono)}`}
+            >
+              Llamar
+            </a>
+            {!bloqueado && (
+              <Link href={`/admin/clientes/${ficha.id}/nuevo-prestamo`} className="boton">
+                Nuevo préstamo
+              </Link>
+            )}
           </div>
-          <div>
-            <dt>Teléfono</dt>
-            <dd className="cifra">{formatearTelefono(ficha.telefono)}</dd>
-          </div>
-          <div>
-            <dt>Dirección</dt>
-            <dd>{ficha.direccion}</dd>
-          </div>
-          <div>
-            <dt>Barrio</dt>
-            <dd>{ficha.barrio}</dd>
-          </div>
-          <div>
-            <dt>Debe en total</dt>
-            <dd className={`cifra ${estilos.debe}`}>{formatearPesos(debe)}</dd>
-          </div>
-        </dl>
-        <div className={estilos.botones}>
-          <a
-            href={enlaceTelefono(ficha.telefono)}
-            className="boton boton-secundario"
-            aria-label={`Llamar a ${ficha.nombre}, ${formatearTelefono(ficha.telefono)}`}
-          >
-            Llamar
-          </a>
-          {!bloqueado && (
-            <Link href={`/admin/clientes/${ficha.id}/nuevo-prestamo`} className="boton">
-              Nuevo préstamo
-            </Link>
+          {bloqueado && (
+            <p className={estilos.nota}>
+              {textoTrabajadorInactivo(trabajador.nombre)}{" "}
+              <a href="#cambiar-dueno">Cambiar dueño</a>
+            </p>
           )}
-        </div>
-        {bloqueado && <p className={estilos.nota}>{textoTrabajadorInactivo(trabajador.nombre)}</p>}
-      </section>
+        </section>
+        {/* La llave cambia con el dueño: tras guardar, el formulario vuelve a empezar. */}
+        <CambiarDueno
+          key={trabajador?.id ?? "dueno"}
+          clienteId={ficha.id}
+          cliente={ficha.nombre}
+          dueno={trabajador}
+          trabajadores={trabajadores}
+        />
+      </div>
 
       <section className={estilos.prestamos} aria-labelledby="ficha-prestamos">
         <h2 id="ficha-prestamos">

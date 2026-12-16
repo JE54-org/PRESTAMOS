@@ -108,7 +108,12 @@ export async function fechaDeSolicitudPendiente(id: string): Promise<string | nu
 }
 
 export type MotivoFallaSolicitud =
-  "ya-resuelta" | "cedula-repetida" | "trabajador-no-disponible" | "fecha-invalida" | "falla";
+  | "ya-resuelta"
+  | "cedula-repetida"
+  | "trabajador-no-disponible"
+  | "fecha-invalida"
+  | "cliente-de-otro"
+  | "falla";
 
 export type ResultadoResolver = { ok: true } | { ok: false; motivo: MotivoFallaSolicitud };
 
@@ -120,6 +125,10 @@ function fallaAlResolver(codigo: string | undefined, que: string): ResultadoReso
   if (codigo === "23505") return { ok: false, motivo: "cedula-repetida" };
   // 23503: el trabajador no existe o ya no está activo.
   if (codigo === "23503") return { ok: false, motivo: "trabajador-no-disponible" };
+  // PR001 al aprobar: el cliente ya no es de ese trabajador (le cambiaron el dueño, T-25). Hoy es el
+  // único PR001 en este camino (lo lanza el trigger `solicitud_de_cliente_del_trabajador`); si
+  // `aprobar_solicitud` o `crear_prestamo` llegan a usar PR001 para otra cosa, distinguirlo aquí.
+  if (codigo === "PR001") return { ok: false, motivo: "cliente-de-otro" };
   // 23514: la fecha no es válida (futura o antes de la solicitud) o algo no cuadra con el motor.
   if (codigo === "23514") return { ok: false, motivo: "fecha-invalida" };
   console.error(`${que}: falla al guardar`, codigo);

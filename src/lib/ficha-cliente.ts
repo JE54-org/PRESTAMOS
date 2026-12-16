@@ -130,8 +130,45 @@ export function textoEstado(p: PrestamoDeFicha): string {
 
 /**
  * Por qué no se le da un préstamo a un cliente de un trabajador inactivo: `crear_prestamo` no deja
- * asignar préstamos a un trabajador inactivo, y pasar el cliente al dueño no está decidido.
+ * asignar préstamos a un trabajador inactivo. Desde T-25 el cliente se puede pasar a otro dueño.
  */
 export function textoTrabajadorInactivo(nombre: string): string {
-  return `${nombre} ya no está activo: a sus clientes no se les dan préstamos nuevos.`;
+  return `${nombre} ya no está activo: para darle un préstamo nuevo, pasa el cliente a ti o a otro trabajador en «Cambiar dueño».`;
+}
+
+// Cambiar el dueño del cliente (T-25) --------------------------------------------------------------
+
+/**
+ * El dueño que llega del navegador: "" = el dueño (el administrador, null) o el id de un trabajador.
+ * Cualquier otra cosa no sirve (null en `ok: false`).
+ */
+export function leerDueno(
+  valor: unknown,
+): { ok: true; trabajadorId: string | null } | { ok: false } {
+  if (valor === "" || valor === null) return { ok: true, trabajadorId: null };
+  if (typeof valor === "string" && esUuid(valor)) return { ok: true, trabajadorId: valor };
+  return { ok: false };
+}
+
+/** "ti" si es el dueño; si no, el nombre del trabajador. */
+function quien(nombre: string | null): string {
+  return nombre ?? "ti";
+}
+
+/**
+ * Lo que se confirma antes de cambiar el dueño. Los préstamos que ya tiene no cambian de trabajador:
+ * lo que se le debe y lo que ya se le pagó a cada uno se queda como está (decisión del 2026-12-16).
+ * `antes` y `despues` son nombres de trabajador, o null si es el dueño.
+ */
+export function textoConfirmarCambioDueno(
+  cliente: string,
+  antes: string | null,
+  despues: string | null,
+): { cambio: string; aviso: string } {
+  return {
+    cambio: `${cliente} pasa de ${quien(antes)} a ${quien(despues)}.`,
+    aviso:
+      "Los préstamos que ya tiene no cambian: siguen siendo de quien son hoy, con lo que se le " +
+      `debe y lo que ya se le pagó a cada trabajador. Solo los préstamos nuevos serán de ${quien(despues)}.`,
+  };
 }

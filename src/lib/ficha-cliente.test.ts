@@ -2,10 +2,12 @@
 import { describe, expect, it } from "vitest";
 import {
   esIdCliente,
+  leerDueno,
   ordenarPrestamos,
   prestamoDeFicha,
   saldoDelCliente,
   textoEstado,
+  textoConfirmarCambioDueno,
   textoTrabajadorInactivo,
   type PrestamoDelCliente,
 } from "./ficha-cliente";
@@ -191,7 +193,7 @@ describe("T-07d: ordenarPrestamos y saldoDelCliente", () => {
 describe("T-07d: textoTrabajadorInactivo", () => {
   it("R-15: dice por qué no se le da un préstamo nuevo", () => {
     expect(textoTrabajadorInactivo("Beto")).toBe(
-      "Beto ya no está activo: a sus clientes no se les dan préstamos nuevos.",
+      "Beto ya no está activo: para darle un préstamo nuevo, pasa el cliente a ti o a otro trabajador en «Cambiar dueño».",
     );
   });
 });
@@ -287,5 +289,45 @@ describe("T-07d (probador): bordes de la ficha", () => {
     expect(esIdCliente("00000000000040009000000000000d01")).toBe(false);
     expect(esIdCliente("00000000-0000-4000-9000-00000000d01")).toBe(false);
     expect(esIdCliente("g0000000-0000-4000-9000-000000000d01")).toBe(false);
+  });
+});
+
+describe("T-25: leerDueno", () => {
+  it('R-15: "" o null es el dueño; un uuid es un trabajador', () => {
+    expect(leerDueno("")).toEqual({ ok: true, trabajadorId: null });
+    expect(leerDueno(null)).toEqual({ ok: true, trabajadorId: null });
+    expect(leerDueno(ID)).toEqual({ ok: true, trabajadorId: ID });
+  });
+
+  it("R-01: cualquier otra cosa no sirve", () => {
+    for (const malo of [
+      undefined,
+      42,
+      "nada",
+      ` ${ID}`,
+      ID.toUpperCase(),
+      { id: ID },
+      [ID],
+      "null",
+    ]) {
+      expect(leerDueno(malo)).toEqual({ ok: false });
+    }
+  });
+});
+
+describe("T-25: textoConfirmarCambioDueno", () => {
+  it("R-15: dice de quién a quién y que los préstamos que ya tiene no cambian", () => {
+    const { cambio, aviso } = textoConfirmarCambioDueno("Ana Prueba", "Beto", null);
+    expect(cambio).toBe("Ana Prueba pasa de Beto a ti.");
+    expect(aviso).toContain("Los préstamos que ya tiene no cambian");
+    expect(aviso).toContain("lo que ya se le pagó a cada trabajador");
+    expect(aviso).toMatch(/Solo los préstamos nuevos serán de ti\.$/);
+  });
+
+  it("R-15: de ti a un trabajador, y entre trabajadores", () => {
+    expect(textoConfirmarCambioDueno("Ana", null, "Caro").cambio).toBe("Ana pasa de ti a Caro.");
+    const entre = textoConfirmarCambioDueno("Ana", "Beto", "Caro");
+    expect(entre.cambio).toBe("Ana pasa de Beto a Caro.");
+    expect(entre.aviso).toMatch(/serán de Caro\.$/);
   });
 });

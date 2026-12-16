@@ -1,9 +1,10 @@
 "use server";
 // Préstamo nuevo para un cliente que ya existe (R-02, R-03; T-07d). Lo que manda el navegador se
 // valida otra vez aquí y la capa de acceso exige un administrador antes de tocar la base. El dueño
-// del préstamo sale de la base: es el del cliente (T-18), nunca el que diga el navegador.
+// del préstamo sale de la base: es el del cliente (T-18), nunca el que diga el navegador. Si el dueño
+// cambió desde que se revisó el préstamo (T-25), no se guarda: lo comprueba aquí y otra vez la base.
 import { refresh } from "next/cache";
-import { textoTrabajadorInactivo } from "@/lib/ficha-cliente";
+import { leerDueno, textoTrabajadorInactivo } from "@/lib/ficha-cliente";
 import {
   leerFormularioPrestamo,
   resumenDelPrestamo,
@@ -29,21 +30,34 @@ const NO_ENCONTRADO: EstadoNuevoPrestamo = {
   mensaje: "No se encontró el cliente.",
 };
 
+/** Mismo texto que `crear_prestamo_de_cliente` en la base (un archivo "use server" solo exporta funciones). */
+const DUENO_CAMBIO: EstadoNuevoPrestamo = {
+  estado: "error",
+  errores: {},
+  mensaje:
+    "El dueño de este cliente cambió mientras revisabas el préstamo. Vuelve a la ficha y revísalo otra vez.",
+};
+
 /**
- * El formulario la usa con el id del cliente atado (`crearPrestamoAccion.bind(null, id)`). Ese id
- * llega del navegador como cualquier otro dato: se revisa su forma antes de preguntarle a la base.
+ * El formulario la usa con el id del cliente y su dueño atados
+ * (`crearPrestamoAccion.bind(null, id, duenoVisto)`; dueño null = el administrador). Llegan del
+ * navegador como cualquier otro dato: se revisa su forma antes de preguntarle a la base.
  */
 export async function crearPrestamoAccion(
   clienteId: unknown,
+  duenoVisto: unknown,
   _anterior: EstadoNuevoPrestamo,
   formulario: FormData,
 ): Promise<EstadoNuevoPrestamo> {
   // Primero quién llama (guía de Next, Data Security); la capa de acceso lo vuelve a exigir.
   await requerirAdministrador();
   if (typeof clienteId !== "string" || !esUuid(clienteId)) return NO_ENCONTRADO;
+  const visto = leerDueno(duenoVisto);
+  if (!visto.ok) return DUENO_CAMBIO;
   const cliente = await leerClienteParaPrestamo(clienteId);
   if (!cliente) return NO_ENCONTRADO;
   const { trabajador } = cliente;
+  if ((trabajador?.id ?? null) !== visto.trabajadorId) return DUENO_CAMBIO;
   if (trabajador && !trabajador.activo) {
     return { estado: "error", errores: {}, mensaje: textoTrabajadorInactivo(trabajador.nombre) };
   }
@@ -59,15 +73,17 @@ export async function crearPrestamoAccion(
   );
   if (!prestamo.ok) return { estado: "error", errores: prestamo.errores };
 
-  const guardado = await crearPrestamoDeCliente(cliente.id, prestamo.valor);
+  const guardado = await crearPrestamoDeCliente(cliente.id, visto.trabajadorId, prestamo.valor);
   if (!guardado.ok) {
     return {
       estado: "error",
       errores: {},
       mensaje:
-        guardado.motivo === "no-disponible"
-          ? "El cliente o su trabajador ya no está disponible. Recarga la ficha."
-          : NO_SE_PUDO,
+        guardado.motivo === "rechazado"
+          ? guardado.mensaje
+          : guardado.motivo === "no-disponible"
+            ? "El cliente o su trabajador ya no está disponible. Recarga la ficha."
+            : NO_SE_PUDO,
     };
   }
   // Vuelve a calcular la ficha, el panel y el contador de cobros del menú.

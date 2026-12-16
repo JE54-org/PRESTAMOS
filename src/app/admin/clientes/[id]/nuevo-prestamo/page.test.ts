@@ -99,7 +99,7 @@ describe("T-07d (probador): página del préstamo nuevo", () => {
     });
     const html = await render(CLIENTE);
     expect(html).toContain(
-      "Beto ya no está activo: a sus clientes no se les dan préstamos nuevos.",
+      "Beto ya no está activo: para darle un préstamo nuevo, pasa el cliente a ti o a otro trabajador en «Cambiar dueño».",
     );
     expect(html).not.toContain("<form");
     expect(html).toContain("Volver a la ficha");

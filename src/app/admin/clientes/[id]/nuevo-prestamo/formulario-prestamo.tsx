@@ -53,10 +53,10 @@ export function FormularioPrestamo({
   cliente: ClienteParaPrestamo;
   disponible: Promise<number | null>;
 }) {
-  // El cliente va atado a la acción (guía de Next, Forms: `bind`); el servidor valida el id y lee
-  // de la base el cliente y su dueño.
+  // El cliente y el dueño que se ve aquí van atados a la acción (guía de Next, Forms: `bind`); el
+  // servidor valida los dos, lee de la base el cliente y su dueño, y no guarda si el dueño cambió.
   const [estado, accion, enviando] = useActionState(
-    crearPrestamoAccion.bind(null, cliente.id),
+    crearPrestamoAccion.bind(null, cliente.id, cliente.trabajador?.id ?? null),
     INICIAL,
   );
   const [valores, setValores] = useState(() => valoresIniciales(cliente.trabajador?.id ?? null));
