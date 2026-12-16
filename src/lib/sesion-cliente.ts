@@ -2,6 +2,7 @@
 // hasta cuándo vale. No lleva datos de la cuenta; solo el id. Sin firma válida o vencida, no hay
 // sesión. Lógica pura (sin Next) para poder probarla; la cookie la pone el servidor.
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { esUuid } from "./uuid";
 
 /** Nombre de la cookie de la sesión del cliente. */
 export const COOKIE_CLIENTE = "pje_cliente";
@@ -11,8 +12,6 @@ export const DURACION_SESION_CLIENTE_MS = 8 * 60 * 60 * 1000;
 
 /** El secreto debe tener al menos 32 caracteres (se genera con `openssl rand -base64 48`). */
 export const LARGO_MINIMO_SECRETO = 32;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 interface Contenido {
   c: string;
@@ -37,7 +36,7 @@ export function firmarSesionCliente(
   duracionMs: number = DURACION_SESION_CLIENTE_MS,
 ): string {
   revisarSecreto(secreto);
-  if (!UUID.test(clienteId)) throw new Error("Id de cliente inválido");
+  if (!esUuid(clienteId)) throw new Error("Id de cliente inválido");
   const contenido: Contenido = { c: clienteId, e: ahoraMs + duracionMs };
   const datos = Buffer.from(JSON.stringify(contenido)).toString("base64url");
   return `${datos}.${firma(datos, secreto).toString("base64url")}`;
@@ -67,7 +66,7 @@ export function verificarSesionCliente(
   }
   if (typeof contenido !== "object" || contenido === null) return null;
   const { c, e } = contenido as Partial<Contenido>;
-  if (typeof c !== "string" || !UUID.test(c)) return null;
+  if (typeof c !== "string" || !esUuid(c)) return null;
   if (typeof e !== "number" || !Number.isFinite(e) || e <= ahoraMs) return null;
   return c;
 }

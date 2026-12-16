@@ -65,7 +65,7 @@ const contar = (n: number) => `${n} ${n === 1 ? "cliente" : "clientes"}`;
  * Lista de clientes (R-01) separada por dueño (T-18): "Todos", "Míos" y "De trabajadores", con
  * filtro por trabajador; y por estado (T-20): deben, en mora o con préstamo, con el saldo, la mora
  * y el botón Abonar de cada cliente. Al llegar desde una cifra del panel, abre ese filtro sobre
- * todos los clientes. El buscador busca dentro de lo elegido.
+ * todos los clientes. El buscador busca dentro de lo elegido. Cada cliente lleva a su ficha (T-07d).
  */
 export function ListaClientes({
   clientes,
@@ -220,8 +220,9 @@ export function ListaClientes({
                 const abonar = enlaceAbonar(estado, c.cedula);
                 return (
                   <li key={c.id} className={estilos.fila}>
-                    <div className={estilos.persona}>
-                      <b>{c.nombre}</b>
+                    {/* Toda la parte del cliente lleva a su ficha (T-07d). */}
+                    <Link href={`/admin/clientes/${c.id}`} className={estilos.persona}>
+                      <b className={estilos.nombre}>{c.nombre}</b>
                       <span>
                         {c.barrio} · C.C. <span className="cifra">{formatearCedula(c.cedula)}</span>
                       </span>
@@ -239,7 +240,7 @@ export function ListaClientes({
                           <b className="cifra">{formatearPesos(estado.vencido)}</b> vencidos
                         </span>
                       )}
-                    </div>
+                    </Link>
                     <div className={estilos.accionesFila}>
                       <a
                         href={enlaceTelefono(c.telefono)}

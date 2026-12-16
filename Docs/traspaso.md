@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-15 (tras T-24, interés del trabajador al renovar). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-16 (tras el cierre de T-07d, ficha del cliente y préstamo nuevo para un cliente, con los 4 agentes; sin commit). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -27,6 +27,7 @@ Las ramas están **apiladas**: cada una sale de la anterior. `main` solo tiene e
 | `T-04/renovacion` | Sobre T-22: renovar y deshacer una renovación | No |
 | `T-23/pago-lo-cobrado` | Sobre T-04: al trabajador se le paga su parte de lo cobrado hasta la fecha (cambia T-21) | No |
 | `T-24/interes-trabajador-al-renovar` | Sobre T-23: al renovar, el interés del trabajador que el cliente no había pagado sigue siendo suyo en el ciclo nuevo | No |
+| `T-07d/ficha-cliente` | Sobre T-24: ficha del cliente y préstamo nuevo para un cliente que ya existe (sin commit hasta el cierre) | No |
 
 Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía; T-15 a T-22 se subieron el 2026-12-15).
 
@@ -35,6 +36,15 @@ Orden de merge sugerido: el de la tabla. Push y PR solo cuando el responsable lo
 **Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
 ## 2. Qué se hizo
+
+### T-07d · Ficha del cliente y préstamo nuevo para un cliente (R-01, R-02, R-03, R-04, R-05, R-15) — Hecha en local (2026-12-16), cerrada con los 4 agentes; sin commit
+- `/admin/clientes/[id]` (`src/app/admin/clientes/[id]/page.tsx`): datos, de quién es, "Debe en total", Llamar, "Nuevo préstamo" y la lista de sus préstamos (activos primero) con estado, saldo del ciclo vigente, próxima cuota y atajos Abonar / Renovar. Id inválido o inexistente: "Cliente no encontrado" (el inválido sin consultar la base). La lista de clientes enlaza cada cliente a su ficha.
+- `/admin/clientes/[id]/nuevo-prestamo`: mismos campos y resumen del alta (componente `src/app/admin/clientes/campos-prestamo.tsx`, que ahora usa también el alta), paso de revisar y confirmar, acción `crearPrestamoAccion` que lee el cliente de la base y guarda con `crearPrestamoDeCliente` → `crear_prestamo`. **El préstamo es del dueño del cliente** (si es de un trabajador, 20 % / 10 % por defecto). Cliente de un trabajador inactivo: bloqueado con aviso (decisión pendiente del responsable, en Propuestas).
+- Lógica pura en `src/lib/ficha-cliente.ts`; lecturas en `src/lib/servidor/clientes.ts` (`leerFichaCliente`, `leerClienteParaPrestamo`); `resumenDelPrestamo` en `src/lib/nuevo-prestamo.ts`. Sin migraciones; pgTAP nueva `supabase/tests/database/ficha_cliente.test.sql` (9).
+- `<Navegacion />` ahora va en `<Suspense>` en el layout de `/admin` (respaldo `EnlacesNavegacion` sin sección activa): sin eso, la ruta dinámica rompe la compilación.
+- **Cargar el cuaderno:** un cliente con varios préstamos se carga con el alta (primer préstamo) y luego "Nuevo préstamo" en su ficha con la fecha real de cada desembolso; lo ya pagado, con abonos de fecha pasada.
+- Verificado: `npm test` (1083), lint, formato, tipos y build en verde; pgTAP solo con las 5 fallas de conteo conocidas; Chromium a 360 y 1366 px (puerto 3125) de la lista, la ficha (cliente del dueño y de trabajador), "no encontrado" y el préstamo nuevo hasta el paso de revisar, sin guardar. **No verificado:** guardar desde la pantalla, la ficha con préstamos pagados, anulados o en mora en pantalla, celular real y producción.
+- Cierre con los 4 agentes (2026-12-16): probador (+30 pruebas, páginas renderizadas en el servidor con `react-dom/static`, 20 mutaciones detectadas), verificador (todo en verde; pgTAP solo con las 5 fallas conocidas), simplificador (`ResumenPrestamo` compartido, `enfocarPrimero`, sin el mapa `TONO`) y revisor (sin importantes). Correcciones del revisor: formatear el monto al salir del campo va por `alFormatear` (`montoAlSalir` en `src/lib/nuevo-prestamo.ts`) y no borra el error del monto en el alta ni en el préstamo nuevo; `esUuid` único en `src/lib/uuid.ts` (ficha, abono, renovación, sesión del cliente; solo minúsculas, como antes); el cliente del préstamo nuevo va atado a la acción con `crearPrestamoAccion.bind(null, cliente.id)` y la acción lo valida con `esUuid` (ya no hay campo oculto `cliente`). Al final: `npm test` 1120 en verde, lint, formato, tipos y `npm run build` en verde.
 
 ### T-24 · Interés del trabajador al renovar (R-06, R-15) — Hecha en local (2026-12-15), cerrada con los 4 agentes y con commit
 - Decisión del responsable del 2026-12-15: al renovar el préstamo de un trabajador, su interés que el cliente no había pagado pasa al ciclo nuevo como suyo y se le paga a medida que el cliente pague. Ejemplo: 300.000 al 20 %/10 %, pagó 180.000 (15.000 del trabajador), renueva con 120.000 → ciclo nuevo con 30.000 del dueño y 30.000 + 15.000 = 45.000 del trabajador.
@@ -151,7 +161,7 @@ Cada tarea nueva se explica al responsable y espera su OK antes de construirla (
 
 1. **Resto de T-07 (R-04, R-10):** (la renovación quedó hecha en T-04)
    - ~~Abono rápido~~ **Hecho en T-07c** (registrar y anular). Falta, si se quiere, un abono más rápido desde la lista de clientes.
-   - **Ficha del cliente** con sus préstamos y "Nuevo préstamo" para un cliente existente (usar `crear_prestamo`). Si se agrega `/admin/clientes/[id]`, envolver `<Navegacion />` en `<Suspense>` (ver propuestas del plan).
+   - ~~Ficha del cliente y "Nuevo préstamo" para un cliente existente~~ **Hecho en T-07d** (cerrada con los 4 agentes el 2026-12-16). Queda la edición de los datos del cliente.
    - ~~Renovación (T-04 + pantalla)~~ **Hecha en T-04** (ver arriba).
 2. **T-14b:** pagos del trabajador que el dueño aprueba, y cuadre por trabajador (R-16; T-14a ya está, ver arriba). **Orden confirmado por el responsable el 2026-12-11:** primero cerrar T-17, T-18 y T-14a; después el abono rápido de T-07 (su función de guardar abonos la usa la confirmación de T-14b); después T-14b. Criterios en `Docs/decisiones.md` (2026-12-11).
 3. **T-10:** portal del cliente completo en `/mi-cuenta`.

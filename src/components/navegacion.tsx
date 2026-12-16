@@ -41,14 +41,22 @@ const SECCIONES = [
   { ruta: "/admin/simulador", nombre: "Simulador", icono: ICONOS.simulador },
 ];
 
-/** `contador`: el número de cobros de hoy junto a "Panel" (lo arma el servidor, ver ContadorCobros). */
-export default function Navegacion({ contador }: { contador?: ReactNode }) {
-  const ruta = usePathname();
-
+/**
+ * La barra con sus enlaces; `ruta` marca la sección activa (null: ninguna, mientras se conoce).
+ * `contador`: el número de cobros de hoy junto a "Panel" (lo arma el servidor, ver ContadorCobros).
+ */
+export function EnlacesNavegacion({
+  ruta,
+  contador,
+}: {
+  ruta: string | null;
+  contador?: ReactNode;
+}) {
   return (
     <nav className={estilos.nav} aria-label="Secciones">
       {SECCIONES.map((s) => {
-        const activa = s.ruta === "/admin" ? ruta === "/admin" : ruta.startsWith(s.ruta);
+        const activa =
+          ruta !== null && (s.ruta === "/admin" ? ruta === "/admin" : ruta.startsWith(s.ruta));
         return (
           <Link
             key={s.ruta}
@@ -76,4 +84,13 @@ export default function Navegacion({ contador }: { contador?: ReactNode }) {
       })}
     </nav>
   );
+}
+
+/**
+ * La barra con la sección de la dirección actual. Con rutas dinámicas (la ficha del cliente,
+ * T-07d) la dirección no se conoce al prerenderizar: va dentro de un `<Suspense>` cuyo respaldo es
+ * `EnlacesNavegacion` sin sección activa (node_modules/next/dist/docs/app/api-reference/functions/use-pathname.md).
+ */
+export default function Navegacion({ contador }: { contador?: ReactNode }) {
+  return <EnlacesNavegacion ruta={usePathname()} contador={contador} />;
 }

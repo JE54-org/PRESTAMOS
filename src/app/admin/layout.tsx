@@ -4,7 +4,7 @@ import { salir } from "@/app/acciones-ingreso";
 import { AvisoSolicitudes } from "@/components/aviso-solicitudes";
 import { ContadorCobros } from "@/components/contador-cobros";
 import { Marca } from "@/components/marca";
-import Navegacion from "@/components/navegacion";
+import Navegacion, { EnlacesNavegacion } from "@/components/navegacion";
 import { requerirAdministrador } from "@/lib/servidor/sesion";
 import estilos from "./layout.module.css";
 
@@ -28,13 +28,17 @@ export default function LayoutAdmin({ children }: LayoutProps<"/admin">) {
           <Link href="/admin" className={estilos.inicio} aria-label="Préstamos JE, panel">
             <Marca />
           </Link>
-          <Navegacion
-            contador={
-              <Suspense fallback={null}>
-                <ContadorCobros />
-              </Suspense>
-            }
-          />
+          {/* La ficha del cliente (/admin/clientes/[id]) no conoce su dirección al prerenderizar:
+              mientras tanto se ve la barra sin sección activa ni contador. */}
+          <Suspense fallback={<EnlacesNavegacion ruta={null} />}>
+            <Navegacion
+              contador={
+                <Suspense fallback={null}>
+                  <ContadorCobros />
+                </Suspense>
+              }
+            />
+          </Suspense>
           <form action={salir}>
             <button type="submit" className={estilos.salir}>
               Salir

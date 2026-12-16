@@ -5,8 +5,7 @@ import { estadoPrestamo, type Abono } from "./cartera";
 import { coincideCliente } from "./cliente";
 import { leerFechaIso } from "./fechas";
 import { ErrorPrestamo, formatearPesos, leerPesos, type Cuota } from "./prestamo";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+import { esUuid } from "./uuid";
 
 export const MOTIVO_MINIMO = 3;
 export const MOTIVO_MAXIMO = 200;
@@ -106,7 +105,7 @@ export function validarAbonoNuevo(
 ): ResultadoAbono {
   const errores: ErroresAbono = {};
   const prestamoId = entrada.prestamo.trim();
-  if (!UUID.test(prestamoId)) errores.prestamo = "Elige el préstamo al que va el abono.";
+  if (!esUuid(prestamoId)) errores.prestamo = "Elige el préstamo al que va el abono.";
 
   let valor = 0;
   if (entrada.monto.trim() === "") {
@@ -141,7 +140,7 @@ export function validarAnulacion(entrada: {
   motivo: string;
 }): { ok: true; abonoId: string; motivo: string } | { ok: false; error: string } {
   const abonoId = entrada.abono.trim();
-  if (!UUID.test(abonoId)) return { ok: false, error: "No se encontró el abono." };
+  if (!esUuid(abonoId)) return { ok: false, error: "No se encontró el abono." };
   const motivo = entrada.motivo.trim();
   if (motivo.length < MOTIVO_MINIMO || motivo.length > MOTIVO_MAXIMO) {
     return {

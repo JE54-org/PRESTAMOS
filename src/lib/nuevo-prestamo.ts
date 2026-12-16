@@ -151,6 +151,36 @@ export function validarPrestamo(entrada: FormularioPrestamo, hoy: string): Resul
   }
 }
 
+/** Lo que se muestra de un préstamo recién creado (alta de cliente y préstamo de un cliente). */
+export interface ResumenPrestamoCreado {
+  total: number;
+  numeroCuotas: number;
+  valorCuota: number;
+  ultimaCuota: number;
+  frecuencia: Frecuencia;
+  /** Fecha AAAA-MM-DD de la primera cuota. */
+  primeraCuota: string;
+  /** Si es de un trabajador: tu parte del interés y la de él (R-15). */
+  reparto?: { interesDueno: number; interesTrabajador: number };
+}
+
+/** El resumen de un préstamo ya validado, para el aviso de "registrado". */
+export function resumenDelPrestamo(p: PrestamoNuevo): ResumenPrestamoCreado {
+  const { calculo, datos, cuotas, trabajadorId, interesDueno } = p;
+  const resumen: ResumenPrestamoCreado = {
+    total: calculo.total,
+    numeroCuotas: calculo.numeroCuotas,
+    valorCuota: calculo.valorCuota,
+    ultimaCuota: calculo.ultimaCuota,
+    frecuencia: datos.frecuencia,
+    primeraCuota: cuotas[0].vence,
+  };
+  if (trabajadorId !== null) {
+    resumen.reparto = { interesDueno, interesTrabajador: calculo.interes - interesDueno };
+  }
+  return resumen;
+}
+
 /** Lee los campos del préstamo de un formulario; lo que no sea texto (o falte) cuenta como vacío. */
 export function leerFormularioPrestamo(formulario: FormData): FormularioPrestamo {
   const leido = {} as Required<FormularioPrestamo>;
@@ -159,4 +189,23 @@ export function leerFormularioPrestamo(formulario: FormData): FormularioPrestamo
     leido[campo] = typeof v === "string" ? v : "";
   }
   return leido;
+}
+
+const MILES = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
+
+/**
+ * El monto con puntos de miles al salir del campo ("1500000" → "1.500.000"), o null si se deja
+ * como está (ya formateado, vacío, en cero o que no se puede leer). Formatear solo cambia cómo se
+ * ve: no es una corrección, así que el error del monto (p. ej. sobre el máximo) se conserva.
+ */
+export function montoAlSalir(texto: string): string | null {
+  let pesos: number;
+  try {
+    pesos = leerPesos(texto);
+  } catch {
+    // Se deja como está: al enviar, el error explica qué corregir.
+    return null;
+  }
+  const formateado = MILES.format(pesos);
+  return pesos > 0 && formateado !== texto ? formateado : null;
 }

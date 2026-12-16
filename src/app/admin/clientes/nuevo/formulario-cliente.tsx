@@ -11,18 +11,17 @@ import {
   type CampoPrestamo,
   type FormularioPrestamo,
 } from "@/lib/nuevo-prestamo";
-import {
-  fechaEnColombia,
-  formatearPesos,
-  FRECUENCIAS,
-  leerPesos,
-  PLAZO_MAXIMO,
-  TASA_POR_DEFECTO,
-} from "@/lib/prestamo";
+import { fechaEnColombia, TASA_POR_DEFECTO } from "@/lib/prestamo";
 import { TASA_CLIENTE_TRABAJADOR_POR_DEFECTO, TASA_DUENO_POR_DEFECTO } from "@/lib/reparto";
-import { fechaLarga, NOMBRE_FRECUENCIA, textoCuotas } from "@/lib/resumen";
 import type { OpcionTrabajador } from "@/lib/servidor/trabajadores";
 import { crearClienteAccion, type ErroresAlta, type EstadoNuevoCliente } from "../acciones";
+import {
+  CamposPrestamo,
+  describir,
+  idCampoPrestamo,
+  Mensajes,
+  ResumenPrestamo,
+} from "../campos-prestamo";
 import campos from "@/components/campos.module.css";
 import estilos from "../clientes.module.css";
 
@@ -48,8 +47,6 @@ const PRESTAMO_INICIAL: Required<FormularioPrestamo> = {
 };
 
 const INICIAL: EstadoNuevoCliente = { estado: "inicial" };
-
-const MILES = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
 
 interface DefinicionCampo {
   etiqueta: string;
@@ -86,33 +83,13 @@ const DEFINICION: Record<CampoCliente, DefinicionCampo> = {
 };
 
 const idCampo = (campo: CampoAlta) =>
-  (CAMPOS_CLIENTE as readonly string[]).includes(campo) ? `cliente-${campo}` : `prestamo-${campo}`;
+  (CAMPOS_CLIENTE as readonly string[]).includes(campo)
+    ? `cliente-${campo}`
+    : idCampoPrestamo(campo as CampoPrestamo);
 
 function enfocarPrimero(errores: ErroresAlta) {
   const primero = [...CAMPOS_CLIENTE, ...CAMPOS_PRESTAMO].find((c) => errores[c]);
   if (primero) document.getElementById(idCampo(primero))?.focus();
-}
-
-/** Ayuda y error de un campo, enlazados con aria-describedby. */
-function Mensajes({ id, ayuda, error }: { id: string; ayuda?: string; error?: string }) {
-  return (
-    <>
-      {ayuda && (
-        <small id={`${id}-ayuda`} className={campos.ayuda}>
-          {ayuda}
-        </small>
-      )}
-      {error && (
-        <small id={`${id}-error`} className={campos.error}>
-          {error}
-        </small>
-      )}
-    </>
-  );
-}
-
-function describir(id: string, ayuda: string | undefined, error: string | undefined) {
-  return [ayuda && `${id}-ayuda`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
 }
 
 /**
@@ -179,37 +156,6 @@ function SelectorDueno({
   );
 }
 
-/**
- * Aviso (sin bloquear) si el préstamo es mayor que lo disponible en la caja (R-14). Si la caja no
- * se pudo leer (`null`) no se muestra nada.
- */
-function AvisoCaja({
-  disponible,
-  capital,
-}: {
-  disponible: Promise<number | null>;
-  capital: number;
-}) {
-  const enCaja = use(disponible);
-  if (enCaja === null || capital <= enCaja) return null;
-  return (
-    <p className={`${estilos.avisoCaja} ${estilos.ancho}`} role="status">
-      {enCaja < 0 ? (
-        <>
-          La caja está en negativo (<b className="cifra">{formatearPesos(enCaja)}</b>): ya se prestó
-          más de lo registrado.
-        </>
-      ) : (
-        <>
-          En la caja hay <b className="cifra">{formatearPesos(enCaja)}</b> disponibles y este
-          préstamo es de <b className="cifra">{formatearPesos(capital)}</b>.
-        </>
-      )}{" "}
-      Puedes guardarlo igual; recuerda registrar en la caja el dinero que pusiste.
-    </p>
-  );
-}
-
 export function FormularioCliente({
   disponible,
   trabajadores,
@@ -257,36 +203,7 @@ export function FormularioCliente({
           <b>{estado.nombre}</b> ya está en tu cartera. Para consultar su cuenta entra con su cédula
           y el PIN <b className="cifra">{estado.pin}</b> (los últimos 4 números de la cédula).
         </p>
-        {p && (
-          <dl className={estilos.resumen}>
-            <div>
-              <dt>Total a pagar</dt>
-              <dd className="cifra">{formatearPesos(p.total)}</dd>
-            </div>
-            <div>
-              <dt>{textoCuotas(p.numeroCuotas, p.frecuencia)}</dt>
-              <dd>
-                <span className="cifra">{formatearPesos(p.valorCuota)}</span>
-                {p.ultimaCuota !== p.valorCuota && (
-                  <small>la última de {formatearPesos(p.ultimaCuota)}</small>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Primera cuota</dt>
-              <dd>{fechaLarga(p.primeraCuota)}</dd>
-            </div>
-            {p.reparto && (
-              <div>
-                <dt>Tu ganancia</dt>
-                <dd>
-                  <span className="cifra">{formatearPesos(p.reparto.interesDueno)}</span>
-                  <small>y {formatearPesos(p.reparto.interesTrabajador)} para el trabajador</small>
-                </dd>
-              </div>
-            )}
-          </dl>
-        )}
+        {p && <ResumenPrestamo resumen={p} />}
         <div className={estilos.acciones}>
           <button
             type="button"
@@ -318,7 +235,6 @@ export function FormularioCliente({
   const mensaje = erroresLocales === null && estado.estado === "error" ? estado.mensaje : undefined;
   // Resumen en vivo del préstamo con el motor; si falta un dato no se muestra nada todavía.
   const vistaPrevia = conPrestamo && hoy ? validarPrestamo(prestamo, hoy) : null;
-  const calculo = vistaPrevia?.ok ? vistaPrevia.valor : null;
 
   function marcarCorregido(campo: CampoAlta) {
     if (errores[campo]) setCorregidos((anterior) => new Set(anterior).add(campo));
@@ -343,6 +259,11 @@ export function FormularioCliente({
     marcarCorregido(campo);
   }
 
+  /** Los puntos de miles al salir del monto: no es una corrección, el error se queda. */
+  function formatearMonto(monto: string) {
+    setPrestamo((anterior) => ({ ...anterior, monto }));
+  }
+
   // Al pasar de "Mío" a un trabajador (o al revés) las tasas vuelven a las de por defecto: 20 % el
   // cliente y 10 % tú con un trabajador; 10 % si es tuyo. Entre trabajadores se dejan como están.
   function cambiarDueno(id: string) {
@@ -359,15 +280,6 @@ export function FormularioCliente({
     marcarCorregido("trabajador");
     marcarCorregido("tasa");
     marcarCorregido("tasaDueno");
-  }
-
-  function formatearMonto() {
-    try {
-      const pesos = leerPesos(prestamo.monto);
-      if (pesos > 0) setPrestamo((p) => ({ ...p, monto: MILES.format(pesos) }));
-    } catch {
-      // Se deja como está: al enviar, el error explica qué corregir.
-    }
   }
 
   function antesDeEnviar(e: React.FormEvent<HTMLFormElement>) {
@@ -387,16 +299,6 @@ export function FormularioCliente({
     // Pasa al servidor, que valida otra vez; desde aquí se muestran sus errores.
     setErroresLocales(null);
   }
-
-  const idMonto = idCampo("monto");
-  const idMeses = idCampo("meses");
-  const idFrecuencia = idCampo("frecuencia");
-  const idTasa = idCampo("tasa");
-  const idTasaDueno = idCampo("tasaDueno");
-  const idDesembolso = idCampo("desembolso");
-  const deTrabajador = prestamo.trabajador !== "";
-  const ayudaTasaDueno = "Lo que te paga el trabajador; el resto del interés es de él.";
-  const ayudaDesembolso = "Hoy o un día anterior, si el préstamo ya se había entregado.";
 
   return (
     <form
@@ -454,171 +356,15 @@ export function FormularioCliente({
       </label>
 
       {conPrestamo && (
-        <fieldset className={estilos.grupo}>
-          <legend>Préstamo</legend>
-
-          <div className="campo">
-            <label htmlFor={idMonto}>Monto a prestar</label>
-            <div className={campos.conPrefijo}>
-              <span aria-hidden="true">$</span>
-              <input
-                id={idMonto}
-                name="monto"
-                inputMode="numeric"
-                autoComplete="off"
-                value={prestamo.monto}
-                onChange={(e) => cambiarPrestamo("monto", e.target.value)}
-                onBlur={formatearMonto}
-                aria-invalid={errores.monto ? true : undefined}
-                aria-describedby={describir(idMonto, undefined, errores.monto)}
-              />
-            </div>
-            <Mensajes id={idMonto} error={errores.monto} />
-          </div>
-
-          <div className="campo">
-            <label htmlFor={idMeses}>Plazo</label>
-            <select
-              id={idMeses}
-              name="meses"
-              className={campos.selector}
-              value={prestamo.meses}
-              onChange={(e) => cambiarPrestamo("meses", e.target.value)}
-              aria-invalid={errores.meses ? true : undefined}
-              aria-describedby={describir(idMeses, undefined, errores.meses)}
-            >
-              {Array.from({ length: PLAZO_MAXIMO }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m}>
-                  {m} {m === 1 ? "mes" : "meses"}
-                </option>
-              ))}
-            </select>
-            <Mensajes id={idMeses} error={errores.meses} />
-          </div>
-
-          <fieldset
-            className={`campo ${estilos.ancho}`}
-            aria-describedby={describir(idFrecuencia, undefined, errores.frecuencia)}
-          >
-            <legend>Frecuencia de pago</legend>
-            <div className={campos.segmentos}>
-              {FRECUENCIAS.map((f, i) => (
-                <label
-                  key={f}
-                  className={f === prestamo.frecuencia ? campos.segmentoActivo : undefined}
-                >
-                  <input
-                    id={i === 0 ? idFrecuencia : undefined}
-                    type="radio"
-                    name="frecuencia"
-                    value={f}
-                    checked={f === prestamo.frecuencia}
-                    onChange={() => cambiarPrestamo("frecuencia", f)}
-                  />
-                  {NOMBRE_FRECUENCIA[f]}
-                </label>
-              ))}
-            </div>
-            <Mensajes id={idFrecuencia} error={errores.frecuencia} />
-          </fieldset>
-
-          <div className="campo">
-            <label htmlFor={idTasa}>
-              {deTrabajador ? "Interés mensual del cliente" : "Interés mensual"}
-            </label>
-            <div className={campos.conSufijo}>
-              <input
-                id={idTasa}
-                name="tasa"
-                inputMode="decimal"
-                autoComplete="off"
-                value={prestamo.tasa}
-                onChange={(e) => cambiarPrestamo("tasa", e.target.value)}
-                aria-invalid={errores.tasa ? true : undefined}
-                aria-describedby={describir(idTasa, undefined, errores.tasa)}
-              />
-              <span aria-hidden="true">%</span>
-            </div>
-            <Mensajes id={idTasa} error={errores.tasa} />
-          </div>
-
-          {deTrabajador && (
-            <div className="campo">
-              <label htmlFor={idTasaDueno}>Tu interés mensual</label>
-              <div className={campos.conSufijo}>
-                <input
-                  id={idTasaDueno}
-                  name="tasaDueno"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={prestamo.tasaDueno}
-                  onChange={(e) => cambiarPrestamo("tasaDueno", e.target.value)}
-                  aria-invalid={errores.tasaDueno ? true : undefined}
-                  aria-describedby={describir(idTasaDueno, ayudaTasaDueno, errores.tasaDueno)}
-                />
-                <span aria-hidden="true">%</span>
-              </div>
-              <Mensajes id={idTasaDueno} ayuda={ayudaTasaDueno} error={errores.tasaDueno} />
-            </div>
-          )}
-
-          <div className="campo">
-            <label htmlFor={idDesembolso}>Desembolso</label>
-            <input
-              id={idDesembolso}
-              name="desembolso"
-              type="date"
-              max={hoy || undefined}
-              value={prestamo.desembolso}
-              onChange={(e) => cambiarPrestamo("desembolso", e.target.value)}
-              aria-invalid={errores.desembolso ? true : undefined}
-              aria-describedby={describir(idDesembolso, ayudaDesembolso, errores.desembolso)}
-            />
-            <Mensajes id={idDesembolso} ayuda={ayudaDesembolso} error={errores.desembolso} />
-          </div>
-
-          {calculo && (
-            <Suspense fallback={null}>
-              <AvisoCaja disponible={disponible} capital={calculo.calculo.capital} />
-            </Suspense>
-          )}
-
-          <div className={`${estilos.vistaPrevia} ${estilos.ancho}`} aria-live="polite">
-            {calculo ? (
-              <>
-                <p>
-                  <small>Total a pagar</small>
-                  <b className="cifra">{formatearPesos(calculo.calculo.total)}</b>
-                </p>
-                <p>
-                  <small>
-                    {textoCuotas(calculo.calculo.numeroCuotas, calculo.datos.frecuencia)}
-                  </small>
-                  <b className="cifra">{formatearPesos(calculo.calculo.valorCuota)}</b>
-                </p>
-                <p>
-                  <small>Primera cuota</small>
-                  <b>{fechaLarga(calculo.cuotas[0].vence)}</b>
-                </p>
-                {calculo.trabajadorId !== null && (
-                  <p>
-                    <small>Tu ganancia · del trabajador</small>
-                    <b className="cifra">
-                      {formatearPesos(calculo.interesDueno)} ·{" "}
-                      {formatearPesos(calculo.calculo.interes - calculo.interesDueno)}
-                    </b>
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className={campos.ayuda}>
-                {prestamo.monto.trim() === "" || !vistaPrevia || vistaPrevia.ok
-                  ? "Escribe el monto para ver el total y el valor de las cuotas."
-                  : `Revisa los datos del préstamo: ${Object.values(vistaPrevia.errores)[0]}`}
-              </p>
-            )}
-          </div>
-        </fieldset>
+        <CamposPrestamo
+          valores={prestamo}
+          errores={errores}
+          hoy={hoy}
+          vista={vistaPrevia}
+          disponible={disponible}
+          alCambiar={cambiarPrestamo}
+          alFormatear={formatearMonto}
+        />
       )}
 
       {mensaje && (

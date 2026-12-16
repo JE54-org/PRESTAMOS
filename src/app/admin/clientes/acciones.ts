@@ -12,28 +12,17 @@ import {
 import {
   CAMPO_CON_PRESTAMO,
   leerFormularioPrestamo,
+  resumenDelPrestamo,
   validarPrestamo,
   type ErroresPrestamo,
+  type ResumenPrestamoCreado,
 } from "@/lib/nuevo-prestamo";
-import { fechaEnColombia, type Frecuencia } from "@/lib/prestamo";
+import { fechaEnColombia } from "@/lib/prestamo";
 import { crearCliente, crearClienteConPrestamo } from "@/lib/servidor/clientes";
 import { requerirAdministrador } from "@/lib/servidor/sesion";
 import { validarDueno } from "@/lib/trabajador";
 
 export type ErroresAlta = ErroresCliente & ErroresPrestamo;
-
-/** Lo que se muestra del préstamo recién creado. */
-export interface ResumenPrestamoCreado {
-  total: number;
-  numeroCuotas: number;
-  valorCuota: number;
-  ultimaCuota: number;
-  frecuencia: Frecuencia;
-  /** Fecha AAAA-MM-DD de la primera cuota. */
-  primeraCuota: string;
-  /** Si es de un trabajador: tu parte del interés y la de él (R-15). */
-  reparto?: { interesDueno: number; interesTrabajador: number };
-}
 
 export type EstadoNuevoCliente =
   | { estado: "inicial" }
@@ -93,28 +82,11 @@ export async function crearClienteAccion(
         };
   }
 
-  const creado: EstadoNuevoCliente = {
+  return {
     estado: "creado",
     id: guardado.id,
     nombre: cliente.valor.nombre,
     pin: pinDeCedula(cliente.valor.cedula),
+    ...(prestamo ? { prestamo: resumenDelPrestamo(prestamo.valor) } : {}),
   };
-  if (prestamo) {
-    const { calculo, datos, cuotas, trabajadorId, interesDueno } = prestamo.valor;
-    creado.prestamo = {
-      total: calculo.total,
-      numeroCuotas: calculo.numeroCuotas,
-      valorCuota: calculo.valorCuota,
-      ultimaCuota: calculo.ultimaCuota,
-      frecuencia: datos.frecuencia,
-      primeraCuota: cuotas[0].vence,
-    };
-    if (trabajadorId !== null) {
-      creado.prestamo.reparto = {
-        interesDueno,
-        interesTrabajador: calculo.interes - interesDueno,
-      };
-    }
-  }
-  return creado;
 }

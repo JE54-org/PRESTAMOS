@@ -14,12 +14,11 @@
 import { MOTIVO_MAXIMO, MOTIVO_MINIMO } from "./abono";
 import { validarPrestamo, type ErroresPrestamo, type PrestamoNuevo } from "./nuevo-prestamo";
 import { ErrorPrestamo, formatearPesos, leerPesos, type Frecuencia } from "./prestamo";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+import { esUuid } from "./uuid";
 
 /** ¿Tiene forma de id de préstamo? (antes de preguntarle a la base). */
 export function esIdPrestamo(texto: string): boolean {
-  return UUID.test(texto);
+  return esUuid(texto);
 }
 
 /** Lo que muestra la pantalla de renovar de un préstamo activo (su ciclo vigente). */
@@ -106,7 +105,7 @@ export function validarRenovacion(
 ): ResultadoRenovacion {
   const errores: ErroresRenovacion = {};
   const prestamoId = entrada.prestamo.trim();
-  if (!UUID.test(prestamoId)) errores.prestamo = "No se encontró el préstamo.";
+  if (!esUuid(prestamoId)) errores.prestamo = "No se encontró el préstamo.";
   if (!(Number.isSafeInteger(saldo) && saldo > 0)) {
     errores.prestamo = "Este préstamo ya está pagado: hazle un préstamo nuevo.";
   }
@@ -195,7 +194,7 @@ export function validarDeshacer(entrada: {
   motivo: string;
 }): { ok: true; prestamoId: string; motivo: string } | { ok: false; error: string } {
   const prestamoId = entrada.prestamo.trim();
-  if (!UUID.test(prestamoId)) return { ok: false, error: "No se encontró el préstamo." };
+  if (!esUuid(prestamoId)) return { ok: false, error: "No se encontró el préstamo." };
   const motivo = entrada.motivo.trim();
   if (motivo.length < MOTIVO_MINIMO || motivo.length > MOTIVO_MAXIMO) {
     return {

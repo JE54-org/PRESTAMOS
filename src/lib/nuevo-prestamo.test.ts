@@ -1,6 +1,11 @@
 // R-02, R-03: datos del préstamo que se crea con el cliente (T-07b).
 import { describe, expect, it } from "vitest";
-import { leerFormularioPrestamo, validarPrestamo, type FormularioPrestamo } from "./nuevo-prestamo";
+import {
+  leerFormularioPrestamo,
+  resumenDelPrestamo,
+  validarPrestamo,
+  type FormularioPrestamo,
+} from "./nuevo-prestamo";
 import {
   calcularPrestamo,
   calendarioCuotas,
@@ -325,5 +330,49 @@ describe("R-15: validarPrestamo con trabajador", () => {
     f.set("trabajador", TRABAJADOR);
     f.set("tasaDueno", "10");
     expect(leerFormularioPrestamo(f)).toMatchObject({ trabajador: TRABAJADOR, tasaDueno: "10" });
+  });
+});
+
+describe("T-07d: resumenDelPrestamo", () => {
+  function valido(cambios: Partial<FormularioPrestamo> = {}) {
+    const r = validarPrestamo(
+      {
+        monto: "1.000.000",
+        meses: "3",
+        frecuencia: "semanal",
+        tasa: "10",
+        desembolso: "2026-12-01",
+        ...cambios,
+      },
+      "2026-12-15",
+    );
+    if (!r.ok) throw new Error("préstamo de prueba inválido");
+    return r.valor;
+  }
+
+  it("R-02: resume el total, las cuotas (con la última) y la primera fecha, sin reparto si es del dueño", () => {
+    expect(resumenDelPrestamo(valido())).toEqual({
+      total: 1_300_000,
+      numeroCuotas: 12,
+      valorCuota: 108_400,
+      ultimaCuota: 107_600,
+      frecuencia: "semanal",
+      primeraCuota: "2026-12-08",
+    });
+  });
+
+  it("R-15: con trabajador agrega tu parte del interés y la de él", () => {
+    const r = resumenDelPrestamo(
+      valido({
+        monto: "100.000",
+        meses: "1",
+        frecuencia: "mensual",
+        tasa: "20",
+        trabajador: "00000000-0000-4000-b000-000000000001",
+        tasaDueno: "10",
+      }),
+    );
+    expect(r.reparto).toEqual({ interesDueno: 10_000, interesTrabajador: 10_000 });
+    expect(r.total).toBe(120_000);
   });
 });

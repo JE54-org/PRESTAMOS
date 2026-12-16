@@ -1,0 +1,214 @@
+/* Ficha del cliente (T-07d). Celular primero (360 px): una columna y botones de 44 px o más. En PC
+   (900 px o más) los datos van a la izquierda y los préstamos a la derecha. */
+
+.volver {
+  margin-bottom: 14px;
+}
+
+.ficha {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .ficha {
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+.datos {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.datos h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 5vw, 1.8rem);
+  overflow-wrap: anywhere;
+}
+
+.dueno {
+  justify-self: start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--principal) 12%, var(--fondo));
+  color: var(--principal);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.listaDatos {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.listaDatos div {
+  display: grid;
+  gap: 2px;
+}
+
+.listaDatos dt,
+.cifras dt {
+  color: var(--tinta-suave);
+  font-size: 0.85rem;
+}
+
+.listaDatos dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Cada botón en una línea: si no caben dos por fila, bajan uno por fila. */
+.botones > * {
+  flex: 1 1 auto;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.debe {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.nota {
+  margin: 0;
+  color: var(--tinta-suave);
+  font-size: 0.9rem;
+}
+
+.prestamos {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.prestamos h2 {
+  margin: 0;
+}
+
+.prestamos h2 small {
+  color: var(--tinta-suave);
+  font-family: var(--letra-texto);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.listaPrestamos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+@media (min-width: 1180px) {
+  .listaPrestamos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.prestamo {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  box-shadow: var(--sombra-1);
+  min-width: 0;
+}
+
+.cabezaPrestamo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.cabezaPrestamo h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.estado {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--superficie-2);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.alDia {
+  background: color-mix(in oklab, var(--principal) 12%, var(--fondo));
+  color: var(--principal);
+}
+
+.mora {
+  background: var(--error-fondo);
+  color: var(--error-tinta);
+}
+
+.cerrado {
+  color: var(--tinta-suave);
+}
+
+.condiciones {
+  margin: 0;
+  color: var(--tinta-suave);
+  font-size: 0.9rem;
+}
+
+.cifras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin: 0;
+}
+
+.cifras dd {
+  margin: 2px 0 0;
+  display: grid;
+  gap: 2px;
+  font-weight: 700;
+}
+
+.cifras dd small {
+  color: var(--tinta-suave);
+  font-weight: 400;
+}
+
+.textoMora {
+  color: var(--error-tinta);
+}
+
+.vacio {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  max-width: 640px;
+}
+
+.vacio h1,
+.vacio p {
+  margin: 0;
+}
+
+/* Pantalla de préstamo nuevo: para quién es. */
+.para {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 14px;
+}

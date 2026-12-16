@@ -143,6 +143,22 @@
   min-width: 0;
 }
 
+/* La parte del cliente es el enlace a su ficha (T-07d): ocupa el espacio libre de la fila para
+   que sea fácil de tocar, y el nombre se subraya como enlace. */
+a.persona {
+  flex: 1 1 200px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.persona .nombre {
+  color: var(--principal);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
 .persona b {
   overflow-wrap: anywhere;
 }
@@ -322,4 +338,13 @@
   .resumen {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* Paso de revisar el préstamo nuevo de un cliente (T-07d): lo que se va a guardar, en una frase. */
+.confirmar {
+  margin: 0;
+  padding: 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+  line-height: 1.5;
 }

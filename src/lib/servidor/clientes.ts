@@ -1,8 +1,17 @@
 // Capa de acceso a los clientes (R-01). Cada función exige un administrador cerca del dato y usa su
 // propia sesión de Supabase, así que RLS también lo exige en la base.
 import "server-only";
+import { connection } from "next/server";
 import type { DatosCliente, DuenoDeCliente } from "@/lib/cliente";
+import {
+  esIdCliente,
+  ordenarPrestamos,
+  prestamoDeFicha,
+  type EstadoGuardado,
+  type PrestamoDeFicha,
+} from "@/lib/ficha-cliente";
 import type { PrestamoNuevo } from "@/lib/nuevo-prestamo";
+import { fechaEnColombia, type Frecuencia } from "@/lib/prestamo";
 import { requerirAdministrador } from "./sesion";
 import { supabaseConSesion } from "./supabase";
 
@@ -116,4 +125,179 @@ export async function crearClienteConPrestamo(
     .single<{ cliente_id: string; prestamo_id: string }>();
   if (error) return fallaAlGuardar(error.code, "Alta de cliente con préstamo");
   return { ok: true, id: data.cliente_id };
+}
+
+// Ficha del cliente y préstamo para un cliente que ya existe (T-07d) --------------------------------
+
+// Los montos son bigint en la base: PostgREST puede darlos como texto, y aquí se pasan a número.
+type Monto = number | string;
+
+/** De quién es el cliente: el trabajador (con si sigue activo) o null si es del dueño. */
+export type TrabajadorDelCliente = { id: string; nombre: string; activo: boolean } | null;
+
+/** Lo que necesita la pantalla de "Nuevo préstamo" de un cliente. */
+export interface ClienteParaPrestamo {
+  id: string;
+  nombre: string;
+  cedula: string;
+  barrio: string;
+  trabajador: TrabajadorDelCliente;
+}
+
+export interface FichaCliente extends ClienteParaPrestamo {
+  telefono: string;
+  direccion: string;
+  /** Activos primero (ver `ordenarPrestamos`). */
+  prestamos: PrestamoDeFicha[];
+}
+
+interface FilaPrestamoFicha {
+  id: string;
+  ciclo: number;
+  estado: EstadoGuardado;
+  capital: Monto;
+  total: Monto;
+  meses: number;
+  frecuencia: Frecuencia;
+  tasa: number;
+  desembolso: string;
+  trabajador: { nombre: string; activo: boolean } | null;
+  cuotas: { ciclo: number; numero: number; vence: string; valor: Monto }[];
+  abonos: { ciclo: number; valor: Monto; fecha: string }[];
+}
+
+interface FilaFicha {
+  id: string;
+  cedula: string;
+  nombre: string;
+  telefono: string;
+  direccion: string;
+  barrio: string;
+  trabajador: TrabajadorDelCliente;
+  prestamos: FilaPrestamoFicha[];
+}
+
+// La relación con trabajadores se nombra: desde clientes hay más de un camino (T-18).
+const TRABAJADOR_DEL_CLIENTE =
+  "trabajador:trabajadores!clientes_trabajador_id_fkey(id, nombre, activo)";
+
+/** Convierte la fila de la base a la ficha: cada préstamo solo con su ciclo vigente. */
+export function aFichaCliente(f: FilaFicha, hoy: string): FichaCliente {
+  const prestamos = f.prestamos.map((p) => {
+    const ciclo = Number(p.ciclo);
+    return prestamoDeFicha(
+      {
+        id: p.id,
+        ciclo,
+        estado: p.estado,
+        capital: Number(p.capital),
+        total: Number(p.total),
+        meses: Number(p.meses),
+        frecuencia: p.frecuencia,
+        tasa: Number(p.tasa),
+        desembolso: p.desembolso,
+        trabajador: p.trabajador,
+        cuotas: p.cuotas
+          .filter((c) => Number(c.ciclo) === ciclo)
+          .map((c) => ({ numero: Number(c.numero), vence: c.vence, valor: Number(c.valor) })),
+        abonos: p.abonos
+          .filter((a) => Number(a.ciclo) === ciclo)
+          .map((a) => ({ valor: Number(a.valor), fecha: a.fecha })),
+      },
+      hoy,
+    );
+  });
+  return {
+    id: f.id,
+    cedula: f.cedula,
+    nombre: f.nombre,
+    telefono: f.telefono,
+    direccion: f.direccion,
+    barrio: f.barrio,
+    trabajador: f.trabajador,
+    prestamos: ordenarPrestamos(prestamos),
+  };
+}
+
+/**
+ * La ficha del cliente con todos sus préstamos y la fecha de hoy en Colombia; `ficha` es null si el
+ * id no tiene forma de id (sin consultar la base) o si el cliente no existe.
+ */
+export async function leerFichaCliente(
+  id: string,
+): Promise<{ hoy: string; ficha: FichaCliente | null }> {
+  await requerirAdministrador();
+  if (!esIdCliente(id)) {
+    await connection();
+    return { hoy: fechaEnColombia(new Date()), ficha: null };
+  }
+  const supabase = await supabaseConSesion();
+  const { data, error } = await supabase
+    .from("clientes")
+    .select(
+      `id, cedula, nombre, telefono, direccion, barrio, ${TRABAJADOR_DEL_CLIENTE}, ` +
+        "prestamos(id, ciclo, estado, capital, total, meses, frecuencia, tasa, desembolso, " +
+        "trabajador:trabajadores(nombre, activo), cuotas(ciclo, numero, vence, valor), " +
+        "abonos(ciclo, valor, fecha))",
+    )
+    .eq("id", id)
+    .maybeSingle<FilaFicha>();
+  if (error) throw new Error(`No se pudo leer la ficha del cliente: ${error.code}`);
+  await connection();
+  const hoy = fechaEnColombia(new Date());
+  return { hoy, ficha: data ? aFichaCliente(data, hoy) : null };
+}
+
+/** El cliente y su dueño, para darle un préstamo nuevo; null si el id no sirve o no existe. */
+export async function leerClienteParaPrestamo(id: string): Promise<ClienteParaPrestamo | null> {
+  await requerirAdministrador();
+  if (!esIdCliente(id)) return null;
+  const supabase = await supabaseConSesion();
+  const { data, error } = await supabase
+    .from("clientes")
+    .select(`id, nombre, cedula, barrio, ${TRABAJADOR_DEL_CLIENTE}`)
+    .eq("id", id)
+    .maybeSingle<ClienteParaPrestamo>();
+  if (error) throw new Error(`No se pudo leer el cliente: ${error.code}`);
+  return data;
+}
+
+export type ResultadoCrearPrestamo =
+  { ok: true; id: string } | { ok: false; motivo: "no-disponible" | "falla" };
+
+/**
+ * Guarda un préstamo ya validado para un cliente que ya existe, con sus cuotas y su evento de
+ * creación en una transacción (`crear_prestamo`, T-07b; RLS exige administrador). El trabajador
+ * del préstamo debe ser el dueño del cliente: lo pone quien llama, leído de la base.
+ */
+export async function crearPrestamoDeCliente(
+  clienteId: string,
+  prestamo: PrestamoNuevo,
+): Promise<ResultadoCrearPrestamo> {
+  await requerirAdministrador();
+  const supabase = await supabaseConSesion();
+  const { datos, calculo, desembolso, cuotas, trabajadorId, tasaDueno } = prestamo;
+  const { data, error } = await supabase.rpc("crear_prestamo", {
+    p_cliente_id: clienteId,
+    p_capital: calculo.capital,
+    p_meses: datos.meses,
+    p_frecuencia: datos.frecuencia,
+    p_tasa: datos.tasa,
+    p_interes: calculo.interes,
+    p_total: calculo.total,
+    p_numero_cuotas: calculo.numeroCuotas,
+    p_valor_cuota: calculo.valorCuota,
+    p_ultima_cuota: calculo.ultimaCuota,
+    p_desembolso: desembolso,
+    p_cuotas: cuotas,
+    p_trabajador_id: trabajadorId,
+    p_tasa_dueno: tasaDueno,
+  });
+  if (error) {
+    // 23503 = foreign_key_violation: el cliente ya no existe o el trabajador no está activo.
+    if (error.code === "23503") return { ok: false, motivo: "no-disponible" };
+    console.error("Préstamo de un cliente: falla al guardar", error.code);
+    return { ok: false, motivo: "falla" };
+  }
+  return { ok: true, id: String(data) };
 }
