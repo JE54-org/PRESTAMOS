@@ -1,14 +1,14 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-16 (T-08a, preparar el despliegue: hecha en local en la rama `T-08a/preparar-despliegue`, cerrada con los 4 agentes, sin commit; repo de trabajo nuevo `JE54-org/PRESTAMOS`, todavía vacío y sin permiso de escritura para `jhogarciacu`; antes, T-07d y T-25 cerradas con commit y push al repo anterior). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-18 (T-26, app instalable: hecha en local en la rama `T-26/instalable`, que sale de `main` = `78bcc10`; cerrada con los 4 agentes; sin commit, falta la revisión del responsable en local y su OK para el commit; ese mismo día `main` de `origin` = `JE54-org/PRESTAMOS` quedó en `78bcc10` con todo hasta T-08a). Antes: 2026-12-16 (T-08a, preparar el despliegue, cerrada con los 4 agentes; antes, T-07d y T-25 cerradas con commit y push al repo anterior). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
 ## 1. Dónde está el código (ramas)
 
-Las ramas están **apiladas** en una sola cadena: cada una sale de la anterior. `main` solo tiene el esqueleto inicial; el responsable hace los merges en GitHub. **Un PR de `T-08a/preparar-despliegue` a `main` lleva todo el trabajo** (no hace falta un PR por rama).
+Las ramas hasta T-08a están **apiladas** en una sola cadena: cada una sale de la anterior. **`main` de `origin` (`JE54-org/PRESTAMOS`) está en `78bcc10` y ya tiene todo hasta T-08a**: el 2026-12-18 el responsable autorizó subir `T-08a/preparar-despliegue` directo a `main` por avance rápido (*fast-forward*, sin PR; `main` solo tenía el esqueleto, así que quedó igual a esa rama). Las tareas nuevas salen de `main` y el responsable hace los merges en GitHub.
 
-**Remotos (desde 2026-12-16):** el repo de trabajo es `git@github.com:JE54-org/PRESTAMOS.git` (remoto `origin`); el anterior, `jhogarciacu/PRESTAMOS`, quedó como remoto `personal`. **En la columna "¿En GitHub?" de abajo, "Sí" se refiere al repo anterior (`personal`); en `JE54-org` todavía no hay nada.** Ese repo está vacío y `jhogarciacu` aún no tiene permiso de escritura (el responsable debe darle rol Write o Admin en la organización). Con el permiso: `git push -u origin main`, luego `git push -u origin T-08a/preparar-despliegue` y después el PR de T-08a a `main` (ver `Docs/despliegue.md`, paso 0).
+**Remotos (desde 2026-12-16):** el repo de trabajo es `git@github.com:JE54-org/PRESTAMOS.git` (remoto `origin`); el anterior, `jhogarciacu/PRESTAMOS`, quedó como remoto `personal`. **En la columna "¿En GitHub?" de abajo, "Sí" se refiere al repo anterior (`personal`), salvo que diga `origin`.** En `origin` están `main` (`78bcc10`) y `T-08a/preparar-despliegue` (mismo commit). **El `main` local está atrasado** (en `75ffee9`, el esqueleto): antes de usarlo, `git switch main && git merge --ff-only origin/main` (o `git pull`).
 
 | Rama | Contenido | ¿En GitHub? (repo anterior, `personal`) |
 |---|---|---|
@@ -30,15 +30,23 @@ Las ramas están **apiladas** en una sola cadena: cada una sale de la anterior. 
 | `T-23/pago-lo-cobrado` | Sobre T-04: al trabajador se le paga su parte de lo cobrado hasta la fecha (cambia T-21) | Sí (desde 2026-12-16) |
 | `T-24/interes-trabajador-al-renovar` | Sobre T-23: al renovar, el interés del trabajador que el cliente no había pagado sigue siendo suyo en el ciclo nuevo | Sí (desde 2026-12-16) |
 | `T-07d/ficha-cliente` | Sobre T-24: ficha del cliente y préstamo nuevo para un cliente que ya existe (T-07d) y, encima, cambiar el dueño de un cliente (T-25). Van en **commits separados** (`T-07d: …` y luego `T-25: …`) | Sí (desde 2026-12-16) |
-| `T-08a/preparar-despliegue` | Sobre T-07d: preparar el despliegue (script del administrador para producción, `/api/salud`, encabezados de seguridad, respaldo, prueba de registro abierto y `Docs/despliegue.md`) | No (sin commit) |
+| `T-08a/preparar-despliegue` | Sobre T-07d: preparar el despliegue (script del administrador para producción, `/api/salud`, encabezados de seguridad, respaldo, prueba de registro abierto y `Docs/despliegue.md`) | Sí, en `origin` (commits `6c90a79` y `78bcc10`); es lo que hoy tiene `main` de `origin` |
+| `T-26/instalable` | Sale de `main` (`78bcc10`, ya con todo hasta T-08a): app instalable (manifiesto, íconos, botón "Instalar app"). Cierre con los 4 agentes hecho | No (sin commit): falta la revisión del responsable en local y su OK para el commit |
 
-Orden de merge: basta un PR de la última rama (`T-08a/preparar-despliegue`) a `main`. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía; T-15 a T-22 se subieron el 2026-12-15 y T-04, T-23, T-24 y T-07d el 2026-12-16).
+Próximo PR: `T-26/instalable` → `main` en `origin`, cuando el responsable dé el OK para el commit y el push. Push y PR solo cuando el responsable lo pida (sin PR abiertos todavía; T-15 a T-22 se subieron a `personal` el 2026-12-15, T-04, T-23, T-24 y T-07d el 2026-12-16, y T-08a a `origin` y a su `main` el 2026-12-18).
 
 **Trabajo en paralelo (2026-12-10, terminado el 2026-12-11):** varias sesiones, una por tarea, cada una en su worktree (`../Prestamos-T14`, `../Prestamos-T17`, `../Prestamos-T18`) y rama desde `fb90a5f`. La sesión de la carpeta principal coordina y hace todos los commits; las demás no hacen commit ni push. Base local compartida: nadie la reinicia; cada migración se aplica con psql en una transacción y su fila en `supabase_migrations.schema_migrations` (la CLI no sirve porque cada carpeta tiene solo sus migraciones). Fechas: T-16 120000, T-17 160000, T-14 180000 (quincenal 15 días: NO se deja aplicada hasta unir T-14) y 220000, T-18 200000. Orden de unión: T-16 → T-17 → T-18 → T-14. Procesos pesados y datos manuales dentro de `flock /tmp/prestamos-pesado.lock`. Puertos: 3000 del responsable, 3100 (T-16), 3114, 3117, 3120. Ya no hay sesiones paralelas: el código de las tres está en `revision/todo`.
 
 **Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
 ## 2. Qué se hizo
+
+### T-26 · App instalable (R-11) — Hecha en local (2026-12-18); cerrada con los 4 agentes; sin commit (falta la revisión del responsable y su OK)
+- Rama `T-26/instalable` (sale de `main` = `78bcc10`). Sigue siendo web; además se instala en Android, iPhone/iPad y PC (Chrome/Edge) y abre sin barra del navegador, con nombre "Préstamos JE" y el ícono del monograma.
+- `src/app/manifest.ts` (`/manifest.webmanifest`), íconos con `next/og` en `src/app/iconos/` (192, 512 y maskable 512; dibujo en `dibujo.tsx`) y `src/app/apple-icon.tsx` (180 px); `appleWebApp` en `src/app/layout.tsx`.
+- Botón "Instalar app" debajo del formulario de ingreso (`src/app/instalar-app.tsx`; lógica en `src/lib/instalable.ts`). Sin service worker ni modo sin conexión.
+- **Cómo probar en local:** `npm run build` y `npx next start -p 3026`; `curl -s localhost:3026/manifest.webmanifest` y los íconos (`/iconos/192.png`, `/iconos/512.png`, `/iconos/maskable-512.png`, `/apple-icon`). En Chrome de PC, `localhost` cuenta como seguro: DevTools → Application → Manifest muestra el manifiesto y el botón aparece si Chrome ofrece instalar. Para ver el botón de iPhone sin un iPhone: DevTools → modo dispositivo con un iPhone. **En el celular solo se puede instalar tras el despliegue (HTTPS)**: pasos en la fila R-11 de `Docs/pruebas.md`.
+- Verificado y no verificado: ver la fila T-26 de `Docs/plan.md`.
 
 ### T-08a · Preparar el despliegue (R-13, R-12, R-10) — Hecha en local (2026-12-16), cerrada con los 4 agentes; sin commit
 - Pedido del responsable: "haz los cambios necesarios para el despliegue". No se creó ninguna cuenta ni se desplegó; todo se probó contra la base local.
@@ -186,7 +194,7 @@ Cada tarea nueva se explica al responsable y espera su OK antes de construirla (
    - ~~Renovación (T-04 + pantalla)~~ **Hecha en T-04** (ver arriba).
 2. **T-14b:** pagos del trabajador que el dueño aprueba, y cuadre por trabajador (R-16; T-14a ya está, ver arriba). **Orden confirmado por el responsable el 2026-12-11:** primero cerrar T-17, T-18 y T-14a; después el abono rápido de T-07 (su función de guardar abonos la usa la confirmación de T-14b); después T-14b. Criterios en `Docs/decisiones.md` (2026-12-11).
 3. **T-10:** portal del cliente completo en `/mi-cuenta`.
-4. **R-11 (PWA)** y **T-08 (despliegue en Vercel)**: T-08 solo cuando el responsable lo diga. El repo ya está listo (T-08a); faltan las cuentas y seguir `Docs/despliegue.md`.
+4. ~~R-11 (PWA)~~ **Hecha en local en T-26** (falta instalarla en un celular tras el despliegue) y **T-08 (despliegue en Vercel)**: T-08 solo cuando el responsable lo diga. El repo ya está listo (T-08a); faltan las cuentas y seguir `Docs/despliegue.md`.
 
 ## 4. Decisiones pendientes del responsable
 

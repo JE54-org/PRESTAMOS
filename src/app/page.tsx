@@ -3,6 +3,7 @@ import { Fajo } from "@/components/fajo";
 import { Monograma } from "@/components/marca";
 import { Roseta } from "@/components/roseta";
 import Ingreso from "./ingreso";
+import InstalarApp from "./instalar-app";
 import estilos from "./ingreso.module.css";
 
 const PUNTOS = [
@@ -50,6 +51,7 @@ export default function PaginaIngreso() {
         <p className={estilos.pie}>
           ¿No puedes entrar? Comunícate con Préstamos JE para revisar tus datos.
         </p>
+        <InstalarApp />
         <Puntos className={estilos.soloCelular} />
       </section>
     </main>

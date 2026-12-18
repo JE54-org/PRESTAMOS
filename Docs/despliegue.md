@@ -10,15 +10,8 @@ Guía paso a paso para el responsable. Escrita el 2026-12-16 (T-08a) con la CLI 
 
 ## 0. Antes de empezar
 
-1. **Repo de trabajo: `git@github.com:JE54-org/PRESTAMOS.git`** (remoto `origin` en este PC). El repo anterior, `jhogarciacu/PRESTAMOS`, quedó como remoto `personal` y es donde están hoy las ramas hasta T-07d. El repo de la organización **está vacío** y la cuenta `jhogarciacu` **todavía no puede escribir en él**: el responsable debe darle rol **Write** o **Admin** en la organización `JE54-org` (o en el repo).
-2. Con el permiso, subir primero `main` y luego la rama de trabajo:
-
-   ```bash
-   git push -u origin main
-   git push -u origin T-08a/preparar-despliegue
-   ```
-
-   Después, en GitHub (JE54-org), abrir el PR de `T-08a/preparar-despliegue` a `main`: todas las ramas están en una sola cadena y ese PR lleva todo. Vercel despliega a producción desde la rama principal.
+1. **Repo de trabajo: `git@github.com:JE54-org/PRESTAMOS.git`** (remoto `origin` en este PC). El repo anterior, `jhogarciacu/PRESTAMOS`, quedó como remoto `personal` y guarda las ramas viejas hasta T-07d.
+2. **Hecho el 2026-12-18:** `main` de `origin` ya tiene todo hasta T-08a (`78bcc10`, subido por avance rápido con OK del responsable). Las tareas siguientes llegan a `main` por PR (la próxima: `T-26/instalable`). Vercel despliega a producción desde `main`, así que lo que esté ahí es lo que se publica.
 3. Elegir el correo y una contraseña larga (12 caracteres o más) para el administrador de producción. **No reutilizar** la de la base local.
 
 ## 1. Crear el proyecto en Supabase
@@ -171,7 +164,7 @@ psql --single-transaction --variable ON_ERROR_STOP=1 \
 
 - Límite de intentos del administrador: el ingreso pasa por el servidor, así que Supabase ve las IP de Vercel. El límite por IP de Supabase para ingresar con contraseña es de 150 peticiones cada 5 minutos [8]; con un equipo pequeño alcanza, pero no frena a alguien que pruebe contraseñas de un solo correo. Queda en Propuestas.
 - Content-Security-Policy no se agregó (ver `next.config.ts`); sí van X-Frame-Options, X-Content-Type-Options, Referrer-Policy y Permissions-Policy.
-- La app todavía no es instalable (R-11, PWA).
+- App instalable (R-11, T-26): tras el despliegue, probar la instalación en Android, iPhone y PC (pasos en la fila R-11 de `Docs/pruebas.md`).
 
 ## Fuentes
 
