@@ -375,3 +375,47 @@
   text-align: center;
   color: var(--tinta-suave);
 }
+
+/* Botón "Instalar app" (R-11, T-26): discreto, debajo del formulario; no compite con Entrar. */
+
+.instalar {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+  margin-top: 14px;
+}
+
+.botonInstalar {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+
+.pasosInstalar {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--radio);
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  font-size: 14px;
+  color: var(--tinta);
+}
+
+.pasosInstalar p + p {
+  margin-top: 8px;
+}
+
+.pasosInstalar ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+.pasosInstalar li + li {
+  margin-top: 4px;
+}
+
+.pasosInstalar p:last-child {
+  color: var(--tinta-suave);
+}
