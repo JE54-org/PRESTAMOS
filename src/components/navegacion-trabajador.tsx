@@ -17,6 +17,16 @@ const SECCIONES = [
     ),
   },
   {
+    ruta: "/trabajador/pagos",
+    nombre: "Pagos",
+    icono: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.7 2.7 2.1c1.8.4 2.9 1 2.9 2.2s-1.2 2.1-2.9 2.1c-1.4 0-2.5-.6-3-1.6M12 6.2v1.6M12 16.2v1.6" />
+      </>
+    ),
+  },
+  {
     ruta: "/trabajador/solicitudes",
     nombre: "Solicitudes",
     icono: (

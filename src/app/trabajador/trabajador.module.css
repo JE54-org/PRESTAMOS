@@ -77,6 +77,12 @@
   margin: 20px 0 0;
 }
 
+.atajos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 @media (max-width: 599px) {
   .atajo :global(.boton) {
     width: 100%;
@@ -234,4 +240,15 @@
 /* La lista de solicitudes va en media pantalla en PC: una sola columna. */
 .lista.unaColumna {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Pagos de los clientes (T-14b): los estados del pago son "aprobado" y "rechazado". */
+.estado[data-estado="aprobado"] {
+  background: color-mix(in oklab, var(--principal) 18%, transparent);
+  color: var(--principal);
+}
+
+.estado[data-estado="rechazado"] {
+  background: var(--error-fondo);
+  color: var(--error-tinta);
 }

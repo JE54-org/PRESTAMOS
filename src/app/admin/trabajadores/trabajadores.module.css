@@ -296,3 +296,16 @@
   gap: 12px;
   padding-top: 8px;
 }
+
+/* Cuadre de los pagos que registró el trabajador (T-14b), dentro de su tarjeta. */
+.cuadre {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--borde);
+  padding-top: 12px;
+}
+
+.cuadre h3 {
+  margin: 0;
+  font-size: 1rem;
+}

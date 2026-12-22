@@ -1,13 +1,16 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
+import { CifrasCuadre } from "@/components/cuadre-cobros";
 import { enlaceTelefono, formatearTelefono } from "@/lib/cliente";
 import { formatearPesos } from "@/lib/prestamo";
 import { listarAccesos } from "@/lib/servidor/accesos";
 import { leerResumenCaja } from "@/lib/servidor/caja";
+import { leerCuadres, listarCobrosPendientes } from "@/lib/servidor/cobros-trabajador";
 import { listarSolicitudesPendientes } from "@/lib/servidor/solicitudes";
 import { listarTrabajadoresConResumen } from "@/lib/servidor/trabajadores";
 import { FormularioAcceso } from "./formulario-acceso";
 import { FormularioTrabajador } from "./formulario-trabajador";
+import { TarjetaCobro } from "./tarjeta-cobro";
 import { TarjetaSolicitud } from "./tarjeta-solicitud";
 import estilos from "./trabajadores.module.css";
 
@@ -36,19 +39,33 @@ async function opcional<T>(leer: () => Promise<T>, que: string): Promise<T | nul
   }
 }
 
-/** Solicitudes de crédito que esperan tu respuesta (R-16). Sin pendientes no se muestra. */
+/**
+ * Solicitudes de crédito y pagos de los trabajadores que esperan tu respuesta (R-16, T-14b). Sin
+ * pendientes no se muestra. Primero los pagos (son dinero que ya te entregaron o te van a entregar).
+ */
 async function PorAprobar() {
-  const [solicitudes, caja] = await Promise.all([
+  // Si los pagos no se pueden leer, las solicitudes de crédito se siguen viendo (con un aviso).
+  const [solicitudes, cobros, caja] = await Promise.all([
     listarSolicitudesPendientes(),
+    opcional(listarCobrosPendientes, "los pagos pendientes"),
     opcional(leerResumenCaja, "la caja"),
   ]);
-  if (solicitudes.length === 0) return null;
+  const total = solicitudes.length + (cobros?.length ?? 0);
+  if (total === 0 && cobros !== null) return null;
   return (
     <section id="por-aprobar" className={estilos.porAprobar} aria-labelledby="titulo-por-aprobar">
       <h2 id="titulo-por-aprobar">
-        Por aprobar <span className={estilos.cuenta}>{solicitudes.length}</span>
+        Por aprobar <span className={estilos.cuenta}>{total}</span>
       </h2>
+      {cobros === null && (
+        <p className={estilos.avisoCaja} role="status">
+          No se pudieron leer los pagos de los trabajadores. Recarga la página en un momento.
+        </p>
+      )}
       <ul className={estilos.lista}>
+        {cobros?.map((c) => (
+          <TarjetaCobro key={c.id} cobro={c} />
+        ))}
         {solicitudes.map((s) => (
           <TarjetaSolicitud
             key={s.id}
@@ -62,9 +79,10 @@ async function PorAprobar() {
 }
 
 async function Trabajadores() {
-  const [trabajadores, accesos] = await Promise.all([
+  const [trabajadores, accesos, cuadres] = await Promise.all([
     listarTrabajadoresConResumen(),
     opcional(listarAccesos, "los accesos"),
+    opcional(leerCuadres, "el cuadre de los pagos"),
   ]);
   if (trabajadores.length === 0) {
     return (
@@ -77,6 +95,7 @@ async function Trabajadores() {
     <ul className={estilos.lista}>
       {trabajadores.map((t) => {
         const r = t.resumen;
+        const cuadre = cuadres?.get(t.id);
         return (
           <li key={t.id} className={`panel ${estilos.tarjeta}`}>
             <div className={estilos.cabezaTarjeta}>
@@ -119,6 +138,16 @@ async function Trabajadores() {
                 ayuda={`${formatearPesos(r.gananciaTrabajadorCobrada)} ya cobrados`}
               />
             </dl>
+            {cuadres === null ? (
+              <p className={estilos.vacio}>No se pudo leer el cuadre de sus pagos.</p>
+            ) : (
+              cuadre && (
+                <section className={estilos.cuadre} aria-label={`Pagos que registró ${t.nombre}`}>
+                  <h3>Pagos que registró</h3>
+                  <CifrasCuadre cuadre={cuadre} vista="dueno" />
+                </section>
+              )
+            )}
             {accesos === null ? (
               <p className={estilos.vacio}>No se pudo leer su acceso. Recarga la página.</p>
             ) : (

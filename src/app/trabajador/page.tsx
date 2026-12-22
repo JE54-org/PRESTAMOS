@@ -126,8 +126,11 @@ export default function PaginaTrabajador() {
       <Suspense fallback={<p className="panel">Cargando tus clientes…</p>}>
         <Cartera />
       </Suspense>
-      <p className={estilos.atajo}>
-        <Link href="/trabajador/solicitudes" className="boton">
+      <p className={`${estilos.atajo} ${estilos.atajos}`}>
+        <Link href="/trabajador/pagos" className="boton">
+          Registrar un pago
+        </Link>
+        <Link href="/trabajador/solicitudes" className="boton boton-secundario">
           Pedir un crédito
         </Link>
       </p>
