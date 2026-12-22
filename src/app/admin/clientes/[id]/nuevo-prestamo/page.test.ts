@@ -7,13 +7,13 @@ import { createElement } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { leerClienteParaPrestamo, crearPrestamoDeCliente, disponibleEnCaja } = vi.hoisted(() => ({
+const { leerClienteParaPrestamo, crearPrestamoDeCliente, cajaParaPrestar } = vi.hoisted(() => ({
   leerClienteParaPrestamo: vi.fn(),
   crearPrestamoDeCliente: vi.fn(),
-  disponibleEnCaja: vi.fn(),
+  cajaParaPrestar: vi.fn(),
 }));
 vi.mock("@/lib/servidor/clientes", () => ({ leerClienteParaPrestamo, crearPrestamoDeCliente }));
-vi.mock("@/lib/servidor/caja", () => ({ disponibleEnCaja }));
+vi.mock("@/lib/servidor/caja", () => ({ cajaParaPrestar }));
 vi.mock("@/lib/servidor/sesion", () => ({ requerirAdministrador: vi.fn() }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
@@ -42,8 +42,8 @@ function valor(html: string, name: string): string | null {
 
 beforeEach(() => {
   leerClienteParaPrestamo.mockReset();
-  disponibleEnCaja.mockReset();
-  disponibleEnCaja.mockResolvedValue(null);
+  cajaParaPrestar.mockReset();
+  cajaParaPrestar.mockResolvedValue(null);
 });
 
 describe("T-07d (probador): página del préstamo nuevo", () => {

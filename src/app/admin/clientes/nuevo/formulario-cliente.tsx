@@ -23,6 +23,7 @@ import {
   ResumenPrestamo,
 } from "../campos-prestamo";
 import campos from "@/components/campos.module.css";
+import type { CajaParaPrestar } from "@/lib/caja";
 import estilos from "../clientes.module.css";
 
 type CampoAlta = CampoCliente | CampoPrestamo;
@@ -54,7 +55,8 @@ interface DefinicionCampo {
   entrada: React.InputHTMLAttributes<HTMLInputElement>;
 }
 
-const DEFINICION: Record<CampoCliente, DefinicionCampo> = {
+/** Etiqueta, ayuda y atributos de cada dato del cliente (también los usa la edición, T-27). */
+export const DEFINICION: Record<CampoCliente, DefinicionCampo> = {
   cedula: {
     etiqueta: "Cédula",
     ayuda: "Su PIN para consultar la cuenta serán los últimos 4 números.",
@@ -157,10 +159,10 @@ function SelectorDueno({
 }
 
 export function FormularioCliente({
-  disponible,
+  caja,
   trabajadores,
 }: {
-  disponible: Promise<number | null>;
+  caja: Promise<CajaParaPrestar | null>;
   trabajadores: Promise<OpcionTrabajador[] | null>;
 }) {
   const [estado, accion, enviando] = useActionState(crearClienteAccion, INICIAL);
@@ -361,7 +363,7 @@ export function FormularioCliente({
           errores={errores}
           hoy={hoy}
           vista={vistaPrevia}
-          disponible={disponible}
+          caja={caja}
           alCambiar={cambiarPrestamo}
           alFormatear={formatearMonto}
         />

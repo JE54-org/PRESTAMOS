@@ -95,7 +95,7 @@
 /* Cada alerta es un renglón: quién, cuánto y el botón para llamar. */
 .alerta {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 44px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 4px 12px;
   padding: 12px 12px 12px 16px;
@@ -127,6 +127,12 @@
 .valor {
   font-size: 17px;
   font-weight: 700;
+}
+
+/* WhatsApp (T-27) y Llamar, uno junto al otro. */
+.contacto {
+  display: flex;
+  gap: 6px;
 }
 
 .llamar {

@@ -11,6 +11,7 @@ import { DIAS_POR_TERMINAR, type PrestamoPorTerminar } from "@/lib/panel";
 import { formatearPesos } from "@/lib/prestamo";
 import { formatearFecha } from "@/lib/resumen";
 import estilos from "./alertas-cobro.module.css";
+import { BotonWhatsApp } from "./boton-whatsapp";
 
 const DIA_CORTO = new Intl.DateTimeFormat("es-CO", {
   weekday: "long",
@@ -112,13 +113,20 @@ function Grupo({
                 </div>
               </div>
               <span className={`cifra ${estilos.valor}`}>{formatearPesos(r.valor)}</span>
-              <a
-                className={estilos.llamar}
-                href={enlaceTelefono(r.cliente.telefono)}
-                aria-label={`Llamar a ${r.cliente.nombre}, ${formatearTelefono(r.cliente.telefono)}`}
-              >
-                {ICONO_LLAMAR}
-              </a>
+              <div className={estilos.contacto}>
+                <BotonWhatsApp
+                  telefono={r.cliente.telefono}
+                  nombre={r.cliente.nombre}
+                  className={estilos.llamar}
+                />
+                <a
+                  className={estilos.llamar}
+                  href={enlaceTelefono(r.cliente.telefono)}
+                  aria-label={`Llamar a ${r.cliente.nombre}, ${formatearTelefono(r.cliente.telefono)}`}
+                >
+                  {ICONO_LLAMAR}
+                </a>
+              </div>
             </li>
           ))}
         </ul>

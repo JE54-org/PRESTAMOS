@@ -5,6 +5,7 @@
 import { Suspense, use } from "react";
 import campos from "@/components/campos.module.css";
 import {
+  desembolsoMasAntiguo,
   montoAlSalir,
   type CampoPrestamo,
   type ErroresPrestamo,
@@ -12,6 +13,7 @@ import {
   type ResultadoPrestamo,
   type ResumenPrestamoCreado,
 } from "@/lib/nuevo-prestamo";
+import { avisarFaltaDeCaja, type CajaParaPrestar } from "@/lib/caja";
 import { formatearPesos, FRECUENCIAS, PLAZO_MAXIMO } from "@/lib/prestamo";
 import { fechaLarga, NOMBRE_FRECUENCIA, textoCuotas } from "@/lib/resumen";
 import estilos from "./clientes.module.css";
@@ -43,17 +45,21 @@ export function describir(id: string, ayuda: string | undefined, error: string |
 
 /**
  * Aviso (sin bloquear) si el préstamo es mayor que lo disponible en la caja (R-14). Si la caja no
- * se pudo leer (`null`) no se muestra nada.
+ * se pudo leer (`null`), todavía no tiene ingresos o el desembolso es de antes de que abriera (un
+ * préstamo del cuaderno: capital previo, T-27), no se muestra nada (`avisarFaltaDeCaja`).
  */
 function AvisoCaja({
-  disponible,
+  caja,
   capital,
+  desembolso,
 }: {
-  disponible: Promise<number | null>;
+  caja: Promise<CajaParaPrestar | null>;
   capital: number;
+  desembolso: string;
 }) {
-  const enCaja = use(disponible);
-  if (enCaja === null || capital <= enCaja) return null;
+  const leida = use(caja);
+  if (leida === null || !avisarFaltaDeCaja(leida, capital, desembolso)) return null;
+  const enCaja = leida.disponible;
   return (
     <p className={`${estilos.avisoCaja} ${estilos.ancho}`} role="status">
       {enCaja < 0 ? (
@@ -82,7 +88,7 @@ export function CamposPrestamo({
   errores,
   hoy,
   vista,
-  disponible,
+  caja,
   alCambiar,
   alFormatear,
 }: {
@@ -90,7 +96,7 @@ export function CamposPrestamo({
   errores: ErroresPrestamo;
   hoy: string;
   vista: ResultadoPrestamo | null;
-  disponible: Promise<number | null>;
+  caja: Promise<CajaParaPrestar | null>;
   /** Lo que escribe la persona: cuenta como corrección del campo. */
   alCambiar: (campo: CampoPrestamo, valor: string) => void;
   /** El monto formateado al salir del campo: solo cambia el valor, no borra su error. */
@@ -226,6 +232,7 @@ export function CamposPrestamo({
           id={idDesembolso}
           name="desembolso"
           type="date"
+          min={hoy ? desembolsoMasAntiguo(hoy) : undefined}
           max={hoy || undefined}
           value={valores.desembolso}
           onChange={(e) => alCambiar("desembolso", e.target.value)}
@@ -237,7 +244,11 @@ export function CamposPrestamo({
 
       {calculo && (
         <Suspense fallback={null}>
-          <AvisoCaja disponible={disponible} capital={calculo.calculo.capital} />
+          <AvisoCaja
+            caja={caja}
+            capital={calculo.calculo.capital}
+            desembolso={calculo.desembolso}
+          />
         </Suspense>
       )}
 

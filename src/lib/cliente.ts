@@ -138,6 +138,17 @@ export function enlaceTelefono(t: string): string {
   return /^[0-9]{10}$/.test(t) ? `tel:+57${t}` : `tel:${t.replace(/[^0-9+]/g, "")}`;
 }
 
+/**
+ * Enlace al chat de WhatsApp del cliente (T-27): `https://wa.me/57` + el celular de 10 dígitos.
+ * Quita lo que no sea dígito y acepta el celular de Colombia (10 dígitos que empiezan por 3) con o
+ * sin el 57 delante. Un fijo u otro número no tiene WhatsApp seguro: null (no se muestra el botón).
+ */
+export function enlaceWhatsApp(t: string): string | null {
+  let digitos = t.replace(/[^0-9]/g, "");
+  if (digitos.length === 12 && digitos.startsWith("57")) digitos = digitos.slice(2);
+  return /^3[0-9]{9}$/.test(digitos) ? `https://wa.me/57${digitos}` : null;
+}
+
 /** Búsqueda en la lista: sin tildes ni mayúsculas, por nombre, barrio o dígitos de la cédula. */
 export function coincideCliente(
   cliente: Pick<DatosCliente, "cedula" | "nombre" | "barrio">,
@@ -202,4 +213,19 @@ export function trabajadoresConClientes(
     else porId.set(c.trabajadorId, { id: c.trabajadorId, nombre: c.trabajador ?? "", clientes: 1 });
   }
   return [...porId.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+/**
+ * El PIN nuevo si al editar el cliente cambia su cédula (T-27): la base pone el PIN en los últimos 4
+ * dígitos de la cédula nueva. Null si la cédula escrita es la misma o todavía no es válida.
+ */
+export function pinNuevoAlEditar(cedulaGuardada: string, cedulaEscrita: string): string | null {
+  const nueva = limpiarCedula(cedulaEscrita);
+  if (!nueva.ok || nueva.valor === cedulaGuardada) return null;
+  return pinDeCedula(nueva.valor);
+}
+
+/** El aviso que se muestra antes de guardar una cédula nueva. */
+export function avisoPinNuevo(pin: string): string {
+  return `El PIN del cliente pasará a ser los últimos 4 dígitos de la nueva cédula: ${pin}`;
 }

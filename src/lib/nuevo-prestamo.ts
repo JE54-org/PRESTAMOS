@@ -4,7 +4,7 @@
  * base lo vuelve a comprobar con sus restricciones.
  */
 
-import { leerFechaIso } from "./fechas";
+import { leerFechaIso, restarMesesIso } from "./fechas";
 import { interesDelDueno } from "./reparto";
 import { esIdTrabajador } from "./trabajador";
 import {
@@ -64,6 +64,23 @@ export interface PrestamoNuevo {
   interesDueno: number;
 }
 
+/**
+ * Hasta cuántos meses atrás puede ser el desembolso de un préstamo nuevo (decisión del responsable
+ * del 2026-12-21, T-27): evita cargar del cuaderno una fecha mal escrita (p. ej. un año de más).
+ * La base repite la regla en `crear_prestamo` (20261221120000_limite_desembolso.sql).
+ */
+export const MESES_ATRAS_DESEMBOLSO = 12;
+
+export const MENSAJE_DESEMBOLSO_VIEJO = `Revisa la fecha: es de hace más de ${MESES_ATRAS_DESEMBOLSO} meses.`;
+
+/**
+ * El desembolso más antiguo que se acepta: el mismo día de hace 12 meses (ese día sí; uno antes, no).
+ * Si ese día no existe (29 de febrero) es el último día del mes, como en PostgreSQL.
+ */
+export function desembolsoMasAntiguo(hoy: string): string {
+  return restarMesesIso(hoy, MESES_ATRAS_DESEMBOLSO) ?? "";
+}
+
 export type ResultadoPrestamo =
   { ok: true; valor: PrestamoNuevo } | { ok: false; errores: ErroresPrestamo };
 
@@ -74,7 +91,8 @@ function mensaje(e: unknown): string {
 
 /**
  * Valida el préstamo y lo calcula. `hoy` es la fecha de hoy en Colombia (AAAA-MM-DD): el desembolso
- * puede ser de antes (préstamos que ya estaban en el cuaderno) pero no de un día que no ha llegado.
+ * puede ser de antes (préstamos que ya estaban en el cuaderno), hasta 12 meses atrás, pero no de un
+ * día que no ha llegado.
  */
 export function validarPrestamo(entrada: FormularioPrestamo, hoy: string): ResultadoPrestamo {
   const errores: ErroresPrestamo = {};
@@ -106,6 +124,7 @@ export function validarPrestamo(entrada: FormularioPrestamo, hoy: string): Resul
   const desembolso = entrada.desembolso.trim();
   if (!leerFechaIso(desembolso)) errores.desembolso = "Elige la fecha de desembolso.";
   else if (desembolso > hoy) errores.desembolso = "El desembolso no puede ser después de hoy.";
+  else if (desembolso < desembolsoMasAntiguo(hoy)) errores.desembolso = MENSAJE_DESEMBOLSO_VIEJO;
 
   // Préstamo de un trabajador (R-15): el cliente paga la tasa de arriba y el dueño gana la suya.
   const trabajador = (entrada.trabajador ?? "").trim();

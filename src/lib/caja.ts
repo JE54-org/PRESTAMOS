@@ -70,6 +70,38 @@ export interface CicloCaja {
 
 export type TipoMovimiento = "ingreso" | "retiro";
 
+/**
+ * Lo que necesita el aviso de "no alcanza la caja" al crear un préstamo (T-12, T-27): lo disponible
+ * y el día en que abrió la caja (AAAA-MM-DD; null si todavía no hay ingresos).
+ */
+export interface CajaParaPrestar {
+  disponible: number;
+  inicio: string | null;
+}
+
+/** El día en que abrió la caja: el del primer ingreso (un retiro solo no la abre), o null. */
+export function inicioDeCaja(movimientos: readonly { tipo: TipoMovimiento; fecha: string }[]) {
+  let inicio: string | null = null;
+  for (const m of movimientos) {
+    if (m.tipo === "ingreso" && (inicio === null || m.fecha < inicio)) inicio = m.fecha;
+  }
+  return inicio;
+}
+
+/**
+ * ¿Se avisa que el préstamo pasa de lo disponible? Solo si el dinero sale de la caja: con la caja
+ * abierta (hay un ingreso) y un desembolso del día de inicio o después. Un préstamo del cuaderno
+ * entregado antes es capital previo (como en la vista `ciclos_caja`) y no se avisa (T-27).
+ */
+export function avisarFaltaDeCaja(
+  caja: CajaParaPrestar,
+  capital: number,
+  desembolso: string,
+): boolean {
+  if (caja.inicio === null || desembolso < caja.inicio) return false;
+  return capital > caja.disponible;
+}
+
 export interface MovimientoCaja {
   tipo: TipoMovimiento;
   valor: number;

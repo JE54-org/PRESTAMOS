@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import campos from "@/components/campos.module.css";
 import { formatearTelefono } from "@/lib/cliente";
+import { desembolsoMasAntiguo } from "@/lib/nuevo-prestamo";
 import {
   fechaEnColombia,
   formatearPesos,
@@ -89,6 +90,8 @@ export function TarjetaSolicitud({
   }, []);
 
   const p = `solicitud-${s.id}`;
+  // La transferencia no es antes de la solicitud ni de hace más de 12 meses (T-27).
+  const masAntiguo = hoy ? desembolsoMasAntiguo(hoy) : "";
   const vista = hoy
     ? validarAprobacion({ ...valores, trabajador: s.trabajadorId }, hoy, s.fecha)
     : null;
@@ -259,7 +262,7 @@ export function TarjetaSolicitud({
             id={`${p}-desembolso`}
             name="desembolso"
             type="date"
-            min={s.fecha}
+            min={masAntiguo > s.fecha ? masAntiguo : s.fecha}
             max={hoy || undefined}
             value={valores.desembolso}
             onChange={(e) => cambiar("desembolso", e.target.value)}

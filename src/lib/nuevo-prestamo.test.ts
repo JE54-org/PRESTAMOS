@@ -1,7 +1,9 @@
 // R-02, R-03: datos del préstamo que se crea con el cliente (T-07b).
 import { describe, expect, it } from "vitest";
 import {
+  desembolsoMasAntiguo,
   leerFormularioPrestamo,
+  MENSAJE_DESEMBOLSO_VIEJO,
   resumenDelPrestamo,
   validarPrestamo,
   type FormularioPrestamo,
@@ -205,6 +207,31 @@ describe("R-02 · R-03: bordes del préstamo nuevo (probador T-07b)", () => {
     expect(validarPrestamo({ ...BUENO, desembolso: "2026-12-31" }, "2026-12-31").ok).toBe(true);
     expect(errores({ desembolso: "2027-01-01" }, "2026-12-31")).toEqual({
       desembolso: "El desembolso no puede ser después de hoy.",
+    });
+  });
+
+  it("R-03 (T-27): el desembolso puede ser de hace 12 meses justos, no de un día antes", () => {
+    expect(MENSAJE_DESEMBOLSO_VIEJO).toBe("Revisa la fecha: es de hace más de 12 meses.");
+    expect(validarPrestamo({ ...BUENO, desembolso: "2025-12-07" }, HOY).ok).toBe(true);
+    expect(errores({ desembolso: "2025-12-06" })).toEqual({ desembolso: MENSAJE_DESEMBOLSO_VIEJO });
+    expect(errores({ desembolso: "2015-12-07" })).toEqual({ desembolso: MENSAJE_DESEMBOLSO_VIEJO });
+  });
+
+  it("R-03 (T-27): el límite en fin de mes y años bisiestos, como PostgreSQL", () => {
+    // Hoy 29 de febrero: hace 12 meses no hay 29, cuenta el 28.
+    expect(desembolsoMasAntiguo("2028-02-29")).toBe("2027-02-28");
+    expect(validarPrestamo({ ...BUENO, desembolso: "2027-02-28" }, "2028-02-29").ok).toBe(true);
+    expect(errores({ desembolso: "2027-02-27" }, "2028-02-29")).toEqual({
+      desembolso: MENSAJE_DESEMBOLSO_VIEJO,
+    });
+    // Hoy 28 de febrero de un año después de un bisiesto: el límite es el 28, el 29 sí entra.
+    expect(desembolsoMasAntiguo("2029-02-28")).toBe("2028-02-28");
+    expect(validarPrestamo({ ...BUENO, desembolso: "2028-02-29" }, "2029-02-28").ok).toBe(true);
+    // Días 31 y cambio de año.
+    expect(desembolsoMasAntiguo("2027-03-31")).toBe("2026-03-31");
+    expect(desembolsoMasAntiguo("2027-01-01")).toBe("2026-01-01");
+    expect(errores({ desembolso: "2025-12-31" }, "2027-01-01")).toEqual({
+      desembolso: MENSAJE_DESEMBOLSO_VIEJO,
     });
   });
 

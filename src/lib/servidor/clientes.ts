@@ -128,6 +128,55 @@ export async function crearClienteConPrestamo(
   return { ok: true, id: data.cliente_id };
 }
 
+// Editar los datos del cliente (T-27) ---------------------------------------------------------------
+
+/** Los datos que se corrigen desde la ficha; null si el id no sirve o el cliente no existe. */
+export async function leerDatosCliente(
+  id: string,
+): Promise<(DatosCliente & { id: string }) | null> {
+  await requerirAdministrador();
+  if (!esIdCliente(id)) return null;
+  const supabase = await supabaseConSesion();
+  const { data, error } = await supabase
+    .from("clientes")
+    .select("id, cedula, nombre, telefono, direccion, barrio")
+    .eq("id", id)
+    .maybeSingle<DatosCliente & { id: string }>();
+  if (error) throw new Error(`No se pudo leer el cliente: ${error.code}`);
+  return data;
+}
+
+export type ResultadoEditarCliente =
+  { ok: true } | { ok: false; motivo: "cedula-repetida" | "no-existe" | "falla" };
+
+/**
+ * Corrige nombre, cédula, teléfono, dirección y barrio de un cliente ya validados. Solo esos campos:
+ * el dueño se cambia con `cambiarDuenoCliente` (T-25). Es un update de una fila (atómico) y RLS
+ * exige administrador. Si la cédula cambia, el trigger `clientes_pin_al_cambiar_cedula` pone el PIN
+ * en sus últimos 4 dígitos.
+ */
+export async function editarCliente(
+  id: string,
+  datos: DatosCliente,
+): Promise<ResultadoEditarCliente> {
+  await requerirAdministrador();
+  const { cedula, nombre, telefono, direccion, barrio } = datos;
+  const supabase = await supabaseConSesion();
+  const { data, error } = await supabase
+    .from("clientes")
+    .update({ cedula, nombre, telefono, direccion, barrio })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  // 23505 = unique_violation (PostgreSQL, apéndice A): la única restricción única es la cédula.
+  if (error?.code === "23505") return { ok: false, motivo: "cedula-repetida" };
+  if (error) {
+    console.error("Editar cliente: falla al guardar", error.code);
+    return { ok: false, motivo: "falla" };
+  }
+  return data ? { ok: true } : { ok: false, motivo: "no-existe" };
+}
+
 // Ficha del cliente y préstamo para un cliente que ya existe (T-07d) --------------------------------
 
 // Los montos son bigint en la base: PostgREST puede darlos como texto, y aquí se pasan a número.

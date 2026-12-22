@@ -1,10 +1,11 @@
 // R-02 (T-07b, T-07d): al salir del campo monto se ponen los puntos de miles sin que eso cuente como
 // corrección; el error de un monto inválido (p. ej. sobre el máximo) sigue a la vista. Sin librería
 // de componentes: se llama a `CamposPrestamo` como función y se usa el `onBlur` del input.
-import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { prerenderToNodeStream } from "react-dom/static";
 import { describe, expect, it, vi } from "vitest";
 import type { FormularioPrestamo } from "@/lib/nuevo-prestamo";
-import { montoAlSalir } from "@/lib/nuevo-prestamo";
+import { montoAlSalir, validarPrestamo } from "@/lib/nuevo-prestamo";
 import { CamposPrestamo, idCampoPrestamo } from "./campos-prestamo";
 
 type Props = { id?: string; children?: ReactNode; onBlur?: () => void };
@@ -42,7 +43,7 @@ function salirDelMonto(monto: string) {
     errores: { monto: "El monto máximo es $ 10.000.000." },
     hoy: "2026-12-16",
     vista: null,
-    disponible: Promise.resolve(null),
+    caja: Promise.resolve(null),
     alCambiar,
     alFormatear,
   });
@@ -81,5 +82,126 @@ describe("CamposPrestamo: salir del monto", () => {
       expect(alFormatear).not.toHaveBeenCalled();
       expect(alCambiar).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("CamposPrestamo: aviso de caja (T-27)", () => {
+  /** El primer elemento del árbol que recibe la caja (el aviso), con sus props. */
+  function aviso(nodo: ReactNode): Record<string, unknown> | null {
+    if (Array.isArray(nodo)) {
+      for (const n of nodo) {
+        const hallado = aviso(n);
+        if (hallado) return hallado;
+      }
+      return null;
+    }
+    if (!isValidElement<Record<string, unknown>>(nodo)) return null;
+    if ("caja" in nodo.props) return nodo.props;
+    return aviso(nodo.props.children as ReactNode);
+  }
+
+  it("R-14: el aviso recibe la caja, el capital y la fecha de desembolso del préstamo", () => {
+    const caja = Promise.resolve({ disponible: 0, inicio: "2026-12-01" });
+    const valores = { ...VALORES, monto: "300.000", desembolso: "2026-11-20" };
+    const arbol = CamposPrestamo({
+      valores,
+      errores: {},
+      hoy: "2026-12-16",
+      vista: validarPrestamo(valores, "2026-12-16"),
+      caja,
+      alCambiar: vi.fn(),
+      alFormatear: vi.fn(),
+    });
+    const props = aviso(arbol);
+    expect(props).toMatchObject({ caja, capital: 300_000, desembolso: "2026-11-20" });
+  });
+});
+
+describe("CamposPrestamo: fecha de desembolso y aviso de caja en pantalla (probador T-27)", () => {
+  type PropsFecha = Props & { min?: string; max?: string };
+
+  function campos(hoy: string, valores = VALORES) {
+    return CamposPrestamo({
+      valores,
+      errores: {},
+      hoy,
+      vista: hoy ? validarPrestamo(valores, hoy) : null,
+      caja: Promise.resolve(null),
+      alCambiar: vi.fn(),
+      alFormatear: vi.fn(),
+    });
+  }
+
+  it("R-03: el calendario no deja elegir antes de hace 12 meses ni después de hoy", () => {
+    const fecha = buscar(
+      campos("2026-12-16"),
+      idCampoPrestamo("desembolso"),
+    ) as ReactElement<PropsFecha> | null;
+    expect(fecha?.props.min).toBe("2025-12-16");
+    expect(fecha?.props.max).toBe("2026-12-16");
+  });
+
+  it("R-03: el mínimo sigue la regla de PostgreSQL en un 29 de febrero", () => {
+    const fecha = buscar(
+      campos("2028-02-29", { ...VALORES, desembolso: "2028-02-29" }),
+      idCampoPrestamo("desembolso"),
+    ) as ReactElement<PropsFecha> | null;
+    expect(fecha?.props.min).toBe("2027-02-28");
+  });
+
+  it("R-03: mientras no se conoce hoy no hay mínimo ni máximo", () => {
+    const fecha = buscar(
+      campos(""),
+      idCampoPrestamo("desembolso"),
+    ) as ReactElement<PropsFecha> | null;
+    expect(fecha).not.toBeNull();
+    expect(fecha?.props.min).toBeUndefined();
+    expect(fecha?.props.max).toBeUndefined();
+  });
+
+  /** HTML de los campos con la caja dada, esperando el aviso (use + Suspense). */
+  async function html(
+    caja: { disponible: number; inicio: string | null } | null,
+    desembolso: string,
+  ) {
+    const valores = { ...VALORES, monto: "300.000", desembolso };
+    const { prelude } = await prerenderToNodeStream(
+      createElement(CamposPrestamo, {
+        valores,
+        errores: {},
+        hoy: "2026-12-16",
+        vista: validarPrestamo(valores, "2026-12-16"),
+        caja: Promise.resolve(caja),
+        alCambiar: vi.fn(),
+        alFormatear: vi.fn(),
+      }),
+    );
+    let texto = "";
+    for await (const trozo of prelude) texto += String(trozo);
+    return texto.replaceAll("<!-- -->", "");
+  }
+  const AVISO = "Puedes guardarlo igual";
+
+  it("R-14: con la caja abierta y un desembolso desde su inicio, avisa con lo disponible", async () => {
+    const h = await html({ disponible: 100_000, inicio: "2026-12-01" }, "2026-12-01");
+    expect(h).toContain(AVISO);
+    expect(h).toContain("100.000");
+  });
+
+  it("R-14: un préstamo del cuaderno de antes de abrir la caja no avisa", async () => {
+    expect(await html({ disponible: 100_000, inicio: "2026-12-01" }, "2026-11-30")).not.toContain(
+      AVISO,
+    );
+  });
+
+  it("R-14: sin ingresos en la caja, o si no se pudo leer, no avisa", async () => {
+    expect(await html({ disponible: -50_000, inicio: null }, "2026-12-16")).not.toContain(AVISO);
+    expect(await html(null, "2026-12-16")).not.toContain(AVISO);
+  });
+
+  it("R-14: si alcanza lo disponible no avisa", async () => {
+    expect(await html({ disponible: 300_000, inicio: "2026-12-01" }, "2026-12-16")).not.toContain(
+      AVISO,
+    );
   });
 });

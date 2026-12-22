@@ -19,3 +19,18 @@ export function sumarDiasIso(texto: string, dias: number): string | null {
   fecha.setUTCDate(fecha.getUTCDate() + dias);
   return fecha.toISOString().slice(0, 10);
 }
+
+/**
+ * Resta meses a una fecha AAAA-MM-DD como lo hace PostgreSQL con `fecha - interval 'n months'`: si
+ * el día no existe en el mes de llegada, queda el último día de ese mes (2028-02-29 menos 12 meses
+ * = 2027-02-28). Null si la fecha no es válida.
+ */
+export function restarMesesIso(texto: string, meses: number): string | null {
+  const fecha = leerFechaIso(texto);
+  if (!fecha) return null;
+  const total = fecha.getUTCFullYear() * 12 + fecha.getUTCMonth() - meses;
+  const [anio, mes] = [Math.floor(total / 12), ((total % 12) + 12) % 12];
+  const ultimoDia = new Date(Date.UTC(anio, mes + 1, 0)).getUTCDate();
+  const dia = Math.min(fecha.getUTCDate(), ultimoDia);
+  return new Date(Date.UTC(anio, mes, dia)).toISOString().slice(0, 10);
+}
