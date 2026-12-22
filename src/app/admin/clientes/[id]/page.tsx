@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { BotonWhatsApp } from "@/components/boton-whatsapp";
 import { enlaceTelefono, formatearTelefono } from "@/lib/cliente";
 import {
   saldoDelCliente,
@@ -160,6 +161,19 @@ async function Ficha({ parametros }: { parametros: PageProps<"/admin/clientes/[i
             >
               Llamar
             </a>
+            <BotonWhatsApp
+              telefono={ficha.telefono}
+              nombre={ficha.nombre}
+              className="boton boton-secundario"
+              conTexto
+            />
+            <Link
+              href={`/admin/clientes/${ficha.id}/editar`}
+              className="boton boton-secundario"
+              aria-label={`Editar los datos de ${ficha.nombre}`}
+            >
+              Editar datos
+            </Link>
             {!bloqueado && (
               <Link href={`/admin/clientes/${ficha.id}/nuevo-prestamo`} className="boton">
                 Nuevo préstamo

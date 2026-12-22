@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { BotonWhatsApp } from "@/components/boton-whatsapp";
 import campos from "@/components/campos.module.css";
 import {
   clientesDeVista,
@@ -249,6 +250,11 @@ export function ListaClientes({
                       >
                         <span className="cifra">{formatearTelefono(c.telefono)}</span>
                       </a>
+                      <BotonWhatsApp
+                        telefono={c.telefono}
+                        nombre={c.nombre}
+                        className={`boton boton-secundario ${estilos.llamar}`}
+                      />
                       {abonar && (
                         <Link
                           href={abonar}

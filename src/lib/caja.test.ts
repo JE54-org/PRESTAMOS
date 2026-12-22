@@ -1,6 +1,8 @@
 // R-14: caja y resumen financiero de la cartera (T-12).
 import { describe, expect, it } from "vitest";
 import {
+  avisarFaltaDeCaja,
+  inicioDeCaja,
   deudasConTrabajadores,
   ErrorCaja,
   formatearRentabilidad,
@@ -1390,5 +1392,40 @@ describe("R-15 · R-18: lo cobrado hasta la fecha, casos combinados (probador T-
         r.gananciaTrabajadorAntesDeCaja + pagado + (deudas.get(id) ?? 0),
       );
     }
+  });
+});
+
+describe("T-27: aviso de caja al cargar préstamos del cuaderno", () => {
+  const CAJA = { disponible: 500_000, inicio: "2026-12-01" };
+
+  it("R-14: el día de inicio es el del primer ingreso; un retiro solo no abre la caja", () => {
+    expect(
+      inicioDeCaja([
+        { tipo: "retiro", fecha: "2026-11-01" },
+        { tipo: "ingreso", fecha: "2026-12-05" },
+        { tipo: "ingreso", fecha: "2026-12-01" },
+      ]),
+    ).toBe("2026-12-01");
+    expect(inicioDeCaja([{ tipo: "retiro", fecha: "2026-11-01" }])).toBeNull();
+    expect(inicioDeCaja([])).toBeNull();
+  });
+
+  it("R-14: con la caja abierta avisa si el préstamo pasa de lo disponible", () => {
+    expect(avisarFaltaDeCaja(CAJA, 600_000, "2026-12-10")).toBe(true);
+    expect(avisarFaltaDeCaja(CAJA, 500_000, "2026-12-10")).toBe(false);
+    expect(avisarFaltaDeCaja({ ...CAJA, disponible: -10_000 }, 1, "2026-12-10")).toBe(true);
+  });
+
+  it("R-14: el desembolso del mismo día de inicio sí cuenta como de la caja", () => {
+    expect(avisarFaltaDeCaja(CAJA, 600_000, "2026-12-01")).toBe(true);
+  });
+
+  it("R-14: un préstamo entregado antes de abrir la caja (capital previo) no avisa", () => {
+    expect(avisarFaltaDeCaja(CAJA, 9_000_000, "2026-11-30")).toBe(false);
+    expect(avisarFaltaDeCaja(CAJA, 9_000_000, "2025-12-21")).toBe(false);
+  });
+
+  it("R-14: sin ingresos en la caja no avisa", () => {
+    expect(avisarFaltaDeCaja({ disponible: 0, inicio: null }, 9_000_000, "2026-12-21")).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { textoTrabajadorInactivo } from "@/lib/ficha-cliente";
-import { disponibleEnCaja } from "@/lib/servidor/caja";
+import { cajaParaPrestar } from "@/lib/servidor/caja";
 import { leerClienteParaPrestamo } from "@/lib/servidor/clientes";
 import { FormularioPrestamo } from "./formulario-prestamo";
 import estilos from "../ficha.module.css";
@@ -45,7 +45,7 @@ async function Contenido({
         </div>
       ) : (
         // Sin await: el formulario se muestra ya; el aviso de caja llega después (use + Suspense).
-        <FormularioPrestamo cliente={cliente} disponible={disponibleEnCaja()} />
+        <FormularioPrestamo cliente={cliente} caja={cajaParaPrestar()} />
       )}
     </>
   );

@@ -1,4 +1,4 @@
-import { disponibleEnCaja } from "@/lib/servidor/caja";
+import { cajaParaPrestar } from "@/lib/servidor/caja";
 import { opcionesTrabajadores } from "@/lib/servidor/trabajadores";
 import { FormularioCliente } from "./formulario-cliente";
 
@@ -16,7 +16,7 @@ export default function NuevoCliente() {
       </header>
       {/* Sin await: el formulario se muestra ya; el aviso de caja y la lista de trabajadores llegan
           después (use + Suspense). */}
-      <FormularioCliente disponible={disponibleEnCaja()} trabajadores={opcionesTrabajadores()} />
+      <FormularioCliente caja={cajaParaPrestar()} trabajadores={opcionesTrabajadores()} />
     </main>
   );
 }

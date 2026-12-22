@@ -11,7 +11,7 @@ vi.mock("./sesion", () => ({ requerirAdministrador }));
 vi.mock("./supabase", () => ({ supabaseConSesion }));
 
 import {
-  disponibleEnCaja,
+  cajaParaPrestar,
   FILAS_POR_PAGINA,
   leerDatosCierre,
   leerDeudasConTrabajadores,
@@ -80,8 +80,8 @@ const CICLOS = [
   },
 ];
 const MOVIMIENTOS = [
-  { tipo: "ingreso", valor: "2000000" },
-  { tipo: "retiro", valor: 100000 },
+  { tipo: "ingreso", valor: "2000000", fecha: "2026-11-05" },
+  { tipo: "retiro", valor: 100000, fecha: "2026-11-01" },
 ];
 
 beforeEach(() => {
@@ -137,14 +137,14 @@ describe("R-14: leerResumenCaja (probador T-12)", () => {
   });
 });
 
-describe("R-14: disponibleEnCaja, el aviso no impide prestar (probador T-12)", () => {
-  it("R-14: devuelve lo disponible", async () => {
+describe("R-14: cajaParaPrestar, el aviso no impide prestar (probador T-12, T-27)", () => {
+  it("R-14: devuelve lo disponible y el día del primer ingreso (un retiro no abre la caja)", async () => {
     clienteFalso({
       ciclos_caja: { data: CICLOS, error: null },
       movimientos_caja: { data: MOVIMIENTOS, error: null },
       pagos_trabajadores: { data: [], error: null },
     });
-    expect(await disponibleEnCaja()).toBe(1_030_000);
+    expect(await cajaParaPrestar()).toEqual({ disponible: 1_030_000, inicio: "2026-11-05" });
   });
 
   it("R-14: si la caja no se puede leer o calcular devuelve null y lo anota sin datos", async () => {
@@ -153,20 +153,20 @@ describe("R-14: disponibleEnCaja, el aviso no impide prestar (probador T-12)", (
       ciclos_caja: { data: null, error: { code: "XX000", message: "secreto" } },
       movimientos_caja: { data: [], error: null },
     });
-    expect(await disponibleEnCaja()).toBeNull();
+    expect(await cajaParaPrestar()).toBeNull();
     // Un ciclo activo sin dinero entregado: resumenCaja lanza ErrorCaja.
     clienteFalso({
       ciclos_caja: { data: [{ ...CICLOS[0], entregado: null }], error: null },
       movimientos_caja: { data: [], error: null },
     });
-    expect(await disponibleEnCaja()).toBeNull();
+    expect(await cajaParaPrestar()).toBeNull();
     expect(consola).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(consola.mock.calls)).not.toContain("secreto");
   });
 
   it("R-12: el redirect de Next (sin sesión) no se convierte en null", async () => {
     requerirAdministrador.mockImplementationOnce(() => redirect("/"));
-    await expect(disponibleEnCaja()).rejects.toMatchObject({
+    await expect(cajaParaPrestar()).rejects.toMatchObject({
       digest: expect.stringContaining("NEXT_REDIRECT"),
     });
   });
@@ -551,5 +551,41 @@ describe("R-18: capa de acceso de pagos y cierres, bordes (probador T-17)", () =
       },
     });
     expect([...(await leerDeudasConTrabajadores())]).toEqual([["t1", 3_500]]);
+  });
+});
+
+describe("R-14: cajaParaPrestar, día de inicio de la caja (probador T-27)", () => {
+  it("R-14: sin ingresos (solo retiros o nada) el inicio es null", async () => {
+    clienteFalso({
+      ciclos_caja: { data: [], error: null },
+      movimientos_caja: {
+        data: [{ tipo: "retiro", valor: 50_000, fecha: "2026-11-01" }],
+        error: null,
+      },
+      pagos_trabajadores: { data: [], error: null },
+    });
+    expect(await cajaParaPrestar()).toEqual({ disponible: -50_000, inicio: null });
+    clienteFalso({
+      ciclos_caja: { data: [], error: null },
+      movimientos_caja: { data: [], error: null },
+      pagos_trabajadores: { data: [], error: null },
+    });
+    expect(await cajaParaPrestar()).toEqual({ disponible: 0, inicio: null });
+  });
+
+  it("R-14: con varios ingresos en desorden el inicio es el más antiguo", async () => {
+    clienteFalso({
+      ciclos_caja: { data: [], error: null },
+      movimientos_caja: {
+        data: [
+          { tipo: "ingreso", valor: "300000", fecha: "2026-12-10" },
+          { tipo: "ingreso", valor: "200000", fecha: "2026-12-02" },
+          { tipo: "retiro", valor: "1000", fecha: "2026-11-15" },
+        ],
+        error: null,
+      },
+      pagos_trabajadores: { data: [], error: null },
+    });
+    expect(await cajaParaPrestar()).toEqual({ disponible: 499_000, inicio: "2026-12-02" });
   });
 });

@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import campos from "@/components/campos.module.css";
+import type { CajaParaPrestar } from "@/lib/caja";
 import {
   CAMPOS_PRESTAMO,
   validarPrestamo,
@@ -48,10 +49,10 @@ function valoresIniciales(trabajadorId: string | null): Required<FormularioPrest
 
 export function FormularioPrestamo({
   cliente,
-  disponible,
+  caja,
 }: {
   cliente: ClienteParaPrestamo;
-  disponible: Promise<number | null>;
+  caja: Promise<CajaParaPrestar | null>;
 }) {
   // El cliente y el dueño que se ve aquí van atados a la acción (guía de Next, Forms: `bind`); el
   // servidor valida los dos, lee de la base el cliente y su dueño, y no guarda si el dueño cambió.
@@ -149,7 +150,7 @@ export function FormularioPrestamo({
             errores={errores}
             hoy={hoy}
             vista={vista}
-            disponible={disponible}
+            caja={caja}
             alCambiar={cambiar}
             alFormatear={formatearMonto}
           />

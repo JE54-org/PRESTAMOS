@@ -16,7 +16,9 @@ import {
   aFichaCliente,
   cambiarDuenoCliente,
   crearPrestamoDeCliente,
+  editarCliente,
   leerClienteParaPrestamo,
+  leerDatosCliente,
   leerFichaCliente,
 } from "./clientes";
 
@@ -362,5 +364,87 @@ describe("T-07d (probador): aFichaCliente, bordes", () => {
     const [activo] = aFichaCliente(FILA, "2026-12-11").prestamos;
     // Solo el abono de 82.500 del ciclo 2; el de 50.000 del ciclo 1 no cuenta.
     expect(activo.saldo).toBe(330_000 - 82_500);
+  });
+});
+
+describe("T-27: leerDatosCliente", () => {
+  it("R-01: un id que no es uuid da null sin consultar la base", async () => {
+    expect(await leerDatosCliente("nuevo")).toBeNull();
+    expect(requerirAdministrador).toHaveBeenCalled();
+    expect(supabaseConSesion).not.toHaveBeenCalled();
+  });
+
+  it("R-01: lee solo los cinco datos que se corrigen", async () => {
+    const dato = {
+      id: CLIENTE,
+      cedula: "1",
+      nombre: "Ana",
+      telefono: "3",
+      direccion: "C",
+      barrio: "B",
+    };
+    const consulta = lecturaFalsa({ data: dato, error: null });
+    expect(await leerDatosCliente(CLIENTE)).toEqual(dato);
+    expect(consulta.tabla).toBe("clientes");
+    expect(consulta.columnas).toBe("id, cedula, nombre, telefono, direccion, barrio");
+    expect(consulta.filtros).toEqual([["id", CLIENTE]]);
+  });
+});
+
+describe("T-27: editarCliente", () => {
+  const DATOS = {
+    cedula: "1053451234",
+    nombre: "Ana María",
+    telefono: "3001234567",
+    direccion: "Calle 10",
+    barrio: "Centro",
+  };
+
+  /** Supabase falso para el update: anota los cambios y el filtro, y responde lo que se le diga. */
+  function updateFalso(respuesta: Respuesta) {
+    const consulta: { tabla?: string; cambios?: unknown; filtros: [string, unknown][] } = {
+      filtros: [],
+    };
+    const cadena = {
+      update(cambios: unknown) {
+        consulta.cambios = cambios;
+        return cadena;
+      },
+      eq(columna: string, valor: unknown) {
+        consulta.filtros.push([columna, valor]);
+        return cadena;
+      },
+      select: () => cadena,
+      maybeSingle: () => Promise.resolve(respuesta),
+    };
+    supabaseConSesion.mockResolvedValue({
+      from(tabla: string) {
+        consulta.tabla = tabla;
+        return cadena;
+      },
+    });
+    return consulta;
+  }
+
+  it("R-01: guarda solo nombre, cédula, teléfono, dirección y barrio del cliente", async () => {
+    const consulta = updateFalso({ data: { id: CLIENTE }, error: null });
+    // Aunque lleguen otros campos (p. ej. el dueño), no se mandan.
+    const conDueno = { ...DATOS, trabajador_id: TRABAJADOR } as typeof DATOS;
+    expect(await editarCliente(CLIENTE, conDueno)).toEqual({ ok: true });
+    expect(requerirAdministrador).toHaveBeenCalled();
+    expect(consulta.tabla).toBe("clientes");
+    expect(consulta.cambios).toEqual(DATOS);
+    expect(consulta.filtros).toEqual([["id", CLIENTE]]);
+  });
+
+  it("R-01: cédula repetida (23505), cliente que no existe y otra falla", async () => {
+    updateFalso({ data: null, error: { code: "23505", message: "x" } });
+    expect(await editarCliente(CLIENTE, DATOS)).toEqual({ ok: false, motivo: "cedula-repetida" });
+    updateFalso({ data: null, error: null });
+    expect(await editarCliente(CLIENTE, DATOS)).toEqual({ ok: false, motivo: "no-existe" });
+    const registro = vi.spyOn(console, "error").mockImplementation(() => {});
+    updateFalso({ data: null, error: { code: "XX000", message: "detalle interno" } });
+    expect(await editarCliente(CLIENTE, DATOS)).toEqual({ ok: false, motivo: "falla" });
+    expect(registro).toHaveBeenCalledWith("Editar cliente: falla al guardar", "XX000");
   });
 });

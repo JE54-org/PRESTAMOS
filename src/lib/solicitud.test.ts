@@ -8,6 +8,7 @@ import {
   validarSolicitud,
   type FormularioSolicitud,
 } from "./solicitud";
+import { MENSAJE_DESEMBOLSO_VIEJO } from "./nuevo-prestamo";
 
 const HOY = "2026-12-10";
 const ID_CLIENTE = "00000000-0000-4000-8000-000000000001";
@@ -214,5 +215,27 @@ describe("R-16: validarMotivo", () => {
   it("R-16: el motivo tiene máximo 300 letras", () => {
     expect(validarMotivo("a".repeat(300)).ok).toBe(true);
     expect(validarMotivo("a".repeat(301)).ok).toBe(false);
+  });
+});
+
+describe("R-16 · R-03: límite de 12 meses al aprobar una solicitud vieja (probador T-27)", () => {
+  const aprobacion = {
+    monto: "100.000",
+    meses: "1",
+    frecuencia: "mensual",
+    tasa: "20",
+    tasaDueno: "10",
+    trabajador: ID_TRABAJADOR,
+  };
+
+  it("R-03: una solicitud de hace 13 meses no se aprueba con la transferencia de ese día", () => {
+    const r = validarAprobacion({ ...aprobacion, desembolso: "2025-11-10" }, HOY, "2025-11-10");
+    expect(r).toEqual({ ok: false, errores: { desembolso: MENSAJE_DESEMBOLSO_VIEJO } });
+  });
+
+  it("R-03: sí se aprueba con la transferencia de hace 12 meses justos", () => {
+    expect(
+      validarAprobacion({ ...aprobacion, desembolso: "2025-12-10" }, HOY, "2025-11-10").ok,
+    ).toBe(true);
   });
 });

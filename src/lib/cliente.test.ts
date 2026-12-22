@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  avisoPinNuevo,
   clientesDeVista,
   coincideCliente,
   contarPorDueno,
   enlaceTelefono,
+  enlaceWhatsApp,
   formatearTelefono,
   leerFormularioCliente,
   limpiarCedula,
   limpiarTelefono,
   pinDeCedula,
+  pinNuevoAlEditar,
   trabajadoresConClientes,
   validarCliente,
 } from "./cliente";
@@ -421,5 +424,75 @@ describe("T-18: clientes separados por dueño, bordes (probador)", () => {
     expect(trabajadoresConClientes([{ trabajadorId: "t1", trabajador: null }])).toEqual([
       { id: "t1", nombre: "", clientes: 1 },
     ]);
+  });
+});
+
+describe("pinNuevoAlEditar (T-27)", () => {
+  it("R-01: si la cédula cambia, el PIN nuevo son sus últimos 4 dígitos", () => {
+    expect(pinNuevoAlEditar("1053456789", "1.053.451.234")).toBe("1234");
+    expect(avisoPinNuevo("1234")).toBe(
+      "El PIN del cliente pasará a ser los últimos 4 dígitos de la nueva cédula: 1234",
+    );
+  });
+
+  it("R-01: con la misma cédula (con o sin puntos) no hay aviso", () => {
+    expect(pinNuevoAlEditar("1053456789", "1.053.456.789")).toBeNull();
+    expect(pinNuevoAlEditar("1053456789", " 1053456789 ")).toBeNull();
+  });
+
+  it("R-01: mientras la cédula escrita no es válida no hay aviso (el error lo dice el campo)", () => {
+    expect(pinNuevoAlEditar("1053456789", "")).toBeNull();
+    expect(pinNuevoAlEditar("1053456789", "123")).toBeNull();
+    expect(pinNuevoAlEditar("1053456789", "10534x")).toBeNull();
+  });
+
+  it("R-01: los ceros a la izquierda cuentan (decisión del 2026-12-21: no se cambian)", () => {
+    expect(pinNuevoAlEditar("1053456789", "00120034")).toBe("0034");
+  });
+});
+
+describe("enlaceWhatsApp (T-27)", () => {
+  it("R-01: celular de 10 dígitos que empieza por 3 → wa.me con el 57", () => {
+    expect(enlaceWhatsApp("3001234567")).toBe("https://wa.me/573001234567");
+    expect(enlaceWhatsApp("300 123 4567")).toBe("https://wa.me/573001234567");
+    expect(enlaceWhatsApp("(300) 123-4567")).toBe("https://wa.me/573001234567");
+  });
+
+  it("R-01: acepta el 57 delante, con o sin +", () => {
+    expect(enlaceWhatsApp("+57 300 123 4567")).toBe("https://wa.me/573001234567");
+    expect(enlaceWhatsApp("573001234567")).toBe("https://wa.me/573001234567");
+  });
+
+  it("R-01: un número que no es celular de Colombia no da enlace", () => {
+    for (const t of ["6012345678", "", "300123456", "30012345678", "+1 300 123 4567", "573"]) {
+      expect(enlaceWhatsApp(t)).toBeNull();
+    }
+  });
+});
+
+describe("enlaceWhatsApp, bordes (probador T-27)", () => {
+  it("R-01: 12 dígitos que no empiezan por 57 no se toman como celular de Colombia", () => {
+    expect(enlaceWhatsApp("993001234567")).toBeNull();
+    expect(enlaceWhatsApp("+58 300 123 4567")).toBeNull();
+  });
+
+  it("R-01: el 57 solo se quita delante de un celular completo", () => {
+    expect(enlaceWhatsApp("5730012345")).toBeNull();
+    expect(enlaceWhatsApp("57 57 300 123 4567")).toBeNull();
+    expect(enlaceWhatsApp("576012345678")).toBeNull();
+  });
+
+  it("R-01: el enlace nunca lleva el texto escrito, solo dígitos", () => {
+    expect(enlaceWhatsApp("300-123-4567 ext")).toBe("https://wa.me/573001234567");
+  });
+});
+
+describe("pinNuevoAlEditar, bordes (probador T-27)", () => {
+  it("R-01: una cédula nueva que termina igual también avisa (el PIN no cambia pero se rehace)", () => {
+    expect(pinNuevoAlEditar("1053456789", "99996789")).toBe("6789");
+  });
+
+  it("R-01: la cédula mínima de 4 dígitos da ella misma como PIN", () => {
+    expect(pinNuevoAlEditar("1053456789", "4321")).toBe("4321");
   });
 });

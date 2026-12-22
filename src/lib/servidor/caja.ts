@@ -5,7 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_rethrow } from "next/navigation";
 import {
   deudasConTrabajadores,
+  inicioDeCaja,
   resumenCaja,
+  type CajaParaPrestar,
   type MovimientoNuevo,
   type PagoTrabajador,
   type ResumenCaja,
@@ -135,29 +137,40 @@ async function leerPagos(supabase: SupabaseClient): Promise<PagoCierre[]> {
   }));
 }
 
-/** Resumen de la caja: lee todos los ciclos de los préstamos y todos los movimientos, por páginas. */
-export async function leerResumenCaja(): Promise<ResumenCaja> {
+/**
+ * Resumen de la caja y el día en que abrió (primer ingreso): lee todos los ciclos de los préstamos y
+ * todos los movimientos, por páginas.
+ */
+async function leerCaja(): Promise<{ resumen: ResumenCaja; inicio: string | null }> {
   await requerirAdministrador();
   const supabase = await supabaseConSesion();
   const [ciclos, movimientos, pagos] = await Promise.all([
     leerCiclos(supabase),
-    leerTodas<Pick<MovimientoListado, "tipo" | "valor">>(
+    leerTodas<Pick<MovimientoListado, "tipo" | "valor" | "fecha">>(
       (desde, hasta) =>
         supabase
           .from("movimientos_caja")
-          .select("tipo, valor", { count: "exact" })
+          .select("tipo, valor, fecha", { count: "exact" })
           .order("id")
           .range(desde, hasta)
-          .returns<Pick<MovimientoListado, "tipo" | "valor">[]>(),
+          .returns<Pick<MovimientoListado, "tipo" | "valor" | "fecha">[]>(),
       "los movimientos de caja",
     ),
     leerPagos(supabase),
   ]);
-  return resumenCaja(
-    ciclos,
-    movimientos.map((m) => ({ tipo: m.tipo, valor: Number(m.valor) })),
-    pagos,
-  );
+  return {
+    resumen: resumenCaja(
+      ciclos,
+      movimientos.map((m) => ({ tipo: m.tipo, valor: Number(m.valor) })),
+      pagos,
+    ),
+    inicio: inicioDeCaja(movimientos),
+  };
+}
+
+/** Resumen de la caja (ver `leerCaja`). */
+export async function leerResumenCaja(): Promise<ResumenCaja> {
+  return (await leerCaja()).resumen;
 }
 
 interface FilaAbono {
@@ -227,12 +240,13 @@ export async function leerDeudasConTrabajadores(): Promise<Map<string, number>> 
 }
 
 /**
- * Lo disponible para prestar, para el aviso al crear un préstamo. Si no se puede leer devuelve
- * null y el formulario sigue sin aviso (el aviso no debe impedir prestar).
+ * Lo disponible para prestar y el día en que abrió la caja, para el aviso al crear un préstamo. Si no
+ * se puede leer devuelve null y el formulario sigue sin aviso (el aviso no debe impedir prestar).
  */
-export async function disponibleEnCaja(): Promise<number | null> {
+export async function cajaParaPrestar(): Promise<CajaParaPrestar | null> {
   try {
-    return (await leerResumenCaja()).disponible;
+    const { resumen, inicio } = await leerCaja();
+    return { disponible: resumen.disponible, inicio };
   } catch (e) {
     // Los errores internos de Next (el redirect de requerirAdministrador, el prerender) suben
     // (node_modules/next/dist/docs/app/api-reference/functions/unstable_rethrow.md).

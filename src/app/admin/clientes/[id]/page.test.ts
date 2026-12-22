@@ -88,6 +88,7 @@ describe("T-07d (probador): página de la ficha", () => {
     expect(html).toContain("Cliente no encontrado");
     expect(html).toContain(enlace("/admin/clientes"));
     expect(html).not.toContain("Nuevo préstamo");
+    expect(html).not.toContain("Editar datos");
   });
 
   it("R-01: muestra los datos del cliente del dueño, Llamar y Nuevo préstamo", async () => {
@@ -99,6 +100,32 @@ describe("T-07d (probador): página de la ficha", () => {
     expect(html).toContain(enlace("tel:+573001234567"));
     expect(html).toContain(enlace(`/admin/clientes/${CLIENTE}/nuevo-prestamo`));
     expect(html).toContain("Todavía no tiene préstamos.");
+  });
+
+  it("R-01 (T-27): botón de WhatsApp del cliente en pestaña nueva; sin él si no es celular", async () => {
+    leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: ficha() });
+    const html = await render(CLIENTE);
+    expect(html).toMatch(
+      /<a href="https:\/\/wa\.me\/573001234567" target="_blank" rel="noopener noreferrer"[^>]*aria-label="WhatsApp de Ana Prueba"/,
+    );
+    leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: ficha({ telefono: "6012345678" }) });
+    const fijo = await render(CLIENTE);
+    expect(fijo).not.toContain("wa.me");
+    // Probador T-27: sin enlace no queda un botón vacío (sin href) en la ficha.
+    expect(fijo).not.toContain("WhatsApp de Ana Prueba");
+    expect(fijo).toContain(enlace("tel:+576012345678"));
+  });
+
+  it("R-01 (T-27): tiene 'Editar datos', también si el trabajador está inactivo", async () => {
+    leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: ficha() });
+    expect(await render(CLIENTE)).toContain(enlace(`/admin/clientes/${CLIENTE}/editar`));
+    leerFichaCliente.mockResolvedValue({
+      hoy: HOY,
+      ficha: ficha({ trabajador: { id: "t-1", nombre: "Beto", activo: false } }),
+    });
+    const html = await render(CLIENTE);
+    expect(html).toContain(enlace(`/admin/clientes/${CLIENTE}/editar`));
+    expect(html).toContain("Editar datos");
   });
 
   it("R-04: Abonar y Renovar enlazan a su pantalla con el id del préstamo", async () => {
