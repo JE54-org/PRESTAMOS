@@ -1,6 +1,6 @@
 # Traspaso: estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-18 (T-26, app instalable: hecha en local en la rama `T-26/instalable`, que sale de `main` = `78bcc10`; cerrada con los 4 agentes; sin commit, falta la revisión del responsable en local y su OK para el commit; ese mismo día `main` de `origin` = `JE54-org/PRESTAMOS` quedó en `78bcc10` con todo hasta T-08a). Antes: 2026-12-16 (T-08a, preparar el despliegue, cerrada con los 4 agentes; antes, T-07d y T-25 cerradas con commit y push al repo anterior). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
+Última actualización: 2026-12-21 (T-28, mensaje de cómo entrar para el cliente: rama `T-28/mensaje-ingreso` desde `main` = `396f44a`, con PR para que el responsable lo fusione; T-27 sigue en construcción en la rama `T-27/cargar-cuaderno`). Antes: 2026-12-18 (T-26, app instalable: hecha en local en la rama `T-26/instalable`, que sale de `main` = `78bcc10`; cerrada con los 4 agentes; sin commit, falta la revisión del responsable en local y su OK para el commit; ese mismo día `main` de `origin` = `JE54-org/PRESTAMOS` quedó en `78bcc10` con todo hasta T-08a). Antes: 2026-12-16 (T-08a, preparar el despliegue, cerrada con los 4 agentes; antes, T-07d y T-25 cerradas con commit y push al repo anterior). Este documento es para que otro agente (o persona) retome el trabajo sin depender de la conversación. **Se actualiza al cerrar cada tarea.**
 
 La fuente de verdad sigue siendo: `Docs/contexto.md` (Norte y alcance), `Docs/requisitos.md`, `Docs/plan.md` (tareas, verificación y propuestas), `Docs/pruebas.md` (requisito → prueba) y `Docs/decisiones.md`. Aquí solo va el resumen y lo que no está escrito en otro lado.
 
@@ -40,6 +40,11 @@ Próximo PR: `T-26/instalable` → `main` en `origin`, cuando el responsable dé
 **Varios agentes en la misma carpeta:** si otro agente tiene cambios sin commit en la carpeta del proyecto, no se cambia de rama ahí. Para tocar otra rama se usa una copia aparte (`git worktree add <carpeta> <rama>`), se hace el commit allí y se borra la copia con `git worktree remove <carpeta>`.
 
 ## 2. Qué se hizo
+
+### T-28 · Mensaje de cómo entrar para el cliente (R-07) — Hecha (2026-12-21), cierre corto
+
+- En la pestaña "Soy cliente" del ingreso (`src/app/ingreso.tsx`), recuadro destacado: usuario = cédula, clave (PIN) = últimos 4 números de la cédula. Estilo `.comoEntrar` en `src/app/ingreso.module.css` (antes `.pendiente`, sin uso).
+- Cierre corto (solo texto y estilo): lint y formato en verde; revisado en local por el responsable. Falta verlo en producción y en un celular real.
 
 ### T-26 · App instalable (R-11) — Hecha en local (2026-12-18); cerrada con los 4 agentes; sin commit (falta la revisión del responsable y su OK)
 - Rama `T-26/instalable` (sale de `main` = `78bcc10`). Sigue siendo web; además se instala en Android, iPhone/iPad y PC (Chrome/Edge) y abre sin barra del navegador, con nombre "Préstamos JE" y el ícono del monograma.

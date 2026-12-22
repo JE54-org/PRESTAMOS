@@ -354,12 +354,38 @@
   color: var(--tinta-suave);
 }
 
-.pendiente {
-  padding: 12px 14px;
+/* Cómo entra el cliente (T-28): recuadro destacado arriba de la pestaña "Soy cliente". */
+.comoEntrar {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
   border-radius: var(--radio-chico);
   background: color-mix(in oklab, var(--lima) 60%, var(--fondo));
   color: light-dark(#21412f, #e6f5c8);
-  font-weight: 500;
+}
+
+.comoEntrar > strong {
+  font-size: 16px;
+}
+
+.comoEntrar dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.comoEntrar dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+
+.comoEntrar dt {
+  font-weight: 700;
+}
+
+.comoEntrar dd {
+  margin: 0;
 }
 
 .entrar {
