@@ -98,6 +98,19 @@ export default function Ingreso() {
                 Mira tu saldo, tus cuotas y tus pagos. Solo consulta: no se puede cambiar nada.
               </p>
             </div>
+            <div className={estilos.comoEntrar} role="note" aria-label="Cómo entrar">
+              <strong>Para consultar el estado de tu crédito:</strong>
+              <dl>
+                <div>
+                  <dt>Usuario:</dt>
+                  <dd>tu número de cédula.</dd>
+                </div>
+                <div>
+                  <dt>Clave (PIN):</dt>
+                  <dd>los últimos 4 números de tu cédula.</dd>
+                </div>
+              </dl>
+            </div>
             <div className="campo">
               <label htmlFor="cedula">Número de cédula</label>
               <input
