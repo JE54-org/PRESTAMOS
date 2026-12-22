@@ -28,8 +28,8 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 ## Alcance
 ### Entra
 - Registro de clientes con cédula única
-- Creación de préstamos: monto, plazo en meses, frecuencia semanal/quincenal/mensual y tasa mensual (10% por defecto, editable)
-- Cálculo automático: interés simple sobre el capital por mes de plazo; cuotas = meses × 4 (semanal), × 2 (quincenal) o × 1 (mensual)
+- Creación de préstamos: monto, plazo en medios meses (1; 1,5; 2 … 12; con cuota mensual, solo meses enteros), frecuencia semanal/quincenal/mensual y tasa mensual (10% por defecto, editable)
+- Cálculo automático: interés simple sobre el capital por mes de plazo, proporcional en medio mes (1,5 meses = 1,5 veces el interés de un mes); cuotas = meses × 4 (semanal), × 2 (quincenal) o × 1 (mensual)
 - Calendario de cuotas con fechas de vencimiento
 - Abonos libres que cubren la cuota más antigua primero, con saldo e historial
 - Marcar mora (cuotas vencidas y días de atraso) sin recargo
@@ -89,3 +89,4 @@ Frente al cuaderno o Excel: cálculos siempre correctos, cartera al día en un v
 | 2026-12-10 | El trabajador pide créditos (también para clientes nuevos) y el dueño los aprueba con la fecha de la transferencia o los rechaza; los pagos que registre el trabajador también los aprueba el dueño. La quincenal vence cada 15 días | Pedido del responsable (2026-12-10, T-14a/T-14b); OK explícito al plan ("si dale con lo que recomiendas, quincenal cada 15 días") |
 | 2026-12-09 | Se quitan "Roles preparados para agregar cobradores después" del alcance y "cobradores y rutas" de la propuesta de valor: los trabajadores ya entraron (T-13) y las rutas siguen fuera | Hallazgo del revisor de T-13; OK del responsable el 2026-12-09 |
 | 2026-12-10 | Entran los cierres de caja semanales, quincenales y mensuales y la liquidación de trabajadores (R-18). "No es contabilidad" pasa a "no es contabilidad formal". Cambia la opción A de T-13: todo el abono entra a la caja del dueño y la parte del trabajador queda como deuda hasta que el dueño le paga, cuando quiera. Los gastos del negocio quedan fuera | Decisión del responsable (OK explícito el 2026-12-10, T-17) |
+| 2026-12-22 | El plazo del préstamo se elige en medios meses (1; 1,5; 2 … 12) con interés proporcional; con cuota mensual sigue siendo en meses enteros. Ajustado el Alcance (creación de préstamos y cálculo) | Pedido urgente del responsable (2026-12-22, T-29), con OK explícito a las opciones: medios meses, interés proporcional, mensual solo enteros, y a actualizar este contexto |

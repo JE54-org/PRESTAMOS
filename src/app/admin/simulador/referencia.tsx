@@ -20,7 +20,7 @@ const EJEMPLO = calcularPrestamo({
 const CONDICIONES = [
   ["Interés", `${textoTasa(TASA_POR_DEFECTO)} mensual, simple sobre el capital`],
   ["Monto", `Hasta ${formatearPesos(MONTO_MAXIMO)}`],
-  ["Plazo", `De 1 a ${PLAZO_MAXIMO} meses`],
+  ["Plazo", `De 1 a ${PLAZO_MAXIMO} meses, con medios meses (1,5); mensual, solo enteros`],
   ["Semanal", cuotasPorMesTexto("semanal")],
   ["Quincenal", `Cada 15 días, ${cuotasPorMesTexto("quincenal")}`],
   ["Mensual", "El mismo día de cada mes"],

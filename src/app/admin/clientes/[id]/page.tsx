@@ -9,7 +9,7 @@ import {
   type PrestamoDeFicha,
 } from "@/lib/ficha-cliente";
 import { formatearCedula } from "@/lib/ingreso";
-import { formatearPesos } from "@/lib/prestamo";
+import { formatearPesos, textoPlazo } from "@/lib/prestamo";
 import { fechaLarga, NOMBRE_FRECUENCIA, textoTasa } from "@/lib/resumen";
 import { leerFichaCliente } from "@/lib/servidor/clientes";
 import { opcionesTrabajadores } from "@/lib/servidor/trabajadores";
@@ -36,8 +36,7 @@ function TarjetaPrestamo({ p, nombre }: { p: PrestamoDeFicha; nombre: string }) 
         <span className={`${estilos.estado} ${tonoDe(p) ?? ""}`}>{textoEstado(p)}</span>
       </div>
       <p className={estilos.condiciones}>
-        {p.meses} {p.meses === 1 ? "mes" : "meses"}, {NOMBRE_FRECUENCIA[p.frecuencia].toLowerCase()}
-        , {textoTasa(p.tasa)}
+        {textoPlazo(p.meses)}, {NOMBRE_FRECUENCIA[p.frecuencia].toLowerCase()}, {textoTasa(p.tasa)}
         {p.ciclo > 1 && ` · renovado (ciclo ${p.ciclo})`}
         {p.trabajador && ` · de ${p.trabajador}`}
       </p>

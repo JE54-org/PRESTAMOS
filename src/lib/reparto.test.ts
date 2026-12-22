@@ -18,6 +18,12 @@ describe("R-15: interesDelDueno", () => {
     expect(interesDelDueno(5, 1, 1000)).toBe(1); // 0,5 → 1 (Math.round, como la base)
   });
 
+  it("R-15 (T-29): con medio mes es proporcional y sube la mitad como la base", () => {
+    expect(interesDelDueno(300_000, 1.5, 1000)).toBe(45_000);
+    expect(interesDelDueno(100_010, 1.5, 1000)).toBe(15_002); // 15.001,5 → 15.002
+    expect(() => interesDelDueno(300_000, 1.25, 1000)).toThrow(ErrorPrestamo);
+  });
+
   it("R-15: con tasa 0 el dueño no gana interés", () => {
     expect(interesDelDueno(100_000, 2, 0)).toBe(0);
   });
@@ -105,5 +111,20 @@ describe("R-15, R-06: interesTrabajadorPendiente (T-24)", () => {
 
   it("R-15: un préstamo del dueño no tiene nada pendiente del trabajador", () => {
     expect(interesTrabajadorPendiente(50_000, 330_000, 0)).toBe(0);
+  });
+});
+
+describe("R-15 (probador T-29): arrastre de un ciclo de 1,5 meses", () => {
+  it("300.000 a 1,5 meses al 20 % (dueño 10 %) con 130.000 abonados: arrastra 30.000, como la base", () => {
+    // total 390.000; interés de la trabajadora 90.000 − 45.000 = 45.000.
+    expect(interesDelDueno(300_000, 1.5, 1000)).toBe(45_000);
+    expect(parteDelDueno(130_000, 390_000, 45_000)).toBe(115_000);
+    expect(interesTrabajadorPendiente(130_000, 390_000, 45_000)).toBe(30_000);
+  });
+
+  it("interesDelDueno rechaza 0,5, 1,49 y 12,5 meses", () => {
+    for (const meses of [0.5, 1.49, 12.5]) {
+      expect(() => interesDelDueno(300_000, meses, 1000)).toThrow(ErrorPrestamo);
+    }
   });
 });

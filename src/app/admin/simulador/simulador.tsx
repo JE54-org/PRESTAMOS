@@ -12,8 +12,11 @@ import {
   FRECUENCIAS,
   leerPesos,
   leerTasa,
+  PASO_PLAZO,
   PLAZO_MAXIMO,
+  plazoSirve,
   TASA_POR_DEFECTO,
+  textoPlazo,
   type Frecuencia,
 } from "@/lib/prestamo";
 import { conSaldo, cuotasPorMesTexto, formatearFecha, resumenTexto } from "@/lib/resumen";
@@ -105,6 +108,13 @@ export default function Simulador({ tasaInicial = TASA_POR_DEFECTO }: { tasaInic
     } catch {
       // Se deja como está: el aviso de error ya explica qué corregir.
     }
+  }
+
+  // Con cuota mensual no hay medios meses (T-29): 1,5 pasa a 2 (aquí nada se guarda; el plazo
+  // nuevo queda a la vista en la etiqueta).
+  function elegirFrecuencia(f: Frecuencia) {
+    setFrecuencia(f);
+    if (!plazoSirve(meses, f)) setMeses(Math.ceil(meses));
   }
 
   function restablecer() {
@@ -240,9 +250,7 @@ export default function Simulador({ tasaInicial = TASA_POR_DEFECTO }: { tasaInic
           <div className="campo">
             <label htmlFor="meses" className={estilos.etiquetaValor}>
               Plazo
-              <b className="cifra">
-                {meses} {meses === 1 ? "mes" : "meses"}
-              </b>
+              <b className="cifra">{textoPlazo(meses)}</b>
             </label>
             <input
               id="meses"
@@ -250,7 +258,7 @@ export default function Simulador({ tasaInicial = TASA_POR_DEFECTO }: { tasaInic
               className={estilos.rango}
               min={1}
               max={PLAZO_MAXIMO}
-              step={1}
+              step={frecuencia === "mensual" ? 1 : PASO_PLAZO}
               value={meses}
               onChange={(e) => setMeses(Number(e.target.value))}
               style={
@@ -276,7 +284,7 @@ export default function Simulador({ tasaInicial = TASA_POR_DEFECTO }: { tasaInic
                     name="frecuencia"
                     value={f}
                     checked={f === frecuencia}
-                    onChange={() => setFrecuencia(f)}
+                    onChange={() => elegirFrecuencia(f)}
                   />
                   {NOMBRE_FRECUENCIA[f]}
                 </label>

@@ -160,7 +160,7 @@ export async function listarMisSolicitudes(): Promise<MiSolicitud[]> {
     cliente: f.cliente?.nombre ?? f.nombre ?? "Cliente",
     clienteNuevo: f.nombre !== null,
     capital: Number(f.capital),
-    meses: f.meses,
+    meses: Number(f.meses),
     frecuencia: f.frecuencia,
     tasa: f.tasa,
     nota: f.nota,

@@ -190,7 +190,7 @@ describe("R-02: crearClienteAccion con préstamo", () => {
       errores: {
         barrio: "Escribe el barrio.",
         monto: "Escribe el monto a prestar.",
-        meses: "El plazo es de 1 a 12 meses.",
+        meses: "El plazo es de 1 a 12 meses, en meses enteros o medios meses (p. ej. 1,5).",
       },
     });
     expect(crearCliente).not.toHaveBeenCalled();

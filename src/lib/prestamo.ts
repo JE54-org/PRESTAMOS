@@ -7,7 +7,9 @@
  *
  * Reglas del responsable (ver Docs/decisiones.md):
  * - Interés simple sobre el capital: total = capital × (1 + tasa × meses).
- * - Cuotas por mes: semanal 4, quincenal 2, mensual 1.
+ * - Plazo en medios meses (1, 1,5, 2 … 12; T-29, decisión del 2026-12-22); con cuota mensual, solo
+ *   meses enteros. El interés es proporcional: 1,5 meses = 1,5 veces el interés de un mes.
+ * - Cuotas por mes: semanal 4, quincenal 2, mensual 1 (1,5 meses = 6 semanales o 3 quincenales).
  * - La cuota se redondea hacia arriba a la centena y la última cuota ajusta la diferencia.
  * - Primera cuota un periodo después del desembolso; quincenal = cada 15 días;
  *   mensual = mismo día del mes, ajustado al último día si el mes es más corto.
@@ -37,10 +39,13 @@ export const PLAZO_MAXIMO = 12;
 /** Las cuotas se redondean hacia arriba a este múltiplo (la centena). */
 export const REDONDEO_CUOTA = 100;
 
+/** El plazo va en pasos de medio mes (T-29); con cuota mensual, en meses enteros. */
+export const PASO_PLAZO = 0.5;
+
 export interface DatosPrestamo {
   /** Monto prestado en pesos enteros (> 0). */
   capital: number;
-  /** Plazo en meses enteros (≥ 1). */
+  /** Plazo en meses, en medios meses (1, 1,5 … 12); entero si la frecuencia es mensual. */
   meses: number;
   frecuencia: Frecuencia;
   /** Tasa mensual en centésimas de punto porcentual (10 % = 1000). Entero ≥ 0. */
@@ -80,19 +85,122 @@ function validar({ capital, meses, frecuencia, tasa }: DatosPrestamo): void {
   if (capital > MONTO_MAXIMO) {
     throw new ErrorPrestamo(`El monto máximo es ${formatearPesos(MONTO_MAXIMO)}.`);
   }
-  if (!Number.isSafeInteger(meses) || meses < 1 || meses > PLAZO_MAXIMO) {
-    throw new ErrorPrestamo(`El plazo debe ser un número entero de meses, de 1 a ${PLAZO_MAXIMO}.`);
+  if (!esPlazoValido(meses)) {
+    throw new ErrorPrestamo(MENSAJE_PLAZO);
   }
   if (!FRECUENCIAS.includes(frecuencia)) {
     throw new ErrorPrestamo("La frecuencia debe ser semanal, quincenal o mensual.");
   }
+  if (frecuencia === "mensual" && !Number.isInteger(meses)) {
+    throw new ErrorPrestamo(MENSAJE_PLAZO_MENSUAL);
+  }
   if (!Number.isSafeInteger(tasa) || tasa < 0) {
     throw new ErrorPrestamo("La tasa debe ser un valor válido y no negativo.");
   }
-  // La tasa no tiene tope de negocio: se protege la exactitud del cálculo en pesos enteros.
-  if (!Number.isSafeInteger(capital * tasa * meses)) {
+  // La tasa no tiene tope de negocio: se protege la exactitud del cálculo en pesos enteros. Se
+  // cuenta en medios meses para que el producto sea entero (la base usa la misma regla).
+  if (!Number.isSafeInteger(capital * tasa * mediosMeses(meses))) {
     throw new ErrorPrestamo("La tasa es demasiado alta para calcular el préstamo.");
   }
+}
+
+export const MENSAJE_PLAZO = `El plazo es de 1 a ${PLAZO_MAXIMO} meses, en meses enteros o medios meses (p. ej. 1,5).`;
+
+export const MENSAJE_PLAZO_MENSUAL =
+  "Con cuota mensual el plazo va en meses enteros: elige otro plazo o pago semanal o quincenal.";
+
+/** El plazo es de 1 a 12 meses en pasos de medio mes (sin mirar la frecuencia). */
+export function esPlazoValido(meses: number): boolean {
+  return Number.isInteger(meses * 2) && meses >= 1 && meses <= PLAZO_MAXIMO;
+}
+
+/** El plazo sirve con esa frecuencia: con cuota mensual, solo meses enteros. */
+export function plazoSirve(meses: number, frecuencia: Frecuencia): boolean {
+  return esPlazoValido(meses) && (frecuencia !== "mensual" || Number.isInteger(meses));
+}
+
+/** Plazos que se pueden elegir con una frecuencia: 1, 1,5 … 12 (mensual: 1, 2 … 12). */
+export function plazosPara(frecuencia: Frecuencia): number[] {
+  const paso = frecuencia === "mensual" ? 1 : PASO_PLAZO;
+  return Array.from({ length: (PLAZO_MAXIMO - 1) / paso + 1 }, (_, i) => 1 + i * paso);
+}
+
+/** El plazo en medios meses (1,5 meses = 3): entero para todo plazo válido. */
+export function mediosMeses(meses: number): number {
+  return meses * 2;
+}
+
+/**
+ * `round(n / d)` para enteros n ≥ 0 y d > 0, exacto (la mitad sube, como `round` de PostgreSQL con
+ * numeric). La división de punto flotante sola podría fallar en el último decimal con números grandes.
+ */
+export function dividirRedondeando(n: number, d: number): number {
+  let q = Math.floor(n / d);
+  let r = n - q * d;
+  if (r < 0) {
+    q -= 1;
+    r += d;
+  } else if (r >= d) {
+    q += 1;
+    r -= d;
+  }
+  return 2 * r >= d ? q + 1 : q;
+}
+
+/**
+ * Interés simple = capital × tasa × meses, redondeado al peso. Se cuenta en medios meses
+ * (capital × tasa × medios / 20.000) para no usar decimales; la base hace la misma cuenta.
+ */
+export function interesSimple(capital: number, tasa: number, meses: number): number {
+  return dividirRedondeando(capital * tasa * mediosMeses(meses), 20_000);
+}
+
+const FORMATO_MESES = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+
+/** El plazo para leer: "1 mes", "1,5 meses", "12 meses" (coma decimal, como en Colombia). */
+export function textoPlazo(meses: number): string {
+  return `${FORMATO_MESES.format(meses)} ${meses === 1 ? "mes" : "meses"}`;
+}
+
+/**
+ * Lee el plazo de un formulario ("3", "1.5" o "1,5") y da los meses, o NaN si no es un número de
+ * meses con a lo sumo medio mes (no revisa el rango: eso lo hace `esPlazoValido`).
+ */
+export function leerPlazo(texto: string): number {
+  const limpio = texto.trim();
+  return /^[0-9]{1,2}([.,]5)?$/.test(limpio) ? Number(limpio.replace(",", ".")) : NaN;
+}
+
+/**
+ * Aviso en vivo del campo de plazo: con cuota mensual, un plazo de medio mes no sirve (T-29). Así el
+ * formulario lo dice apenas se cambia la frecuencia, sin esperar a guardar (y nunca se guarda mal).
+ */
+export function avisoPlazo(textoMeses: string, frecuencia: string): string | undefined {
+  const meses = leerPlazo(textoMeses);
+  return frecuencia === "mensual" && esPlazoValido(meses) && !Number.isInteger(meses)
+    ? MENSAJE_PLAZO_MENSUAL
+    : undefined;
+}
+
+/**
+ * Las opciones del selector de plazo para la frecuencia elegida: 1, 1,5 … 12 meses (mensual: solo
+ * meses enteros). Si el plazo elegido ya no sirve (era 1,5 y pasaron a mensual), se deja en la
+ * lista para que el selector muestre lo que hay de verdad, marcado; el aviso de `avisoPlazo` explica.
+ */
+export function opcionesPlazo(
+  frecuencia: string,
+  textoActual: string,
+): { valor: string; texto: string }[] {
+  const f = FRECUENCIAS.includes(frecuencia as Frecuencia) ? (frecuencia as Frecuencia) : "semanal";
+  const plazos = plazosPara(f);
+  const actual = leerPlazo(textoActual);
+  const fuera = esPlazoValido(actual) && !plazos.includes(actual);
+  return [...plazos, ...(fuera ? [actual] : [])]
+    .sort((a, b) => a - b)
+    .map((m) => ({
+      valor: String(m),
+      texto: fuera && m === actual ? `${textoPlazo(m)} (no sirve)` : textoPlazo(m),
+    }));
 }
 
 /**
@@ -103,7 +211,7 @@ export function calcularPrestamo(datos: DatosPrestamo): CalculoPrestamo {
   validar(datos);
   const { capital, meses, frecuencia, tasa } = datos;
 
-  const interes = Math.round((capital * tasa * meses) / 10_000);
+  const interes = interesSimple(capital, tasa, meses);
   const total = capital + interes;
   const numeroCuotas = meses * CUOTAS_POR_MES[frecuencia];
 

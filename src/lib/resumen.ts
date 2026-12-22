@@ -6,6 +6,7 @@
 import {
   CUOTAS_POR_MES,
   formatearPesos,
+  textoPlazo,
   type CalculoPrestamo,
   type Cuota,
   type Frecuencia,
@@ -82,7 +83,7 @@ export function resumenTexto(
   const lineas = [
     "Préstamos JE · Simulación",
     `Monto: ${formatearPesos(calculo.capital)}`,
-    `Plazo: ${meses} ${meses === 1 ? "mes" : "meses"}, ${NOMBRE_PAGO[frecuencia]}`,
+    `Plazo: ${textoPlazo(meses)}, ${NOMBRE_PAGO[frecuencia]}`,
     `Interés: ${textoTasa(tasa)} mensual (${formatearPesos(calculo.interes)})`,
     `Total a pagar: ${formatearPesos(calculo.total)}`,
     calculo.numeroCuotas === 1

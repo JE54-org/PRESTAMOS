@@ -4,11 +4,12 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import campos from "@/components/campos.module.css";
 import { formatearCedula } from "@/lib/ingreso";
 import {
+  avisoPlazo,
   fechaEnColombia,
   formatearPesos,
   FRECUENCIAS,
   leerPesos,
-  PLAZO_MAXIMO,
+  opcionesPlazo,
   type Frecuencia,
 } from "@/lib/prestamo";
 import { TASA_CLIENTE_TRABAJADOR_POR_DEFECTO } from "@/lib/reparto";
@@ -146,6 +147,8 @@ export function FormularioSolicitud({ clientes }: { clientes: OpcionCliente[] })
     Object.entries(recibidos).filter(([c]) => !corregidos.has(c as CampoSolicitud)),
   );
   const mensaje = erroresLocales === null && estado.estado === "error" ? estado.mensaje : undefined;
+  // Con cuota mensual no hay medios meses (T-29): se avisa apenas se elige.
+  const errorMeses = errores.meses ?? avisoPlazo(valores.meses, valores.frecuencia);
   const enviada = estado.estado === "enviada" && erroresLocales === null;
   const vistaPrevia = hoy && valores.monto.trim() !== "" ? validarSolicitud(valores, hoy) : null;
   const calculo = vistaPrevia?.ok ? vistaPrevia.valor : null;
@@ -272,16 +275,16 @@ export function FormularioSolicitud({ clientes }: { clientes: OpcionCliente[] })
           className={campos.selector}
           value={valores.meses}
           onChange={(e) => cambiar("meses", e.target.value)}
-          aria-invalid={errores.meses ? true : undefined}
-          aria-describedby={describir(idCampo("meses"), undefined, errores.meses)}
+          aria-invalid={errorMeses ? true : undefined}
+          aria-describedby={describir(idCampo("meses"), undefined, errorMeses)}
         >
-          {Array.from({ length: PLAZO_MAXIMO }, (_, i) => i + 1).map((m) => (
-            <option key={m} value={m}>
-              {m} {m === 1 ? "mes" : "meses"}
+          {opcionesPlazo(valores.frecuencia, valores.meses).map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.texto}
             </option>
           ))}
         </select>
-        <Mensajes id={idCampo("meses")} error={errores.meses} />
+        <Mensajes id={idCampo("meses")} error={errorMeses} />
       </div>
 
       <fieldset

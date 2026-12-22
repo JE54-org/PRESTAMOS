@@ -16,11 +16,13 @@ import {
   type PrestamoParaRenovar,
 } from "@/lib/renovacion";
 import {
+  avisoPlazo,
   fechaEnColombia,
   formatearPesos,
   FRECUENCIAS,
   leerPesos,
-  PLAZO_MAXIMO,
+  opcionesPlazo,
+  textoPlazo,
 } from "@/lib/prestamo";
 import type { PrestamoNuevo } from "@/lib/nuevo-prestamo";
 import { fechaLarga, NOMBRE_FRECUENCIA, textoCuotas, textoTasa } from "@/lib/resumen";
@@ -99,6 +101,8 @@ export function Renovar({ prestamo, hoy }: { prestamo: PrestamoParaRenovar; hoy:
   const errores: ErroresRenovacion =
     erroresLocales ?? (estado.estado === "error" ? estado.errores : {});
   const mensaje = erroresLocales === null && estado.estado === "error" ? estado.mensaje : undefined;
+  // Con cuota mensual no hay medios meses (T-29): se avisa apenas se elige.
+  const errorMeses = errores.meses ?? avisoPlazo(valores.meses, valores.frecuencia);
 
   let entregado = 0;
   try {
@@ -171,8 +175,8 @@ export function Renovar({ prestamo, hoy }: { prestamo: PrestamoParaRenovar; hoy:
           <div>
             <dt>Préstamo de ahora</dt>
             <dd>
-              {prestamo.meses} {prestamo.meses === 1 ? "mes" : "meses"},{" "}
-              {NOMBRE_FRECUENCIA[prestamo.frecuencia].toLowerCase()}, {textoTasa(prestamo.tasa)}
+              {textoPlazo(prestamo.meses)}, {NOMBRE_FRECUENCIA[prestamo.frecuencia].toLowerCase()},{" "}
+              {textoTasa(prestamo.tasa)}
             </dd>
           </div>
           <div>
@@ -259,16 +263,16 @@ export function Renovar({ prestamo, hoy }: { prestamo: PrestamoParaRenovar; hoy:
                   className={campos.selector}
                   value={valores.meses}
                   onChange={(e) => cambiar("meses", e.target.value)}
-                  aria-invalid={errores.meses ? true : undefined}
-                  aria-describedby={describir("meses", undefined, errores.meses)}
+                  aria-invalid={errorMeses ? true : undefined}
+                  aria-describedby={describir("meses", undefined, errorMeses)}
                 >
-                  {Array.from({ length: PLAZO_MAXIMO }, (_, i) => i + 1).map((m) => (
-                    <option key={m} value={m}>
-                      {m} {m === 1 ? "mes" : "meses"}
+                  {opcionesPlazo(valores.frecuencia, valores.meses).map((o) => (
+                    <option key={o.valor} value={o.valor}>
+                      {o.texto}
                     </option>
                   ))}
                 </select>
-                <Mensaje campo="meses" error={errores.meses} />
+                <Mensaje campo="meses" error={errorMeses} />
               </div>
 
               <fieldset

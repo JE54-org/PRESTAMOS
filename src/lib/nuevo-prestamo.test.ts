@@ -106,11 +106,54 @@ describe("R-02: validarPrestamo", () => {
     expect(e.monto).toMatch(/demasiado pequeño/);
   });
 
-  it("R-02: plazo fuera de 1 a 12 meses o que no es un número entero", () => {
-    for (const meses of ["0", "13", "", "2.5", "abc", "-1", "100"]) {
-      expect(errores({ meses })).toEqual({ meses: "El plazo es de 1 a 12 meses." });
+  it("R-02: plazo fuera de 1 a 12 meses o que no es de meses enteros o medios meses", () => {
+    for (const meses of ["0", "13", "", "2.25", "0.5", "12.5", "abc", "-1", "100"]) {
+      expect(errores({ meses })).toEqual({
+        meses: "El plazo es de 1 a 12 meses, en meses enteros o medios meses (p. ej. 1,5).",
+      });
     }
     expect(validarPrestamo({ ...BUENO, meses: "12" }, HOY).ok).toBe(true);
+  });
+
+  it("R-02 (T-29): acepta medios meses ('1.5' o '1,5') con pago semanal o quincenal", () => {
+    for (const meses of ["1.5", "1,5"]) {
+      const r = validarPrestamo(
+        { ...BUENO, monto: "1.000.000", meses, frecuencia: "semanal", tasa: "10" },
+        HOY,
+      );
+      expect(r.ok && r.valor.datos.meses).toBe(1.5);
+      expect(r.ok && r.valor.calculo.total).toBe(1_150_000);
+      expect(r.ok && r.valor.cuotas).toHaveLength(6);
+    }
+    const q = validarPrestamo(
+      { ...BUENO, monto: "1.000.000", meses: "1.5", frecuencia: "quincenal", tasa: "10" },
+      HOY,
+    );
+    expect(q.ok && q.valor.calculo.numeroCuotas).toBe(3);
+  });
+
+  it("R-02 (T-29): con cuota mensual, medio mes es error del plazo con su mensaje", () => {
+    expect(errores({ meses: "1.5", frecuencia: "mensual" })).toEqual({
+      meses:
+        "Con cuota mensual el plazo va en meses enteros: elige otro plazo o pago semanal o quincenal.",
+    });
+  });
+
+  it("R-15 (T-29): el interés del dueño de 1,5 meses es proporcional", () => {
+    const r = validarPrestamo(
+      {
+        ...BUENO,
+        monto: "300.000",
+        meses: "1.5",
+        frecuencia: "quincenal",
+        tasa: "20",
+        trabajador: "00000000-0000-4000-b000-000000000291",
+        tasaDueno: "10",
+      },
+      HOY,
+    );
+    expect(r.ok && r.valor.interesDueno).toBe(45_000);
+    expect(r.ok && r.valor.calculo.interes).toBe(90_000);
   });
 
   it("R-02: frecuencia que no existe", () => {
@@ -185,7 +228,9 @@ describe("R-02 · R-03: bordes del préstamo nuevo (probador T-07b)", () => {
   it("R-02: el plazo con cero a la izquierda o espacios es un número de meses", () => {
     const r = validarPrestamo({ ...BUENO, meses: "01" }, HOY);
     expect(r.ok && r.valor.datos.meses).toBe(1);
-    expect(errores({ meses: "1 2" })).toEqual({ meses: "El plazo es de 1 a 12 meses." });
+    expect(errores({ meses: "1 2" })).toEqual({
+      meses: "El plazo es de 1 a 12 meses, en meses enteros o medios meses (p. ej. 1,5).",
+    });
   });
 
   it("R-02: la frecuencia se compara exacta (sin mayúsculas)", () => {

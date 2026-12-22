@@ -158,6 +158,21 @@ describe("R-16: validarAprobacion", () => {
     expect(r.valor.interesDueno).toBe(10_000);
   });
 
+  it("R-16 (T-29): aprobar 300.000 a 1,5 meses quincenal al 20 %: 3 cuotas, 45.000 del dueño", () => {
+    const r = validarAprobacion(
+      { ...aprobacion, monto: "300.000", meses: "1.5", frecuencia: "quincenal" },
+      HOY,
+      HOY,
+    );
+    expect(r.ok && r.valor.calculo.total).toBe(390_000);
+    expect(r.ok && r.valor.cuotas.map((c) => c.vence)).toEqual([
+      "2026-12-25",
+      "2027-01-09",
+      "2027-01-24",
+    ]);
+    expect(r.ok && r.valor.interesDueno).toBe(45_000);
+  });
+
   it("R-03: una quincenal aprobada hoy vence cada 15 días desde hoy", () => {
     const r = validarAprobacion({ ...aprobacion, frecuencia: "quincenal" }, HOY, HOY);
     expect(r.ok && r.valor.cuotas.map((c) => c.vence)).toEqual(["2026-12-25", "2027-01-09"]);
@@ -237,5 +252,44 @@ describe("R-16 · R-03: límite de 12 meses al aprobar una solicitud vieja (prob
     expect(
       validarAprobacion({ ...aprobacion, desembolso: "2025-12-10" }, HOY, "2025-11-10").ok,
     ).toBe(true);
+  });
+});
+
+describe("R-16 (T-29): solicitudes en medios meses", () => {
+  it("el trabajador pide 1,5 meses quincenal: 3 cuotas", () => {
+    const r = validarSolicitud(
+      solicitud({ monto: "300.000", meses: "1.5", frecuencia: "quincenal" }),
+      HOY,
+    );
+    expect(r.ok && r.valor.datos.meses).toBe(1.5);
+  });
+
+  it("1,5 meses con cuota mensual no se puede pedir", () => {
+    const r = validarSolicitud(solicitud({ meses: "1.5", frecuencia: "mensual" }), HOY);
+    expect(!r.ok && r.errores.meses).toMatch(/Con cuota mensual el plazo va en meses enteros/);
+  });
+});
+
+describe("R-16 (probador T-29): bordes del plazo de la solicitud", () => {
+  it.each(["0.5", "12.5", "1.49", "1.25"])("no se puede pedir %s meses", (meses) => {
+    const r = validarSolicitud(solicitud({ meses, frecuencia: "semanal" }), HOY);
+    expect(!r.ok && r.errores.meses).toBe(
+      "El plazo es de 1 a 12 meses, en meses enteros o medios meses (p. ej. 1,5).",
+    );
+  });
+
+  it("aprobar 1,5 meses con cuota mensual es error del plazo", () => {
+    const aprobacion = {
+      monto: "100.000",
+      meses: "1.5",
+      frecuencia: "mensual",
+      tasa: "20",
+      tasaDueno: "10",
+      desembolso: HOY,
+      trabajador: ID_TRABAJADOR,
+    };
+    const r = validarAprobacion(aprobacion, HOY, HOY);
+    expect(validarAprobacion({ ...aprobacion, frecuencia: "quincenal" }, HOY, HOY).ok).toBe(true);
+    expect(!r.ok && r.errores.meses).toMatch(/Con cuota mensual el plazo va en meses enteros/);
   });
 });
