@@ -1,0 +1,100 @@
+// T-30 · R-16 (probador): la pantalla de solicitudes, renderizada en el servidor con la capa de
+// acceso simulada. La tarjeta se reemplaza por una que escribe lo que recibe: su aviso de caja se
+// calcula en el navegador.
+import { createElement } from "react";
+import { prerenderToNodeStream } from "react-dom/static";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { listarSolicitudesPendientes, leerResumenCaja } = vi.hoisted(() => ({
+  listarSolicitudesPendientes: vi.fn(),
+  leerResumenCaja: vi.fn(),
+}));
+vi.mock("@/lib/servidor/solicitudes", () => ({ listarSolicitudesPendientes }));
+vi.mock("@/lib/servidor/caja", () => ({ leerResumenCaja }));
+vi.mock("../trabajadores/tarjeta-solicitud", () => ({
+  TarjetaSolicitud: (p: {
+    solicitud: { id: string; clienteNuevo: boolean };
+    disponible: number | null;
+  }) => `[${p.solicitud.id} nuevo=${p.solicitud.clienteNuevo} disponible=${p.disponible}]`,
+}));
+
+import type { SolicitudPendiente } from "@/lib/servidor/solicitudes";
+import PaginaSolicitudes from "./page";
+
+function solicitud(id: string, clienteId: string | null): SolicitudPendiente {
+  return {
+    id,
+    trabajadorId: "t-1",
+    trabajador: "Beto",
+    clienteId,
+    cliente: { nombre: "Ana Prueba", cedula: "1053456789", telefono: null, barrio: null },
+    capital: 300_000,
+    meses: 1,
+    frecuencia: "semanal",
+    tasa: 2000,
+    nota: null,
+    fecha: "2026-12-20",
+  };
+}
+
+async function render(onError?: (e: unknown) => void): Promise<string> {
+  const { prelude } = await prerenderToNodeStream(createElement(PaginaSolicitudes), { onError });
+  let html = "";
+  for await (const trozo of prelude) html += String(trozo);
+  return html.replaceAll("<!-- -->", "");
+}
+
+beforeEach(() => {
+  listarSolicitudesPendientes.mockReset();
+  leerResumenCaja.mockReset();
+  leerResumenCaja.mockResolvedValue({ efectivo: 900_000, disponible: 500_000 });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("T-30 · R-16: pantalla de solicitudes", () => {
+  it("sin pendientes lo dice y lleva a Trabajadores", async () => {
+    listarSolicitudesPendientes.mockResolvedValue([]);
+    const html = await render();
+    expect(html).toContain("No tienes solicitudes por aprobar.");
+    expect(html).toContain('href="/admin/trabajadores"');
+    expect(html).not.toContain('id="titulo-por-aprobar"');
+  });
+
+  it("con pendientes muestra cuántas son y una tarjeta por cada una, con lo disponible", async () => {
+    listarSolicitudesPendientes.mockResolvedValue([solicitud("s-1", null), solicitud("s-2", "c")]);
+    const html = await render();
+    expect(html).toMatch(/Por aprobar <span[^>]*>2<\/span>/);
+    // Lo disponible, no el efectivo: parte de la caja puede ser de los trabajadores.
+    expect(html).toContain("[s-1 nuevo=true disponible=500000]");
+    expect(html).toContain("[s-2 nuevo=false disponible=500000]");
+    expect(html).not.toContain("No tienes solicitudes");
+  });
+
+  it("si la caja falla, las solicitudes salen igual (sin aviso de caja) y queda el registro", async () => {
+    listarSolicitudesPendientes.mockResolvedValue([solicitud("s-1", null)]);
+    leerResumenCaja.mockRejectedValue(new Error("sin base"));
+    expect(await render()).toContain("[s-1 nuevo=true disponible=null]");
+    expect(console.error).toHaveBeenCalledWith("Solicitudes: no se pudo leer la caja", "sin base");
+  });
+
+  it("si fallan las solicitudes, no dice que no hay: el error sube", async () => {
+    const falla = new Error("sin base");
+    listarSolicitudesPendientes.mockRejectedValue(falla);
+    const onError = vi.fn();
+    const html = await render(onError);
+    expect(onError.mock.calls[0]?.[0]).toBe(falla);
+    expect(html).not.toContain("No tienes solicitudes por aprobar.");
+  });
+
+  it("R-12: el redirect de la caja (sin administrador) no se traga", async () => {
+    const redireccion = Object.assign(new Error("NEXT_REDIRECT"), {
+      digest: "NEXT_REDIRECT;replace;/;307;",
+    });
+    listarSolicitudesPendientes.mockResolvedValue([solicitud("s-1", null)]);
+    leerResumenCaja.mockRejectedValue(redireccion);
+    const onError = vi.fn();
+    const html = await render(onError);
+    expect(onError.mock.calls[0]?.[0]).toBe(redireccion);
+    expect(html).not.toContain("[s-1");
+  });
+});

@@ -36,4 +36,8 @@ describe("T-08a: encabezados de seguridad en next.config.ts", () => {
       { source: "/simulador", destination: "/admin/simulador", permanent: false },
     ]);
   });
+
+  it("T-30 (R-13): Next no escribe los argumentos de las acciones (la contraseña del ingreso)", () => {
+    expect(nextConfig.logging).toMatchObject({ serverFunctions: false });
+  });
 });

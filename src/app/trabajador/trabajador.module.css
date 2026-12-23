@@ -235,3 +235,107 @@
 .lista.unaColumna {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Resumen del trabajador: un solo bloque con sus cifras (antes compartido con el panel, T-30). */
+.franja {
+  overflow: hidden;
+  margin-bottom: 20px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  box-shadow: var(--sombra-1);
+}
+
+/* Bajo 420 px, una columna: los montos grandes ($ 10.000.000) no caben en media tarjeta. De 420 a
+   759 px, la primera cifra ocupa la fila y las otras dos van lado a lado; desde 760 px, tres. */
+.cifras {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cifras > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: clamp(14px, 2vw, 20px);
+  border-top: 1px solid var(--renglon);
+}
+
+.cifras > div:first-child {
+  grid-column: 1 / -1;
+  border-top: 0;
+}
+
+@media (min-width: 420px) {
+  .cifras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cifras > div:nth-child(3) {
+    border-left: 1px solid var(--renglon);
+  }
+}
+
+@media (min-width: 760px) {
+  .cifras {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cifras > div,
+  .cifras > div:first-child {
+    grid-column: auto;
+    border-top: 0;
+  }
+
+  .cifras > div + div {
+    border-left: 1px solid var(--renglon);
+  }
+}
+
+.cifras dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.cifras dt::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--principal);
+}
+
+.cifras [data-tono="mora"] dt::before {
+  background: var(--coral);
+}
+
+.cifras dd {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.cifras dd :global(.cifra) {
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cifras > div:first-child dd :global(.cifra) {
+  font-size: clamp(30px, 4vw, 34px);
+}
+
+.cifras [data-tono="mora"] dd :global(.cifra) {
+  color: var(--error-tinta);
+}
+
+.cifras small {
+  font-size: 13px;
+  color: var(--tinta-suave);
+}

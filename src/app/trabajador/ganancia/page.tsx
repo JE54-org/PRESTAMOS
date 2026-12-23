@@ -4,7 +4,6 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
-import inicio from "@/app/admin/inicio.module.css";
 import caja from "@/app/admin/caja/caja.module.css";
 import cierres from "@/app/admin/caja/cierres/cierres.module.css";
 import { ErrorCaja } from "@/lib/caja";
@@ -21,6 +20,7 @@ import { leerFechaIso } from "@/lib/fechas";
 import { formatearPesos } from "@/lib/prestamo";
 import { fechaLarga } from "@/lib/resumen";
 import { leerCuentasDelTrabajador } from "@/lib/servidor/area-trabajador";
+import estilos from "../trabajador.module.css";
 
 export const metadata = { title: "Mi ganancia" };
 
@@ -83,11 +83,11 @@ async function Ganancia({
 
   return (
     <>
-      <section className={inicio.franja} aria-labelledby="titulo-ganancia">
+      <section className={estilos.franja} aria-labelledby="titulo-ganancia">
         <h2 id="titulo-ganancia" className="solo-lector">
           Tu ganancia
         </h2>
-        <dl className={inicio.cifras}>
+        <dl className={estilos.cifras}>
           <Cifra
             nombre="Ya ganaste"
             valor={cuentas.yaGano}

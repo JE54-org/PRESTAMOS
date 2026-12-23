@@ -1,3 +1,4 @@
+/* Menú del área del trabajador (R-16). */
 /* Celular: barra fija abajo, al alcance del pulgar. */
 .nav {
   position: fixed;
@@ -35,30 +36,8 @@
   box-sizing: content-box;
 }
 
-/* Cuántas personas hay que cobrar hoy (atrasados y de hoy). En celular, sobre el ícono. */
-.enlace {
-  position: relative;
-}
-
-.contador {
-  position: absolute;
-  top: 6px;
-  left: calc(50% + 8px);
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--coral);
-  color: #2b0b05;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* Celular angosto (menos de 420 px): cinco secciones de unos 72 px cada una. La letra y la pastilla
-   del ícono activo se achican para que "Trabajadores" quepa sin salirse de su espacio. */
+/* Celular angosto (menos de 420 px): la letra y la pastilla del ícono activo se achican para que los
+   nombres quepan en su espacio. */
 @media (max-width: 419px) {
   .enlace {
     font-size: 11px;
@@ -107,9 +86,5 @@
     background: none;
     padding: 0;
     width: 22px;
-  }
-
-  .contador {
-    position: static;
   }
 }

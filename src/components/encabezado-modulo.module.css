@@ -1,0 +1,76 @@
+/* Encabezado de los módulos del administrador (T-30): botones de volver, título y acciones. */
+.encabezado {
+  display: grid;
+  gap: 14px;
+  margin-bottom: clamp(16px, 2.4vw, 28px);
+}
+
+.volver {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Fuera del encabezado (la ficha del cliente lleva su título dentro del panel). */
+:not(.encabezado) > .volver {
+  margin-bottom: 14px;
+}
+
+.volver a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px 0 13px;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--fondo);
+  color: var(--principal);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.volver a:hover {
+  border-color: var(--principal);
+  background: var(--superficie-2);
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+
+.texto {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 320px;
+}
+
+.texto h1 {
+  font-size: clamp(27px, 3.4vw, 36px);
+}
+
+.texto p {
+  max-width: 60ch;
+  color: var(--tinta-suave);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 599px) {
+  .acciones {
+    width: 100%;
+  }
+
+  .acciones > * {
+    flex: 1 1 auto;
+  }
+}

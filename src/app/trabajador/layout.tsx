@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { salir } from "@/app/acciones-ingreso";
-import estilos from "@/app/admin/layout.module.css";
+import estilos from "./layout.module.css";
 import { Marca } from "@/components/marca";
 import NavegacionTrabajador from "@/components/navegacion-trabajador";
 import { requerirTrabajador } from "@/lib/servidor/sesion";

@@ -107,7 +107,7 @@
 /* Celular: al bajar al formulario, el resultado sigue a la vista en una franja verde. */
 .barraFija {
   position: sticky;
-  top: 8px;
+  top: calc(var(--barra-fija, 0px) + 8px);
   z-index: 5;
   display: flex;
   justify-content: space-between;
@@ -192,7 +192,7 @@
 }
 
 .rapidos button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--borde);

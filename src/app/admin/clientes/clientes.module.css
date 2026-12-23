@@ -1,25 +1,6 @@
 /* Clientes (R-01): lista con buscador y formulario de alta. Celular primero (360 px); en PC la
    lista se abre en dos columnas y el formulario en dos campos por fila. */
 
-.cabeza {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px 24px;
-  margin-bottom: clamp(20px, 3vw, 28px);
-}
-
-.cabeza :global(.encabezado-pagina) {
-  margin-bottom: 0;
-}
-
-@media (max-width: 599px) {
-  .nuevo {
-    width: 100%;
-  }
-}
-
 /* Lista */
 
 /* Pestañas "Míos" y "De trabajadores" (T-18); en PC no se estiran a todo el ancho. */
@@ -67,7 +48,7 @@
   gap: 8px;
 }
 
-/* Con tres pestañas a 360 px, "De trabajadores" y su cuenta bajan de línea dentro de su botón. */
+/* Con tres pestañas a 360 px, "Trabajadores" y su cuenta bajan de línea dentro de su botón. */
 .vistas label {
   flex-wrap: wrap;
   gap: 2px 0;
@@ -144,7 +125,7 @@
 }
 
 /* La parte del cliente es el enlace a su ficha (T-07d): ocupa el espacio libre de la fila para
-   que sea fácil de tocar, y el nombre se subraya como enlace. */
+   que sea fácil de tocar, y el nombre va en verde. */
 a.persona {
   flex: 1 1 200px;
   min-height: 44px;
@@ -154,9 +135,7 @@ a.persona {
 
 a.persona .nombre {
   color: var(--principal);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  font-size: 17px;
 }
 
 .persona b {
