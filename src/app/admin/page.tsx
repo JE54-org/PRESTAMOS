@@ -4,14 +4,16 @@ import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { AlertasCobro, PrestamosPorTerminar } from "@/components/alertas-cobro";
 import { AvanceDeMeta } from "@/components/avance-meta";
+import { Billete } from "@/components/billete";
 import { FechaHoy } from "@/components/fecha-hoy";
+import { IconoSeccion } from "@/components/icono-seccion";
 import type { ResumenCaja } from "@/lib/caja";
-import { avanceMeta, metaVigente, type Meta } from "@/lib/meta";
+import { avanceMeta, metaVigente, type Meta as MetaGuardada } from "@/lib/meta";
 import { fechaEnColombia, formatearPesos } from "@/lib/prestamo";
+import { MODULOS_PANEL } from "@/lib/secciones-admin";
 import { leerResumenCaja } from "@/lib/servidor/caja";
 import { listarMetas } from "@/lib/servidor/metas";
 import { leerResumenPanel } from "@/lib/servidor/panel";
-import { listarTrabajadoresConResumen } from "@/lib/servidor/trabajadores";
 import estilos from "./inicio.module.css";
 
 export const metadata = { title: "Panel" };
@@ -39,7 +41,7 @@ function Aviso({ que }: { que: string }) {
 }
 
 /**
- * Una cifra del panel. Con `href`, toda la celda lleva a la lista que la explica (T-20): el enlace
+ * Una cifra del panel. Toda la celda lleva a la lista que la explica (T-20): el enlace
  * es la cifra y su área se estira a la celda; el lector de pantalla oye qué abre.
  */
 function Cifra({
@@ -54,127 +56,140 @@ function Cifra({
   valor: string;
   ayuda: string;
   tono?: "mora";
-  href?: string;
+  href: string;
   /** Qué se abre al tocarla, para el lector de pantalla. */
-  abre?: string;
+  abre: string;
 }) {
   return (
     <div data-tono={tono}>
       <dt>{nombre}</dt>
       <dd>
-        {href ? (
-          <Link
-            href={href}
-            className={`cifra ${estilos.enlace}`}
-            aria-label={`${nombre}: ${valor}, ${ayuda}. ${abre ?? "Ver detalle"}`}
-          >
-            {valor}
-          </Link>
-        ) : (
-          <span className="cifra">{valor}</span>
-        )}
+        <Link
+          href={href}
+          className={`cifra ${estilos.enlace}`}
+          aria-label={`${nombre}: ${valor}, ${ayuda}. ${abre}`}
+        >
+          {valor}
+        </Link>
         <small>{ayuda}</small>
       </dd>
     </div>
   );
 }
 
-const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
-
-/**
- * Caja y lo prestado, invertido y con ganancia (R-09 con las cifras de R-14), y la meta vigente
- * (R-17), que usa las mismas cifras: la caja se lee una sola vez.
- */
-async function TuDinero() {
-  const [caja, metas] = await Promise.all([
-    intentar(leerResumenCaja, "la caja"),
-    intentar(listarMetas, "las metas"),
-  ]);
-  if (!caja) return <Aviso que="la caja" />;
-  return (
-    <>
-      <Cifras caja={caja} />
-      {metas ? <TuMeta caja={caja} metas={metas} /> : <Aviso que="las metas" />}
-    </>
-  );
+/** Dinero en la caja, lo prestado, lo que te deben y el total (R-09 con las cifras de R-14). */
+async function TuDinero({ caja: lectura }: { caja: Promise<ResumenCaja | null> }) {
+  const caja = await lectura;
+  return caja ? <Cifras caja={caja} /> : <Aviso que="la caja" />;
 }
 
-async function TuMeta({ caja, metas }: { caja: ResumenCaja; metas: Meta[] }) {
+/** La meta vigente (R-17), con las mismas cifras de la caja. Sin caja no hay avance que mostrar. */
+async function Meta({ caja: lectura }: { caja: Promise<ResumenCaja | null> }) {
+  const [caja, metas] = await Promise.all([lectura, intentar(listarMetas, "las metas")]);
+  if (!caja) return null;
+  return metas ? <TuMeta caja={caja} metas={metas} /> : <Aviso que="las metas" />;
+}
+
+async function TuMeta({ caja, metas }: { caja: ResumenCaja; metas: MetaGuardada[] }) {
   // La fecha de hoy depende de la petición, no del prerender
   // (node_modules/next/dist/docs/app/api-reference/functions/connection.md).
   await connection();
   const hoy = fechaEnColombia(new Date());
   const meta = metaVigente(metas, hoy);
+  // Sin meta vigente el panel no muestra nada: se crean en el módulo Metas.
+  if (!meta) return null;
   return (
     <section className={`panel ${estilos.meta}`} aria-labelledby="titulo-meta">
       <h2 id="titulo-meta" className="solo-lector">
         Tu meta
       </h2>
-      {meta ? (
-        <AvanceDeMeta avance={avanceMeta(meta, caja, hoy)} titulo="Tu meta" />
-      ) : (
-        <p className={estilos.vacio}>
-          Ponte una meta: cuánto capital quieres reunir y prestar, y para cuándo.
-        </p>
-      )}
+      <AvanceDeMeta avance={avanceMeta(meta, caja, hoy)} titulo="Tu meta" />
       <Link href="/admin/metas" className="boton boton-secundario">
-        {meta ? "Ver metas" : "Crear una meta"}
+        Ver metas
       </Link>
     </section>
   );
 }
 
 function Cifras({ caja }: { caja: ResumenCaja }) {
+  const sinAbrir = caja.ingresos === 0;
   return (
-    <section className={estilos.franja} aria-labelledby="titulo-dinero">
-      <h2 id="titulo-dinero" className="solo-lector">
-        Tu dinero
-      </h2>
-      <dl className={estilos.cifras}>
-        <Cifra
-          nombre="En caja"
-          valor={formatearPesos(caja.disponible)}
-          ayuda="Disponible para prestar"
-          href="/admin/caja"
-          abre="Ver la caja"
-        />
-        <Cifra
-          nombre="Prestado"
-          valor={formatearPesos(caja.capitalEnCalle)}
-          ayuda="Lo invertido, sin interés"
-          href="/admin/caja"
-          abre="Ver la caja"
-        />
-        <Cifra
-          nombre="Prestado con ganancia"
-          valor={formatearPesos(caja.porCobrar)}
-          ayuda="Lo que te deben, con interés"
-          href="/admin/caja"
-          abre="Ver la caja"
-        />
+    <Billete etiqueta="Tu dinero" className={estilos.dinero}>
+      <dl>
+        <div>
+          <dt>Dinero en la caja</dt>
+          <dd className="cifra">{formatearPesos(caja.efectivo)}</dd>
+          <dd>
+            {sinAbrir ? (
+              "Registra el efectivo que tienes hoy para verlo aquí"
+            ) : (
+              <>
+                Para prestar: <b className="cifra">{formatearPesos(caja.disponible)}</b>
+                {caja.deudaTrabajadores > 0 && " (el resto es de tus trabajadores)"}
+                {caja.deudaTrabajadores < 0 && " (con lo que les adelantaste a tus trabajadores)"}
+              </>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Prestado</dt>
+          <dd className="cifra">{formatearPesos(caja.capitalEnCalle)}</dd>
+          <dd>Sin interés</dd>
+        </div>
+        <div>
+          <dt>Te deben</dt>
+          <dd className="cifra">{formatearPesos(caja.porCobrar)}</dd>
+          <dd>Con interés</dd>
+        </div>
+        <div>
+          <dt>Total</dt>
+          <dd className="cifra">{formatearPesos(caja.totalConGanancia)}</dd>
+          <dd>Para prestar + te deben</dd>
+        </div>
       </dl>
-      <p className={estilos.pie}>
-        <span>
-          Total con ganancia (caja + lo que te deben):{" "}
-          <b className="cifra">{formatearPesos(caja.totalConGanancia)}</b>
-        </span>
-        <Link href="/admin/caja">Ver caja</Link>
-      </p>
-    </section>
+      {sinAbrir ? (
+        <Link href="/admin/caja#movimiento-monto" className="boton">
+          Registrar efectivo
+        </Link>
+      ) : (
+        <Link href="/admin/caja" className="boton boton-secundario">
+          Ver caja
+        </Link>
+      )}
+    </Billete>
+  );
+}
+
+/** Los módulos como botones con ícono: en PC ya están en el menú lateral, así que solo en celular. */
+function Modulos() {
+  return (
+    <nav className={estilos.modulos} aria-labelledby="titulo-modulos">
+      <h2 id="titulo-modulos">Más módulos</h2>
+      <ul>
+        {MODULOS_PANEL.map((m) => (
+          <li key={m.ruta}>
+            <Link href={m.ruta}>
+              <IconoSeccion nombre={m.icono} tamano={24} />
+              {m.nombre}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
 /**
- * Quién te debe, lo próximo a vencer y lo que hay que cobrar (R-09, R-05). El bloque de los
- * trabajadores llega armado desde el panel y se muestra aunque falle la lectura de los préstamos.
+ * Quién te debe, lo próximo a vencer y lo que hay que cobrar (R-09, R-05). La meta llega
+ * armada desde el panel y se muestra aunque falle la lectura de los préstamos.
  */
-async function Cartera({ trabajadores }: { trabajadores: ReactNode }) {
+async function Cartera({ meta }: { meta: ReactNode }) {
   const leido = await intentar(leerResumenPanel, "los préstamos");
   if (!leido) {
     return (
       <>
         <Aviso que="los préstamos" />
-        {trabajadores}
+        {meta}
       </>
     );
   }
@@ -182,11 +197,9 @@ async function Cartera({ trabajadores }: { trabajadores: ReactNode }) {
   const d = resumen.deudores;
   return (
     <>
-      <section className={estilos.franja} aria-labelledby="titulo-deudores">
-        <h2 id="titulo-deudores" className={estilos.tituloFranja}>
-          Quién te debe
-        </h2>
-        <dl className={`${estilos.cifras} ${estilos.conteos}`}>
+      <section className={estilos.deudores} aria-labelledby="titulo-deudores">
+        <h2 id="titulo-deudores">Quién te debe</h2>
+        <dl className={estilos.conteos}>
           <Cifra
             nombre="Deben"
             valor={String(d.clientesConSaldo)}
@@ -220,50 +233,9 @@ async function Cartera({ trabajadores }: { trabajadores: ReactNode }) {
 
       <div className={estilos.rejilla}>
         <PrestamosPorTerminar prestamos={resumen.porTerminar} />
-        {trabajadores}
+        {meta}
       </div>
     </>
-  );
-}
-
-/** Lo que lleva cada trabajador: tu capital invertido y lo que le deben sus clientes (R-15). */
-async function Trabajadores() {
-  const todos = await intentar(listarTrabajadoresConResumen, "los trabajadores");
-  if (!todos) return <Aviso que="los trabajadores" />;
-  const lista = todos.filter((t) => t.activo || t.resumen.prestamosActivos > 0);
-  return (
-    <section className={`panel ${estilos.trabajadores}`} aria-labelledby="titulo-trabajadores">
-      <h2 id="titulo-trabajadores">Trabajadores</h2>
-      {lista.length === 0 ? (
-        <p className={estilos.vacio}>Todavía no tienes trabajadores.</p>
-      ) : (
-        <ul>
-          {lista.map((t) => (
-            <li key={t.id}>
-              <div>
-                <b>{t.nombre}</b>
-                <span>
-                  {plural(t.resumen.prestamosActivos, "préstamo activo", "préstamos activos")}
-                </span>
-              </div>
-              <dl>
-                <div>
-                  <dt>Invertido</dt>
-                  <dd className="cifra">{formatearPesos(t.resumen.capitalEnCalle)}</dd>
-                </div>
-                <div>
-                  <dt>Con ganancia</dt>
-                  <dd className="cifra">{formatearPesos(t.resumen.porCobrarClientes)}</dd>
-                </div>
-              </dl>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Link href="/admin/trabajadores" className="boton boton-secundario">
-        Ver trabajadores
-      </Link>
-    </section>
   );
 }
 
@@ -272,10 +244,12 @@ const Cargando = ({ alto }: { alto: number }) => (
 );
 
 export default function Panel() {
+  // Sin await: la caja se lee una sola vez y la esperan los dos bloques que la usan.
+  const caja = intentar(leerResumenCaja, "la caja");
   return (
-    <main className="contenido">
+    <main className={`contenido ${estilos.pantalla}`}>
       <header className={estilos.cabeza}>
-        <div className="encabezado-pagina">
+        <div>
           <h1>Tu cartera</h1>
           <p className={estilos.fecha}>
             <FechaHoy />
@@ -288,20 +262,18 @@ export default function Panel() {
           <Link href="/admin/clientes/nuevo" className="boton boton-secundario">
             Nuevo cliente
           </Link>
-          <Link href="/admin/simulador" className="boton boton-secundario">
-            Simular un préstamo
-          </Link>
         </div>
       </header>
 
-      <Suspense fallback={<Cargando alto={400} />}>
-        <TuDinero />
+      <Suspense fallback={<Cargando alto={250} />}>
+        <TuDinero caja={caja} />
       </Suspense>
+      <Modulos />
       <Suspense fallback={<Cargando alto={420} />}>
         <Cartera
-          trabajadores={
-            <Suspense fallback={<p className="panel">Leyendo los trabajadores…</p>}>
-              <Trabajadores />
+          meta={
+            <Suspense fallback={null}>
+              <Meta caja={caja} />
             </Suspense>
           }
         />

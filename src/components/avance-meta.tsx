@@ -23,7 +23,7 @@ function Barra({
   return (
     <div className={estilos.barra} data-tono={tono}>
       <div className={estilos.renglon}>
-        <span className={estilos.nombre}>{nombre}</span>
+        <span>{nombre}</span>
         <span className="cifra">{porcentaje} %</span>
       </div>
       <div

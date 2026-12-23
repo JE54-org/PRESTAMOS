@@ -1,14 +1,12 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
+import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { enlaceTelefono, formatearTelefono } from "@/lib/cliente";
 import { formatearPesos } from "@/lib/prestamo";
 import { listarAccesos } from "@/lib/servidor/accesos";
-import { leerResumenCaja } from "@/lib/servidor/caja";
-import { listarSolicitudesPendientes } from "@/lib/servidor/solicitudes";
 import { listarTrabajadoresConResumen } from "@/lib/servidor/trabajadores";
 import { FormularioAcceso } from "./formulario-acceso";
 import { FormularioTrabajador } from "./formulario-trabajador";
-import { TarjetaSolicitud } from "./tarjeta-solicitud";
 import estilos from "./trabajadores.module.css";
 
 export const metadata = { title: "Trabajadores" };
@@ -34,31 +32,6 @@ async function opcional<T>(leer: () => Promise<T>, que: string): Promise<T | nul
     console.error(`Trabajadores: no se pudo leer ${que}`, e instanceof Error ? e.message : e);
     return null;
   }
-}
-
-/** Solicitudes de crédito que esperan tu respuesta (R-16). Sin pendientes no se muestra. */
-async function PorAprobar() {
-  const [solicitudes, caja] = await Promise.all([
-    listarSolicitudesPendientes(),
-    opcional(leerResumenCaja, "la caja"),
-  ]);
-  if (solicitudes.length === 0) return null;
-  return (
-    <section id="por-aprobar" className={estilos.porAprobar} aria-labelledby="titulo-por-aprobar">
-      <h2 id="titulo-por-aprobar">
-        Por aprobar <span className={estilos.cuenta}>{solicitudes.length}</span>
-      </h2>
-      <ul className={estilos.lista}>
-        {solicitudes.map((s) => (
-          <TarjetaSolicitud
-            key={s.id}
-            solicitud={{ ...s, clienteNuevo: s.clienteId === null }}
-            disponible={caja?.disponible ?? null}
-          />
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 async function Trabajadores() {
@@ -140,16 +113,9 @@ async function Trabajadores() {
 export default function PaginaTrabajadores() {
   return (
     <main className="contenido">
-      <header className="encabezado-pagina">
-        <h1>Trabajadores</h1>
-        <p>
-          Tú les prestas a tu interés y ellos les cobran a sus clientes al suyo. Aquí apruebas lo
-          que te piden y ves lo que lleva cada uno y lo que te deja.
-        </p>
-      </header>
-      <Suspense fallback={null}>
-        <PorAprobar />
-      </Suspense>
+      <EncabezadoModulo titulo="Trabajadores">
+        Lo que lleva cada uno, lo que te deja y su acceso a la app.
+      </EncabezadoModulo>
       <div className={estilos.rejilla}>
         <div className={estilos.columna}>
           <Suspense fallback={<p className="panel">Cargando trabajadores…</p>}>

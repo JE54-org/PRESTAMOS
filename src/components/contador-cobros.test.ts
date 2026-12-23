@@ -5,7 +5,7 @@ import type { AlertaCobro, AlertasCobro } from "@/lib/cobros";
 
 const { leerResumenPanel } = vi.hoisted(() => ({ leerResumenPanel: vi.fn() }));
 vi.mock("@/lib/servidor/panel", () => ({ leerResumenPanel }));
-vi.mock("./navegacion.module.css", () => ({ default: { contador: "contador" } }));
+vi.mock("./navegacion-admin.module.css", () => ({ default: { contador: "contador" } }));
 
 import { ContadorCobros } from "./contador-cobros";
 

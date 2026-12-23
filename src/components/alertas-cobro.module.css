@@ -3,7 +3,6 @@
 .cobros {
   display: grid;
   gap: 14px;
-  margin-bottom: 20px;
 }
 
 .cobros > h2 {
@@ -92,13 +91,13 @@
   padding: 0;
 }
 
-/* Cada alerta es un renglón: quién, cuánto y el botón para llamar. */
+/* Cada alerta: quién y cuánto arriba; debajo, sus botones en una sola fila. */
 .alerta {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 12px 12px 12px 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px 12px;
+  padding: 14px 16px;
   border-top: 1px solid var(--renglon);
 }
 
@@ -109,9 +108,7 @@
 
 .quien b {
   font-weight: 650;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .quien span {
@@ -129,10 +126,15 @@
   font-weight: 700;
 }
 
-/* WhatsApp (T-27) y Llamar, uno junto al otro. */
-.contacto {
+/* Abonar (T-07c) y, en los que terminan, renovar (T-04); al lado, WhatsApp (T-27) y Llamar. */
+.acciones {
+  grid-column: 1 / -1;
   display: flex;
-  gap: 6px;
+  gap: 8px;
+}
+
+.acciones > * {
+  flex: none;
 }
 
 .llamar {
@@ -151,18 +153,12 @@
   color: var(--principal-tinta);
 }
 
-/* Atajos a abonar (T-07c) y, en los préstamos que terminan, a renovar (T-04). */
-.atajos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.atajo {
+.acciones > .atajo {
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
-  margin-top: 2px;
   padding: 0 14px;
   border-radius: 999px;
   background: color-mix(in oklab, var(--principal) 12%, transparent);

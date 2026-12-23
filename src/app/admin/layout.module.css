@@ -1,35 +1,50 @@
-.barra {
-  background: var(--verde);
-  color: #ffffff;
-  padding-top: env(safe-area-inset-top, 0px);
+/* Armazón del administrador (T-30). Celular: barra de marca arriba (se queda a la vista) y menú
+   abajo. Desde 900 px: todo el menú en una columna verde a la izquierda y el contenido al lado.
+   El fondo va apenas teñido y los paneles en blanco, para que cada bloque se distinga. */
+.armazon {
+  /* Alto de la barra que se queda arriba: lo pegajoso y las anclas se corren por debajo. */
+  --barra-fija: calc(56px + env(safe-area-inset-top, 0px));
+  min-height: 100dvh;
+  background: var(--superficie);
 }
 
-.interior {
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  max-width: var(--ancho);
-  min-height: 60px;
-  margin: 0 auto;
-  padding: 0 var(--margen);
+  min-height: var(--barra-fija);
+  padding: env(safe-area-inset-top, 0px) var(--margen) 0;
+  background: var(--verde);
+  color: #ffffff;
 }
 
 .inicio {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: inherit;
   text-decoration: none;
+}
+
+.inicio:focus-visible,
+.salir:focus-visible {
+  outline-color: var(--lima-fuerte);
 }
 
 .salir {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   padding: 0 12px;
   border-radius: var(--radio-chico);
   color: var(--lima);
   font: inherit;
   font-weight: 600;
-  text-decoration: none;
   background: none;
   border: 0;
   cursor: pointer;
@@ -39,12 +54,90 @@
   background: rgb(255 255 255 / 0.08);
 }
 
+.cuerpo [id] {
+  scroll-margin-top: calc(var(--barra-fija) + 12px);
+}
+
+.cuerpo :global(.panel) {
+  background: var(--fondo);
+  box-shadow: var(--sombra-1);
+}
+
+.cuerpo :global(.boton-secundario) {
+  background: var(--fondo);
+}
+
+.cuerpo :global(.boton-secundario:hover) {
+  background: var(--superficie-2);
+}
+
+.cuerpo :global(.bloque-verde .boton-secundario) {
+  background: rgb(0 52 45 / 0.7);
+}
+
+.cuerpo :global(.bloque-verde .boton-secundario:hover) {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.cuerpo :global(.contenido) {
+  padding-top: clamp(14px, 2.4vw, 32px);
+}
+
 @media (min-width: 900px) {
-  .interior {
-    min-height: 72px;
+  .armazon {
+    --barra-fija: 0px;
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: start;
   }
 
-  .interior > nav {
-    margin-left: auto;
+  .barra {
+    height: 100dvh;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 20px;
+    padding: 18px 10px;
+    overflow-y: auto;
+  }
+
+  .barra > form {
+    display: grid;
+    margin-top: auto;
+  }
+
+  .inicio {
+    justify-content: center;
+  }
+
+  .cuerpo :global(.contenido) {
+    --margen: clamp(24px, 3vw, 48px);
+  }
+}
+
+/* En el riel angosto solo cabe el monograma. */
+@media (min-width: 900px) and (max-width: 1179px) {
+  .inicio > span > span {
+    display: none;
+  }
+}
+
+@media (min-width: 1180px) {
+  .armazon {
+    grid-template-columns: 236px minmax(0, 1fr);
+  }
+
+  .barra {
+    padding: 22px 14px;
+  }
+
+  .inicio {
+    justify-content: flex-start;
+    padding-left: 6px;
+  }
+
+  .salir {
+    justify-content: flex-start;
+    padding: 0 14px;
   }
 }

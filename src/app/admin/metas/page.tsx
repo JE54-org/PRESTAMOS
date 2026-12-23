@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AvanceDeMeta } from "@/components/avance-meta";
+import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { avanceMeta, metaVigente } from "@/lib/meta";
 import { fechaEnColombia } from "@/lib/prestamo";
 import { leerResumenCaja } from "@/lib/servidor/caja";
@@ -51,13 +52,10 @@ async function Metas() {
 export default function PaginaMetas() {
   return (
     <main className="contenido">
-      <header className="encabezado-pagina">
-        <h1>Metas</h1>
-        <p>
-          Cuánto capital quieres reunir y prestar, y para cuándo. El panel muestra la meta que vence
-          primero; una meta no mueve dinero de la caja.
-        </p>
-      </header>
+      <EncabezadoModulo titulo="Metas">
+        Cuánto capital quieres reunir y prestar, y para cuándo. El panel muestra la meta que vence
+        primero; una meta no mueve dinero de la caja.
+      </EncabezadoModulo>
       <div className={estilos.rejilla}>
         <div className={estilos.columna}>
           <Suspense fallback={<p className="panel">Cargando metas…</p>}>

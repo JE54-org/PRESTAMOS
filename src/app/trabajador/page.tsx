@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import inicio from "@/app/admin/inicio.module.css";
 import { enlaceTelefono, formatearTelefono } from "@/lib/cliente";
 import { formatearPesos } from "@/lib/prestamo";
 import { fechaLarga } from "@/lib/resumen";
@@ -36,11 +35,11 @@ async function Cartera() {
   const n = cartera.filas.length;
   return (
     <>
-      <section className={inicio.franja} aria-labelledby="titulo-resumen">
+      <section className={estilos.franja} aria-labelledby="titulo-resumen">
         <h2 id="titulo-resumen" className="solo-lector">
           Resumen
         </h2>
-        <dl className={inicio.cifras}>
+        <dl className={estilos.cifras}>
           <Cifra
             nombre="Te deben"
             valor={cartera.porCobrar}

@@ -24,7 +24,8 @@
   padding: 12px 14px;
   border: 1px solid var(--borde);
   border-radius: var(--radio);
-  background: var(--superficie);
+  background: var(--fondo);
+  box-shadow: var(--sombra-1);
   color: inherit;
   font: inherit;
   text-align: left;

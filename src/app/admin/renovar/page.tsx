@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { leerPrestamoParaRenovar } from "@/lib/servidor/renovaciones";
 import { Renovar } from "./renovar";
 
@@ -33,10 +34,9 @@ async function Contenido({
 export default function PaginaRenovar({ searchParams }: PageProps<"/admin/renovar">) {
   return (
     <main className="contenido">
-      <div className="encabezado-pagina">
-        <h1>Renovar préstamo</h1>
-        <p>Le entregas dinero nuevo y se suma a lo que debe: queda un solo préstamo.</p>
-      </div>
+      <EncabezadoModulo titulo="Renovar préstamo">
+        Le entregas dinero nuevo y se suma a lo que debe: queda un solo préstamo.
+      </EncabezadoModulo>
       <Suspense fallback={<p className="panel">Cargando el préstamo…</p>}>
         <Contenido parametros={searchParams} />
       </Suspense>
