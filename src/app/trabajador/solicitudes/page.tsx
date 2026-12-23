@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { formatearPesos, type Frecuencia } from "@/lib/prestamo";
+import { formatearPesos, textoPlazo, type Frecuencia } from "@/lib/prestamo";
 import { textoTasa } from "@/lib/resumen";
 import {
   listarMisClientes,
@@ -53,9 +53,9 @@ async function MisSolicitudes() {
             </span>
           </div>
           <p className={estilos.detalle}>
-            <span className="cifra">{formatearPesos(s.capital)}</span> a{" "}
-            {s.meses === 1 ? "1 mes" : `${s.meses} meses`}, {FRECUENCIA[s.frecuencia]}, al{" "}
-            {textoTasa(s.tasa)} · pedida el {FECHA.format(new Date(s.creadoEn))}
+            <span className="cifra">{formatearPesos(s.capital)}</span> a {textoPlazo(s.meses)},{" "}
+            {FRECUENCIA[s.frecuencia]}, al {textoTasa(s.tasa)} · pedida el{" "}
+            {FECHA.format(new Date(s.creadoEn))}
             {s.resueltoEn && ` · respondida el ${FECHA.format(new Date(s.resueltoEn))}`}
           </p>
           {s.motivoRechazo && <p className={estilos.motivo}>Motivo: {s.motivoRechazo}</p>}

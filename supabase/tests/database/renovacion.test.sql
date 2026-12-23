@@ -69,7 +69,7 @@ insert into eventos (prestamo_id, tipo, datos) values
 
 -- Permisos ---------------------------------------------------------------------------------------
 select ok(not has_function_privilege('anon',
-  'public.renovar_prestamo(uuid, bigint, integer, public.frecuencia_pago, integer, integer, bigint, bigint)',
+  'public.renovar_prestamo(uuid, bigint, numeric, public.frecuencia_pago, integer, integer, bigint, bigint)',
   'execute'), 'R-12: sin sesión no se renueva');
 select ok(not has_function_privilege('anon', 'public.anular_renovacion(uuid, text)', 'execute'),
   'R-12: sin sesión no se deshace una renovación');

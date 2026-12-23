@@ -14,7 +14,7 @@ import {
   type ResumenPrestamoCreado,
 } from "@/lib/nuevo-prestamo";
 import { avisarFaltaDeCaja, type CajaParaPrestar } from "@/lib/caja";
-import { formatearPesos, FRECUENCIAS, PLAZO_MAXIMO } from "@/lib/prestamo";
+import { avisoPlazo, formatearPesos, FRECUENCIAS, opcionesPlazo } from "@/lib/prestamo";
 import { fechaLarga, NOMBRE_FRECUENCIA, textoCuotas } from "@/lib/resumen";
 import estilos from "./clientes.module.css";
 
@@ -112,6 +112,8 @@ export function CamposPrestamo({
   const idDesembolso = idCampoPrestamo("desembolso");
   const ayudaTasaDueno = "Lo que te paga el trabajador; el resto del interés es de él.";
   const ayudaDesembolso = "Hoy o un día anterior, si el préstamo ya se había entregado.";
+  // Con cuota mensual no hay medios meses (T-29): se avisa apenas se elige, sin esperar a guardar.
+  const errorMeses = errores.meses ?? avisoPlazo(valores.meses, valores.frecuencia);
 
   // Al salir se ponen los puntos de miles con `alFormatear`, que no cuenta como corrección: el
   // error de un monto inválido sigue a la vista hasta que se cambie de verdad.
@@ -151,16 +153,16 @@ export function CamposPrestamo({
           className={campos.selector}
           value={valores.meses}
           onChange={(e) => alCambiar("meses", e.target.value)}
-          aria-invalid={errores.meses ? true : undefined}
-          aria-describedby={describir(idMeses, undefined, errores.meses)}
+          aria-invalid={errorMeses ? true : undefined}
+          aria-describedby={describir(idMeses, undefined, errorMeses)}
         >
-          {Array.from({ length: PLAZO_MAXIMO }, (_, i) => i + 1).map((m) => (
-            <option key={m} value={m}>
-              {m} {m === 1 ? "mes" : "meses"}
+          {opcionesPlazo(valores.frecuencia, valores.meses).map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.texto}
             </option>
           ))}
         </select>
-        <Mensajes id={idMeses} error={errores.meses} />
+        <Mensajes id={idMeses} error={errorMeses} />
       </div>
 
       <fieldset

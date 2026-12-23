@@ -68,7 +68,7 @@ export async function listarSolicitudesPendientes(): Promise<SolicitudPendiente[
           barrio: f.barrio,
         },
     capital: Number(f.capital),
-    meses: f.meses,
+    meses: Number(f.meses),
     frecuencia: f.frecuencia,
     tasa: f.tasa,
     nota: f.nota,

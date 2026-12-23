@@ -205,3 +205,67 @@ describe("CamposPrestamo: fecha de desembolso y aviso de caja en pantalla (proba
     );
   });
 });
+
+describe("R-02 (T-29): selector de plazo en medios meses", () => {
+  type PropsSelector = Props & {
+    "aria-invalid"?: boolean;
+    "aria-describedby"?: string;
+    value?: string;
+  };
+
+  function selector(valores: Partial<Required<FormularioPrestamo>>) {
+    const arbol = CamposPrestamo({
+      valores: { ...VALORES, ...valores },
+      errores: {},
+      hoy: "2026-12-16",
+      vista: null,
+      caja: Promise.resolve(null),
+      alCambiar: vi.fn(),
+      alFormatear: vi.fn(),
+    });
+    return {
+      arbol,
+      select: buscar(arbol, idCampoPrestamo("meses")) as ReactElement<PropsSelector> | null,
+    };
+  }
+
+  function opciones(select: ReactElement<PropsSelector> | null): string[] {
+    const hijos = [select?.props.children].flat(2) as ReactElement<{ value: string }>[];
+    return hijos.map((o) => o.props.value);
+  }
+
+  it("semanal y quincenal ofrecen 1, 1,5 … 12 meses", () => {
+    for (const frecuencia of ["semanal", "quincenal"]) {
+      const valores = opciones(selector({ frecuencia }).select);
+      expect(valores).toHaveLength(23);
+      expect(valores.slice(0, 3)).toEqual(["1", "1.5", "2"]);
+    }
+  });
+
+  it("mensual ofrece solo meses enteros", () => {
+    expect(opciones(selector({ frecuencia: "mensual" }).select)).toEqual(
+      Array.from({ length: 12 }, (_, i) => String(i + 1)),
+    );
+  });
+
+  it("si tenía 1,5 y pasan a mensual, lo deja a la vista y avisa sin esperar a guardar", () => {
+    const { arbol, select } = selector({ frecuencia: "mensual", meses: "1.5" });
+    expect(select?.props.value).toBe("1.5");
+    expect(opciones(select)).toContain("1.5");
+    expect(select?.props["aria-invalid"]).toBe(true);
+    expect(select?.props["aria-describedby"]).toBe(`${idCampoPrestamo("meses")}-error`);
+    // <Mensajes id=… error=…> no se expande (no se monta nada): se busca su error en el árbol.
+    const errores: string[] = [];
+    (function recorrer(nodo: ReactNode) {
+      if (Array.isArray(nodo)) return nodo.forEach(recorrer);
+      if (!isValidElement<Props & { error?: string }>(nodo)) return;
+      if (nodo.props.id === idCampoPrestamo("meses") && nodo.props.error) {
+        errores.push(nodo.props.error);
+      }
+      recorrer(nodo.props.children);
+    })(arbol);
+    expect(errores).toEqual([
+      "Con cuota mensual el plazo va en meses enteros: elige otro plazo o pago semanal o quincenal.",
+    ]);
+  });
+});

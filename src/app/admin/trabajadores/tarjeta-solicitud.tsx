@@ -5,11 +5,13 @@ import campos from "@/components/campos.module.css";
 import { formatearTelefono } from "@/lib/cliente";
 import { desembolsoMasAntiguo } from "@/lib/nuevo-prestamo";
 import {
+  avisoPlazo,
   fechaEnColombia,
   formatearPesos,
   FRECUENCIAS,
   leerPesos,
-  PLAZO_MAXIMO,
+  opcionesPlazo,
+  textoPlazo,
   type Frecuencia,
 } from "@/lib/prestamo";
 import { TASA_DUENO_POR_DEFECTO } from "@/lib/reparto";
@@ -102,6 +104,8 @@ export function TarjetaSolicitud({
         ? vista.errores
         : {};
   const calculo = vista?.ok ? vista.valor : null;
+  // Con cuota mensual no hay medios meses (T-29): se avisa apenas se elige.
+  const errorMeses = errores.meses ?? avisoPlazo(valores.meses, valores.frecuencia);
   const mensaje =
     estadoAprobar.estado === "error"
       ? estadoAprobar.mensaje
@@ -144,8 +148,7 @@ export function TarjetaSolicitud({
       </div>
 
       <p className={estilos.pedido}>
-        Pide <b className="cifra">{formatearPesos(s.capital)}</b> a{" "}
-        {s.meses === 1 ? "1 mes" : `${s.meses} meses`},{" "}
+        Pide <b className="cifra">{formatearPesos(s.capital)}</b> a {textoPlazo(s.meses)},{" "}
         {NOMBRE_FRECUENCIA[s.frecuencia].toLowerCase()}, al {String(s.tasa / 100).replace(".", ",")}{" "}
         %.
         {s.clienteNuevo && (
@@ -190,13 +193,16 @@ export function TarjetaSolicitud({
             className={campos.selector}
             value={valores.meses}
             onChange={(e) => cambiar("meses", e.target.value)}
+            aria-invalid={errorMeses ? true : undefined}
+            aria-describedby={errorMeses ? `${p}-meses-error` : undefined}
           >
-            {Array.from({ length: PLAZO_MAXIMO }, (_, i) => i + 1).map((m) => (
-              <option key={m} value={m}>
-                {m} {m === 1 ? "mes" : "meses"}
+            {opcionesPlazo(valores.frecuencia, valores.meses).map((o) => (
+              <option key={o.valor} value={o.valor}>
+                {o.texto}
               </option>
             ))}
           </select>
+          <MensajeError id={`${p}-meses`} texto={errorMeses} />
         </div>
 
         <fieldset className={`campo ${estilos.ancho}`}>

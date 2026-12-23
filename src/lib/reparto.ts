@@ -15,7 +15,7 @@
  *   solo entra la suya.
  */
 
-import { ErrorPrestamo } from "./prestamo";
+import { ErrorPrestamo, esPlazoValido, interesSimple, mediosMeses } from "./prestamo";
 
 /** Tasa del dueño en los préstamos de un trabajador, por defecto (10 % = 1000). */
 export const TASA_DUENO_POR_DEFECTO = 1000;
@@ -23,14 +23,19 @@ export const TASA_DUENO_POR_DEFECTO = 1000;
 /** Tasa del cliente en los préstamos de un trabajador, por defecto (20 % = 2000). */
 export const TASA_CLIENTE_TRABAJADOR_POR_DEFECTO = 2000;
 
-/** Interés del dueño, redondeado al peso con la misma regla del motor y de la base. */
+/**
+ * Interés del dueño, redondeado al peso con la misma regla del motor y de la base. Los meses van en
+ * medios meses (1,5 meses = 1,5 veces el interés de un mes, T-29).
+ */
 export function interesDelDueno(capital: number, meses: number, tasaDueno: number): number {
-  for (const n of [capital, meses, tasaDueno]) {
-    if (!Number.isSafeInteger(n) || n < 0) {
-      throw new ErrorPrestamo("Los datos del reparto deben ser enteros positivos.");
-    }
+  const enteros = [capital, tasaDueno].every((n) => Number.isSafeInteger(n) && n >= 0);
+  if (!enteros || !esPlazoValido(meses)) {
+    throw new ErrorPrestamo("Los datos del reparto deben ser enteros positivos.");
   }
-  return Math.round((capital * tasaDueno * meses) / 10_000);
+  if (!Number.isSafeInteger(capital * tasaDueno * mediosMeses(meses))) {
+    throw new ErrorPrestamo("La tasa es demasiado alta para calcular el préstamo.");
+  }
+  return interesSimple(capital, tasaDueno, meses);
 }
 
 /**

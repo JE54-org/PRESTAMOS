@@ -1,15 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
+  avisoPlazo,
   calcularPrestamo,
   calendarioCuotas,
+  dividirRedondeando,
   ErrorPrestamo,
+  esPlazoValido,
   fechaEnColombia,
   formatearPesos,
+  interesSimple,
   leerPesos,
+  leerPlazo,
   leerTasa,
+  MENSAJE_PLAZO_MENSUAL,
   MONTO_MAXIMO,
+  opcionesPlazo,
   PLAZO_MAXIMO,
+  plazosPara,
+  plazoSirve,
   TASA_POR_DEFECTO,
+  textoPlazo,
   type DatosPrestamo,
   type Frecuencia,
 } from "./prestamo";
@@ -99,7 +109,9 @@ describe("R-02: validación de entradas", () => {
     ["capital negativo", prestamo(-100_000, 1, "mensual")],
     ["capital con decimales", prestamo(100_000.5, 1, "mensual")],
     ["plazo cero", prestamo(100_000, 0, "mensual")],
-    ["plazo con decimales", prestamo(100_000, 1.5, "mensual")],
+    ["plazo de medio mes con cuota mensual", prestamo(100_000, 1.5, "mensual")],
+    ["plazo que no es de medio mes (1,25)", prestamo(100_000, 1.25, "semanal")],
+    ["plazo de medio mes (0,5)", prestamo(100_000, 0.5, "semanal")],
     ["tasa negativa", prestamo(100_000, 1, "mensual", -1)],
     ["tasa con decimales", prestamo(100_000, 1, "mensual", 10.5)],
     [
@@ -427,4 +439,156 @@ describe("R-02: el punto del monto solo separa miles", () => {
       expect(() => leerPesos(texto)).toThrow(ErrorPrestamo);
     },
   );
+});
+
+describe("R-02 (T-29): plazo en medios meses", () => {
+  // Casos de referencia de la decisión del 2026-12-22; la prueba pgTAP plazo_medio_mes.test.sql
+  // comprueba los mismos números en la base.
+  it.each([
+    // capital, meses, frecuencia, tasa, interés, total, cuotas, valor cuota, última cuota
+    [1_000_000, 1.5, "semanal", 1000, 150_000, 1_150_000, 6, 191_700, 191_500],
+    [1_000_000, 1.5, "quincenal", 1000, 150_000, 1_150_000, 3, 383_400, 383_200],
+    [300_000, 1.5, "quincenal", 2000, 90_000, 390_000, 3, 130_000, 130_000],
+    [1_000_000, 2.5, "semanal", 2000, 500_000, 1_500_000, 10, 150_000, 150_000],
+    [1_000_000, 11.5, "quincenal", 1000, 1_150_000, 2_150_000, 23, 93_500, 93_000],
+  ] as const)(
+    "%i a %s meses %s al %i: interés %i, total %i, %i cuotas de %i (última %i)",
+    (capital, meses, frecuencia, tasa, interes, total, numeroCuotas, valorCuota, ultimaCuota) => {
+      expect(calcularPrestamo(prestamo(capital, meses, frecuencia, tasa))).toEqual({
+        capital,
+        interes,
+        total,
+        numeroCuotas,
+        valorCuota,
+        ultimaCuota,
+      });
+    },
+  );
+
+  it("medio peso en el interés sube (100.010 × 10 % × 1,5 = 15.001,5 → 15.002), como la base", () => {
+    const c = calcularPrestamo(prestamo(100_010, 1.5, "semanal"));
+    expect(c.interes).toBe(15_002);
+    expect(c.total).toBe(115_012);
+    expect(c.valorCuota).toBe(19_200);
+    expect(c.ultimaCuota).toBe(19_012);
+    // Y una fracción menor que medio peso baja: 100.001 × 10 % × 1,5 = 15.000,15 → 15.000.
+    expect(calcularPrestamo(prestamo(100_001, 1.5, "semanal")).interes).toBe(15_000);
+  });
+
+  it("el interés es proporcional: 1,5 meses = un mes y medio de interés", () => {
+    const unMes = calcularPrestamo(prestamo(1_000_000, 1, "semanal")).interes;
+    const dosMeses = calcularPrestamo(prestamo(1_000_000, 2, "semanal")).interes;
+    expect(calcularPrestamo(prestamo(1_000_000, 1.5, "semanal")).interes).toBe(
+      (unMes + dosMeses) / 2,
+    );
+  });
+
+  it("los casos de meses enteros no cambian (E-01)", () => {
+    expect(calcularPrestamo(prestamo(100_000, 1, "mensual")).total).toBe(110_000);
+    expect(calcularPrestamo(prestamo(1_000_000, 3, "semanal")).total).toBe(1_300_000);
+    expect(calcularPrestamo(prestamo(1_000_000, 3, "semanal")).valorCuota).toBe(108_400);
+  });
+
+  it("con cuota mensual no se acepta medio mes, con un mensaje claro", () => {
+    expect(() => calcularPrestamo(prestamo(1_000_000, 1.5, "mensual"))).toThrow(
+      MENSAJE_PLAZO_MENSUAL,
+    );
+    expect(calcularPrestamo(prestamo(1_000_000, 2, "mensual")).numeroCuotas).toBe(2);
+  });
+
+  it("calendario de 1,5 meses: 6 semanas o 3 quincenas desde el desembolso", () => {
+    const semanal = calendarioCuotas(prestamo(1_000_000, 1.5, "semanal"), "2026-12-22");
+    expect(semanal.map((c) => c.vence)).toEqual([
+      "2026-12-29",
+      "2027-01-05",
+      "2027-01-12",
+      "2027-01-19",
+      "2027-01-26",
+      "2027-02-02",
+    ]);
+    const quincenal = calendarioCuotas(prestamo(1_000_000, 1.5, "quincenal"), "2026-12-22");
+    expect(quincenal.map((c) => [c.vence, c.valor])).toEqual([
+      ["2027-01-06", 383_400],
+      ["2027-01-21", 383_400],
+      ["2027-02-05", 383_200],
+    ]);
+  });
+
+  it("esPlazoValido y plazoSirve: de 1 a 12 en medios meses; mensual solo enteros", () => {
+    for (const m of [1, 1.5, 2, 6.5, 11.5, 12]) expect(esPlazoValido(m)).toBe(true);
+    for (const m of [0, 0.5, 1.25, 1.49, 12.5, 13, Number.NaN])
+      expect(esPlazoValido(m)).toBe(false);
+    expect(plazoSirve(1.5, "semanal")).toBe(true);
+    expect(plazoSirve(1.5, "quincenal")).toBe(true);
+    expect(plazoSirve(1.5, "mensual")).toBe(false);
+    expect(plazoSirve(2, "mensual")).toBe(true);
+  });
+
+  it("plazosPara: 23 opciones semanal y quincenal, 12 mensual", () => {
+    expect(plazosPara("semanal")).toHaveLength(23);
+    expect(plazosPara("semanal").slice(0, 4)).toEqual([1, 1.5, 2, 2.5]);
+    expect(plazosPara("quincenal").at(-1)).toBe(12);
+    expect(plazosPara("mensual")).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it("textoPlazo usa coma decimal y singular para 1 mes", () => {
+    expect(textoPlazo(1)).toBe("1 mes");
+    expect(textoPlazo(1.5)).toBe("1,5 meses");
+    expect(textoPlazo(12)).toBe("12 meses");
+  });
+
+  it("leerPlazo acepta '3', '1.5' y '1,5'; rechaza otras fracciones", () => {
+    expect(leerPlazo("3")).toBe(3);
+    expect(leerPlazo("1.5")).toBe(1.5);
+    expect(leerPlazo(" 1,5 ")).toBe(1.5);
+    for (const t of ["1.25", "1,4", "", "uno", "1.", "-1"]) expect(leerPlazo(t)).toBeNaN();
+  });
+
+  it("avisoPlazo solo avisa con medio mes y cuota mensual", () => {
+    expect(avisoPlazo("1.5", "mensual")).toBe(MENSAJE_PLAZO_MENSUAL);
+    expect(avisoPlazo("1.5", "semanal")).toBeUndefined();
+    expect(avisoPlazo("2", "mensual")).toBeUndefined();
+    expect(avisoPlazo("", "mensual")).toBeUndefined();
+  });
+
+  it("opcionesPlazo: al pasar a mensual con 1,5 elegido, lo deja a la vista marcado", () => {
+    const mensual = opcionesPlazo("mensual", "1.5");
+    expect(mensual).toHaveLength(13);
+    expect(mensual[1]).toEqual({ valor: "1.5", texto: "1,5 meses (no sirve)" });
+    expect(opcionesPlazo("mensual", "2")).toHaveLength(12);
+    expect(opcionesPlazo("semanal", "1.5")[1]).toEqual({ valor: "1.5", texto: "1,5 meses" });
+  });
+
+  it("interesSimple y dividirRedondeando son exactos (la mitad sube)", () => {
+    expect(dividirRedondeando(30_000, 20_000)).toBe(2); // 1,5 → 2
+    expect(dividirRedondeando(29_999, 20_000)).toBe(1);
+    expect(dividirRedondeando(0, 20_000)).toBe(0);
+    expect(interesSimple(1_000_000, 1000, 1.5)).toBe(150_000);
+    // Cerca del límite de exactitud de JavaScript, sin perder el último peso.
+    const n = Number.MAX_SAFE_INTEGER - 9_999; // termina en …0992: n / 20.000 no es exacto
+    expect(dividirRedondeando(n, 20_000)).toBe(
+      Number((BigInt(n) * BigInt(2) + BigInt(20_000)) / BigInt(40_000)),
+    );
+  });
+
+  it("el límite de exactitud cuenta en medios meses, como la base", () => {
+    // 10.000.000 × tasa × 3 medios meses debe ser un entero seguro.
+    const tasaLimite = Math.floor(Number.MAX_SAFE_INTEGER / (MONTO_MAXIMO * 3));
+    expect(() => calcularPrestamo(prestamo(MONTO_MAXIMO, 1.5, "semanal", tasaLimite))).not.toThrow(
+      /demasiado alta/,
+    );
+    expect(() => calcularPrestamo(prestamo(MONTO_MAXIMO, 1.5, "semanal", tasaLimite + 1))).toThrow(
+      /demasiado alta/,
+    );
+    // Probador T-29: los mismos números que acepta la base (plazo_medio_mes.test.sql).
+    expect(tasaLimite).toBe(300_239_975);
+    expect(calcularPrestamo(prestamo(MONTO_MAXIMO, 1.5, "semanal", tasaLimite))).toEqual({
+      capital: 10_000_000,
+      interes: 450_359_962_500,
+      total: 450_369_962_500,
+      numeroCuotas: 6,
+      valorCuota: 75_061_660_500,
+      ultimaCuota: 75_061_660_000,
+    });
+  });
 });

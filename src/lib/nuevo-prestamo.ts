@@ -13,8 +13,11 @@ import {
   ErrorPrestamo,
   FRECUENCIAS,
   leerPesos,
+  esPlazoValido,
+  leerPlazo,
   leerTasa,
-  PLAZO_MAXIMO,
+  MENSAJE_PLAZO,
+  MENSAJE_PLAZO_MENSUAL,
   type CalculoPrestamo,
   type Cuota,
   type DatosPrestamo,
@@ -105,14 +108,14 @@ export function validarPrestamo(entrada: FormularioPrestamo, hoy: string): Resul
     errores.monto = entrada.monto.trim() === "" ? "Escribe el monto a prestar." : mensaje(e);
   }
 
-  const textoMeses = entrada.meses.trim();
-  const meses = /^[0-9]{1,2}$/.test(textoMeses) ? Number(textoMeses) : NaN;
-  if (!(meses >= 1 && meses <= PLAZO_MAXIMO)) {
-    errores.meses = `El plazo es de 1 a ${PLAZO_MAXIMO} meses.`;
-  }
-
+  // En medios meses (T-29); con cuota mensual, solo meses enteros.
+  const meses = leerPlazo(entrada.meses);
   const frecuencia = entrada.frecuencia as Frecuencia;
+  if (!esPlazoValido(meses)) errores.meses = MENSAJE_PLAZO;
   if (!FRECUENCIAS.includes(frecuencia)) errores.frecuencia = "Elige la frecuencia de pago.";
+  else if (frecuencia === "mensual" && !errores.meses && !Number.isInteger(meses)) {
+    errores.meses = MENSAJE_PLAZO_MENSUAL;
+  }
 
   let tasa = 0;
   try {

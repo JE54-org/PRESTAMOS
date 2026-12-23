@@ -201,3 +201,75 @@ describe("R-06: validarDeshacer", () => {
     expect(validarDeshacer({ prestamo: "x", motivo: "me equivoqué" }).ok).toBe(false);
   });
 });
+
+describe("R-06 (T-29): renovar en medios meses", () => {
+  it("renueva a 1,5 meses semanal: 1.150.000 + 100.000 → 1.250.000, total 1.437.500 en 6 cuotas", () => {
+    const r = validarRenovacion(
+      { ...FORMULARIO, entregado: "100.000", meses: "1.5", frecuencia: "semanal" },
+      { ...DEL_DUENO, saldo: 1_150_000 },
+    );
+    expect(r.ok && r.valor.prestamo.calculo).toEqual({
+      capital: 1_250_000,
+      interes: 187_500,
+      total: 1_437_500,
+      numeroCuotas: 6,
+      valorCuota: 239_600,
+      ultimaCuota: 239_500,
+    });
+  });
+
+  it("con cuota mensual, 1,5 meses es error del plazo", () => {
+    const r = validarRenovacion({ ...FORMULARIO, meses: "1.5", frecuencia: "mensual" }, DEL_DUENO);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.errores.meses).toMatch(/Con cuota mensual el plazo va en meses enteros/);
+  });
+
+  it("el formulario arranca con el plazo de medio mes del préstamo de ahora", () => {
+    const p = { meses: 1.5, frecuencia: "quincenal", tasa: 1000, tasaDueno: null, id: ID };
+    expect(formularioInicial(p as unknown as PrestamoParaRenovar).meses).toBe("1.5");
+  });
+});
+
+describe("R-06 · R-15 (probador T-29): renovar en medios meses, bordes y reparto", () => {
+  it("préstamo de trabajador de 1,5 meses: mismos números que plazo_medio_mes.test.sql", () => {
+    // Ciclo 1: 300.000 a 1,5 meses quincenal al 20 % (dueño 10 %), abonados 130.000: saldo 260.000.
+    const r = validarRenovacion(
+      {
+        ...FORMULARIO,
+        entregado: "100.000",
+        meses: "1,5",
+        frecuencia: "quincenal",
+        tasa: "20",
+        tasaDueno: "10",
+      },
+      { saldo: 260_000, hoy: HOY, trabajadorId: TRABAJADOR },
+    );
+    expect(r.ok && r.valor.prestamo.calculo).toEqual({
+      capital: 360_000,
+      interes: 108_000,
+      total: 468_000,
+      numeroCuotas: 3,
+      valorCuota: 156_000,
+      ultimaCuota: 156_000,
+    });
+    expect(r.ok && r.valor.prestamo.interesDueno).toBe(54_000);
+    expect(r.ok && r.valor.prestamo.cuotas.map((c) => c.vence)).toEqual([
+      "2026-12-30",
+      "2027-01-14",
+      "2027-01-29",
+    ]);
+  });
+
+  it.each(["0.5", "12.5", "1.49", "1.25", "1,75"])("no se renueva a %s meses", (meses) => {
+    const r = validarRenovacion({ ...FORMULARIO, meses }, DEL_DUENO);
+    expect(!r.ok && r.errores.meses).toBe(
+      "El plazo es de 1 a 12 meses, en meses enteros o medios meses (p. ej. 1,5).",
+    );
+  });
+
+  it("12 meses y 1 mes siguen siendo los bordes válidos", () => {
+    expect(validarRenovacion({ ...FORMULARIO, meses: "12" }, DEL_DUENO).ok).toBe(true);
+    expect(validarRenovacion({ ...FORMULARIO, meses: "1" }, DEL_DUENO).ok).toBe(true);
+    expect(validarRenovacion({ ...FORMULARIO, meses: "11.5" }, DEL_DUENO).ok).toBe(true);
+  });
+});
