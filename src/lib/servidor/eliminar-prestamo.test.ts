@@ -45,6 +45,10 @@ const PRESTAMOS = [
       { valor: "40000", estado: "aprobado" },
       { valor: "20000", estado: "rechazado" },
     ],
+    solicitudes_cambio: [
+      { tipo: "renovacion", estado: "pendiente" },
+      { tipo: "anular_abono", estado: "rechazada" },
+    ],
     eventos: [{ id: "9" }, { id: "41" }, { id: 12 }],
   },
 ];
@@ -96,12 +100,33 @@ describe("T-33: leerParaEliminar", () => {
         entregado: 150_000,
         caja: { vuelve: 150_000, sale: 80_000 },
         porAprobar: { cantidad: 1, valor: 15_000 },
+        cambios: { renovaciones: 1, anulaciones: 0 },
       },
     });
     expect(filtros).toEqual([
       ["prestamos", "id", [PRESTAMO]],
       ["ciclos_caja", "prestamo_id", [PRESTAMO]],
     ]);
+  });
+
+  it("R-14: con dos créditos, cada uno muestra solo sus ciclos", async () => {
+    const OTRO = "00000000-0000-4000-9000-000000003302";
+    tablasFalsas({
+      prestamos: { data: [...PRESTAMOS, { ...PRESTAMOS[0], id: OTRO }], error: null },
+      ciclos_caja: {
+        data: [
+          ...CICLOS,
+          { ...CICLO, prestamo_id: OTRO, entregado: "900000", abonado_en_caja: "0" },
+        ],
+        error: null,
+      },
+    });
+    const r = await leerParaEliminar([PRESTAMO, OTRO]);
+    expect(r?.[PRESTAMO]).toMatchObject({
+      entregado: 150_000,
+      caja: { vuelve: 150_000, sale: 80_000 },
+    });
+    expect(r?.[OTRO]).toMatchObject({ entregado: 900_000, caja: { vuelve: 900_000, sale: 0 } });
   });
 
   it("R-02: un crédito sin eventos ni pagos queda en 0; lo que se compara se lee antes que la caja", async () => {

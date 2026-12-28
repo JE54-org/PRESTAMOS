@@ -69,8 +69,17 @@
   color: var(--error-tinta);
 }
 
-.llamar {
-  width: 100%;
+/* Llamar y lo que se puede pedir de cada préstamo (T-32): dos por fila, también a 360 px. */
+.acciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.acciones :global(.boton) {
+  padding: 4px 8px;
+  text-align: center;
+  line-height: 1.2;
 }
 
 .atajo {
@@ -152,6 +161,12 @@
 .estado[data-estado="rechazada"] {
   background: var(--error-fondo);
   color: var(--error-tinta);
+}
+
+.enlaceTexto {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .detalle {
@@ -251,6 +266,32 @@
 .estado[data-estado="rechazado"] {
   background: var(--error-fondo);
   color: var(--error-tinta);
+}
+
+/* Cancelar una solicitud pendiente (T-32). */
+.cancelar {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.cancelar p {
+  margin: 0;
+}
+
+/* Formulario plegado dentro de una tarjeta (pedir que anulen un pago, T-32). */
+.plegado summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--error-tinta);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.plegado form {
+  margin-top: 6px;
 }
 
 /* Resumen del trabajador: un solo bloque con sus cifras (antes compartido con el panel, T-30). */

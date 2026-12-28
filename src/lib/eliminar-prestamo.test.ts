@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { resumenCaja, type CicloCaja } from "./caja";
 import {
   paraEliminar,
+  textoCambiosPorResponder,
   textoEfectoCaja,
   textoPorAprobar,
   validarEliminar,
@@ -36,6 +37,7 @@ describe("T-33: paraEliminar", () => {
       { estado: "activo", ciclo: 2, abonado: 80_000, evento: 41 },
       [ciclo(), ciclo({ ciclo: 2, entregado: 50_000, abonadoEnCaja: 10_000 })],
       [20_000, 5_000],
+      ["renovacion", "anular_abono", "anular_abono"],
     );
     expect(r).toEqual({
       ciclo: 2,
@@ -44,6 +46,7 @@ describe("T-33: paraEliminar", () => {
       entregado: 150_000,
       caja: { vuelve: 150_000, sale: 80_000 },
       porAprobar: { cantidad: 2, valor: 25_000 },
+      cambios: { renovaciones: 1, anulaciones: 2 },
     });
   });
 
@@ -51,6 +54,7 @@ describe("T-33: paraEliminar", () => {
     const r = paraEliminar(
       { estado: "activo", ciclo: 1, abonado: 70_000, evento: 41 },
       [ciclo({ enCaja: false, abonadoEnCaja: 30_000 })],
+      [],
       [],
     );
     expect(r).toMatchObject({ entregado: 100_000, caja: { vuelve: 0, sale: 30_000 } });
@@ -61,6 +65,7 @@ describe("T-33: paraEliminar", () => {
       { estado: "anulado", ciclo: 1, abonado: 70_000, evento: 41 },
       [ciclo()],
       [],
+      [],
     );
     expect(r.caja).toEqual({ vuelve: 0, sale: 0 });
     expect(r.entregado).toBe(100_000);
@@ -69,7 +74,7 @@ describe("T-33: paraEliminar", () => {
   it("R-14: sin el dinero entregado de un ciclo, o sin ciclos, no inventa cifras", () => {
     const p = { estado: "activo", ciclo: 2, abonado: 0, evento: 41 } as const;
     for (const ciclos of [[ciclo(), ciclo({ ciclo: 2, entregado: null })], []]) {
-      expect(paraEliminar(p, ciclos, [])).toMatchObject({ entregado: null, caja: null });
+      expect(paraEliminar(p, ciclos, [], [])).toMatchObject({ entregado: null, caja: null });
     }
   });
 
@@ -98,6 +103,7 @@ describe("T-33: paraEliminar", () => {
       const { caja } = paraEliminar(
         { estado: ciclos[0].estado, ciclo: ciclos.length, abonado: 0, evento: 41 },
         ciclos,
+        [],
         [],
       );
       const con = resumenCaja([otro, ...ciclos], movimientos, pagos).efectivo;
@@ -131,6 +137,16 @@ describe("T-33: textos", () => {
       "Hay 1 pago del trabajador por aprobar ($ 15.000): también se borra.",
     );
     expect(textoPorAprobar({ cantidad: 2, valor: 15_000 })).toContain("2 pagos");
+  });
+
+  it("T-32: avisa de las renovaciones y anulaciones sin responder que se borran", () => {
+    expect(textoCambiosPorResponder({ renovaciones: 0, anulaciones: 0 })).toBeNull();
+    expect(textoCambiosPorResponder({ renovaciones: 1, anulaciones: 0 })).toBe(
+      "El trabajador pidió renovarlo y no lo has respondido: esa solicitud también se borra.",
+    );
+    expect(textoCambiosPorResponder({ renovaciones: 1, anulaciones: 2 })).toBe(
+      "El trabajador pidió renovarlo y anular 2 pagos y no lo has respondido: esas solicitudes también se borran.",
+    );
   });
 });
 

@@ -16,6 +16,8 @@ import { parteDelDueno } from "./reparto";
 export interface PrestamoTrabajador {
   id: string;
   cliente: { nombre: string; telefono: string; barrio: string };
+  /** Id del cliente si hoy es suyo (puede pedir corregir sus datos); null si pasó a otro dueño. */
+  clienteId: string | null;
   /** Interés del préstamo que es del trabajador. */
   interesTrabajador: number;
   /** Cuotas del ciclo vigente. */
@@ -27,6 +29,7 @@ export interface PrestamoTrabajador {
 export interface FilaCarteraTrabajador {
   prestamoId: string;
   cliente: PrestamoTrabajador["cliente"];
+  clienteId: string | null;
   total: number;
   saldo: number;
   vencido: number;
@@ -67,6 +70,7 @@ export function carteraTrabajador(prestamos: PrestamoTrabajador[], hoy: string):
     return {
       prestamoId: p.id,
       cliente: p.cliente,
+      clienteId: p.clienteId,
       total: e.total,
       saldo: e.saldo,
       vencido: e.vencido,

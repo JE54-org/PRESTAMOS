@@ -6,7 +6,8 @@ const pagos = (n: number) => (n === 1 ? "1 pago" : `${n} pagos`);
 
 /**
  * Cuadre de los pagos que registró un trabajador (R-16, T-14b): lo cobrado frente a lo que el dueño
- * ya recibió (aprobado) y lo que falta entregar (por aprobar). Lo rechazado va aparte. Lo usan el
+ * ya recibió (aprobado) y lo que falta entregar (por aprobar). Lo rechazado y lo
+ * anulado van aparte. Lo usan el
  * área del trabajador y Trabajadores del dueño; `vista` cambia solo las palabras.
  */
 export function CifrasCuadre({
@@ -47,12 +48,23 @@ export function CifrasCuadre({
         </dd>
       </div>
       <div>
-        <dt>Rechazado</dt>
+        <dt>Rechazado o cancelado</dt>
         <dd>
           <span className="cifra">{formatearPesos(cuadre.rechazado)}</span>
           <small>{pagos(cuadre.cantidad.rechazado)} · no cuenta en lo cobrado</small>
         </dd>
       </div>
+      {cuadre.cantidad.anulado > 0 && (
+        <div>
+          <dt>Anulado</dt>
+          <dd>
+            <span className="cifra">{formatearPesos(cuadre.anulado)}</span>
+            <small>
+              {pagos(cuadre.cantidad.anulado)} · se aprobó y después se anuló; no cuenta
+            </small>
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }

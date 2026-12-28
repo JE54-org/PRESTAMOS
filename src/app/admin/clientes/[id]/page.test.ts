@@ -298,6 +298,7 @@ describe("T-33: eliminar un crédito desde la ficha", () => {
     entregado: 150_000,
     caja: { vuelve: 150_000, sale: 80_000 },
     porAprobar: { cantidad: 1, valor: 15_000 },
+    cambios: { renovaciones: 1, anulaciones: 0 },
   };
   const plano = (html: string) => html.replace(/\u00a0|&nbsp;/g, " ");
 
@@ -325,6 +326,7 @@ describe("T-33: eliminar un crédito desde la ficha", () => {
     expect(html).toMatch(/Abonado en total<\/dt><dd[^>]*>\$ 80\.000</);
     expect(html).toContain("el efectivo sube $ 70.000.");
     expect(html).toContain("Hay 1 pago del trabajador por aprobar ($ 15.000)");
+    expect(html).toContain("El trabajador pidió renovarlo");
     expect(html).toContain("la caja mostraría dinero que no hay");
     expect(html).toContain("Los cierres de fechas pasadas pueden cambiar.");
     expect(html).toContain("Lo que ya le pagaste a Beto por este crédito queda como adelanto.");

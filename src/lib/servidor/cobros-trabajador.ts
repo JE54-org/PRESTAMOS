@@ -17,6 +17,7 @@ import {
 } from "@/lib/cobro-trabajador";
 import { fechaEnColombia } from "@/lib/prestamo";
 import { leerTodas } from "./caja";
+import { pendientesYResueltas } from "./recientes";
 import { requerirAdministrador, requerirTrabajador } from "./sesion";
 import { supabaseConSesion } from "./supabase";
 
@@ -119,6 +120,8 @@ export interface MiCobro {
   motivoRechazo: string | null;
   creadoEn: string;
   resueltoEn: string | null;
+  /** Se aprobó, pero su abono se anuló después (T-32). */
+  anulado: boolean;
 }
 
 interface FilaMiCobro {
@@ -130,27 +133,41 @@ interface FilaMiCobro {
   motivo_rechazo: string | null;
   creado_en: string;
   resuelto_en: string | null;
+  abono_id: string | null;
   prestamo: { cliente: { nombre: string } | null } | null;
 }
 
-/** Cuántos pagos recientes ve el trabajador (los pendientes van primero). */
+/** Cuántos pagos ya respondidos ve el trabajador; los pendientes salen todos. */
 export const COBROS_RECIENTES = 50;
 
-/** Los pagos que registró el trabajador: pendientes primero, después los más recientes. */
+/** Los pagos que registró el trabajador: todos los pendientes y después los últimos respondidos. */
 export async function listarMisCobros(): Promise<MiCobro[]> {
   await requerirTrabajador();
   const supabase = await supabaseConSesion();
-  const { data, error } = await supabase
-    .from("cobros_trabajador")
-    .select(
-      "id, estado, valor, fecha, nota, motivo_rechazo, creado_en, resuelto_en, prestamo:prestamos(cliente:clientes(nombre))",
-    )
-    // El enum va en orden pendiente → aprobado → rechazado.
-    .order("estado")
-    .order("creado_en", { ascending: false })
-    .limit(COBROS_RECIENTES)
-    .returns<FilaMiCobro[]>();
-  if (error) throw new Error("No se pudieron leer tus pagos", { cause: error });
+  const consulta = () =>
+    supabase
+      .from("cobros_trabajador")
+      .select(
+        "id, estado, valor, fecha, nota, motivo_rechazo, creado_en, resuelto_en, abono_id, prestamo:prestamos(cliente:clientes(nombre))",
+        { count: "exact" },
+      );
+  const data = await pendientesYResueltas<FilaMiCobro>(
+    (desde, hasta) =>
+      consulta()
+        .eq("estado", "pendiente")
+        .order("creado_en", { ascending: false })
+        .order("id")
+        .range(desde, hasta)
+        .returns<FilaMiCobro[]>(),
+    () =>
+      consulta()
+        .neq("estado", "pendiente")
+        .order("resuelto_en", { ascending: false })
+        .limit(COBROS_RECIENTES)
+        .returns<FilaMiCobro[]>(),
+    "tus pagos",
+  );
+  const vigentes = await abonosVigentes(data.flatMap((f) => (f.abono_id ? [f.abono_id] : [])));
   return data.map((f) => ({
     id: f.id,
     estado: f.estado,
@@ -161,7 +178,21 @@ export async function listarMisCobros(): Promise<MiCobro[]> {
     motivoRechazo: f.motivo_rechazo,
     creadoEn: f.creado_en,
     resueltoEn: f.resuelto_en,
+    anulado: f.abono_id !== null && !vigentes.has(f.abono_id),
   }));
+}
+
+/** De esos abonos, los que siguen guardados: el que falta se anuló (cobros_trabajador no tiene FK). */
+async function abonosVigentes(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const supabase = await supabaseConSesion();
+  const { data, error } = await supabase
+    .from("abonos")
+    .select("id")
+    .in("id", ids)
+    .returns<{ id: string }[]>();
+  if (error) throw new Error("No se pudieron leer tus pagos", { cause: error });
+  return new Set(data.map((a) => a.id));
 }
 
 interface FilaVistaCuadre {
@@ -169,13 +200,14 @@ interface FilaVistaCuadre {
   estado: EstadoCobro;
   cantidad: number;
   valor: Monto;
+  anulado: boolean;
 }
 
 async function leerFilasCuadre(): Promise<FilaCuadre[]> {
   const supabase = await supabaseConSesion();
   const { data, error } = await supabase
     .from("cuadre_cobros")
-    .select("trabajador_id, estado, cantidad, valor")
+    .select("trabajador_id, estado, cantidad, valor, anulado")
     .returns<FilaVistaCuadre[]>();
   if (error) throw new Error("No se pudo leer el cuadre de los pagos", { cause: error });
   return data.map((f) => ({
@@ -183,6 +215,7 @@ async function leerFilasCuadre(): Promise<FilaCuadre[]> {
     estado: f.estado,
     cantidad: Number(f.cantidad),
     valor: Number(f.valor),
+    anulado: f.anulado === true,
   }));
 }
 

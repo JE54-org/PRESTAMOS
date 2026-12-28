@@ -21,6 +21,8 @@ export interface ParaEliminar {
   caja: { vuelve: number; sale: number } | null;
   /** Pagos que registró su trabajador y siguen por aprobar. */
   porAprobar: { cantidad: number; valor: number };
+  /** Renovaciones y anulaciones que pidió su trabajador y siguen sin responder. */
+  cambios: { renovaciones: number; anulaciones: number };
 }
 
 /**
@@ -32,6 +34,7 @@ export function paraEliminar(
   prestamo: { estado: EstadoPrestamoCaja; ciclo: number; abonado: number; evento: number },
   ciclos: readonly Pick<CicloCaja, "entregado" | "enCaja" | "abonadoEnCaja">[],
   pagosPorAprobar: readonly number[],
+  cambiosPorResponder: readonly string[],
 ): ParaEliminar {
   const completo = ciclos.length > 0 && ciclos.every((c) => c.entregado !== null);
   const sumar = (valores: readonly number[]) => valores.reduce((s, v) => s + v, 0);
@@ -50,6 +53,10 @@ export function paraEliminar(
     entregado: completo ? sumar(ciclos.map((c) => c.entregado ?? 0)) : null,
     caja,
     porAprobar: { cantidad: pagosPorAprobar.length, valor: sumar(pagosPorAprobar) },
+    cambios: {
+      renovaciones: cambiosPorResponder.filter((tipo) => tipo === "renovacion").length,
+      anulaciones: cambiosPorResponder.filter((tipo) => tipo === "anular_abono").length,
+    },
   };
 }
 
@@ -78,6 +85,22 @@ export function textoPorAprobar({ cantidad, valor }: ParaEliminar["porAprobar"])
   return cantidad === 1
     ? `Hay 1 pago del trabajador por aprobar (${formatearPesos(valor)}): también se borra.`
     : `Hay ${cantidad} pagos del trabajador por aprobar (${formatearPesos(valor)}): también se borran.`;
+}
+
+/** Aviso de las solicitudes del trabajador que se borran sin responder, o null si no hay. */
+export function textoCambiosPorResponder({
+  renovaciones,
+  anulaciones,
+}: ParaEliminar["cambios"]): string | null {
+  const total = renovaciones + anulaciones;
+  if (total === 0) return null;
+  const partes = [
+    renovaciones > 0 && "renovarlo",
+    anulaciones > 0 && (anulaciones === 1 ? "anular un pago" : `anular ${anulaciones} pagos`),
+  ].filter(Boolean);
+  return `El trabajador pidió ${partes.join(" y ")} y no lo has respondido: ${
+    total === 1 ? "esa solicitud también se borra" : "esas solicitudes también se borran"
+  }.`;
 }
 
 /** El motivo sin espacios de sobra, o el error para mostrar. */

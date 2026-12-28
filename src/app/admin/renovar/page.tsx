@@ -14,7 +14,7 @@ async function Contenido({
 }) {
   const sp = await parametros;
   const id = typeof sp.prestamo === "string" ? sp.prestamo : "";
-  const { hoy, prestamo } = await leerPrestamoParaRenovar(id);
+  const { hoy, prestamo, pagosPorAprobar } = await leerPrestamoParaRenovar(id);
   if (!prestamo) {
     return (
       <div className="panel">
@@ -30,7 +30,15 @@ async function Contenido({
     );
   }
   // Sin await: la pantalla se muestra ya; el aviso de la caja llega después (use + Suspense).
-  return <Renovar key={prestamo.id} prestamo={prestamo} hoy={hoy} caja={cajaParaPrestar()} />;
+  return (
+    <Renovar
+      key={prestamo.id}
+      prestamo={prestamo}
+      hoy={hoy}
+      pagosPorAprobar={pagosPorAprobar}
+      caja={cajaParaPrestar()}
+    />
+  );
 }
 
 export default function PaginaRenovar({ searchParams }: PageProps<"/admin/renovar">) {

@@ -48,7 +48,7 @@ function clienteFalso(
       const r = tablas[tabla] ?? { data: [], error: null };
       const resultado = { count: Array.isArray(r.data) ? r.data.length : null, ...r };
       const consulta: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "order", "range", "limit", "returns"]) {
+      for (const m of ["select", "eq", "neq", "order", "range", "limit", "returns"]) {
         consulta[m] = () => consulta;
       }
       consulta.insert = (fila: unknown) => {

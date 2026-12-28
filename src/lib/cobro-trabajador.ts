@@ -9,7 +9,8 @@
  *   saldo, no entra a la caja y el cliente no lo ve.
  * - No se registra más que el saldo del ciclo vigente menos los pagos pendientes de ese préstamo.
  * - Cuadre: "cobrado" es lo aprobado más lo pendiente; lo rechazado se muestra aparte y no cuenta
- *   (el trabajador lo registra de nuevo corregido, y así no se cuenta dos veces).
+ *   (el trabajador lo registra de nuevo corregido, y así no se cuenta dos veces). Un pago aprobado
+ *   cuyo abono se anuló después también va aparte (T-32): ese dinero ya no está en el préstamo.
  */
 
 import { leerFechaIso } from "./fechas";
@@ -211,6 +212,8 @@ export interface FilaCuadre {
   estado: EstadoCobro;
   cantidad: number;
   valor: number;
+  /** Aprobados cuyo abono se anuló después. */
+  anulado: boolean;
 }
 
 export interface CuadreCobros {
@@ -220,7 +223,9 @@ export interface CuadreCobros {
   pendiente: number;
   /** Aparte: no cuenta en lo cobrado. */
   rechazado: number;
-  cantidad: Record<EstadoCobro, number>;
+  /** Aparte: se aprobó y después se anuló su abono. No cuenta en lo aprobado ni en lo cobrado. */
+  anulado: number;
+  cantidad: Record<EstadoCobro | "anulado", number>;
 }
 
 export const CUADRE_VACIO: CuadreCobros = {
@@ -228,7 +233,8 @@ export const CUADRE_VACIO: CuadreCobros = {
   aprobado: 0,
   pendiente: 0,
   rechazado: 0,
-  cantidad: { pendiente: 0, aprobado: 0, rechazado: 0 },
+  anulado: 0,
+  cantidad: { pendiente: 0, aprobado: 0, rechazado: 0, anulado: 0 },
 };
 
 /** El cuadre de cada trabajador a partir de las filas de la vista (sin filas, no aparece). */
@@ -239,8 +245,9 @@ export function cuadresPorTrabajador(filas: FilaCuadre[]): Map<string, CuadreCob
       ...CUADRE_VACIO,
       cantidad: { ...CUADRE_VACIO.cantidad },
     };
-    c[f.estado] += f.valor;
-    c.cantidad[f.estado] += f.cantidad;
+    const grupo = f.anulado ? "anulado" : f.estado;
+    c[grupo] += f.valor;
+    c.cantidad[grupo] += f.cantidad;
     c.cobrado = c.aprobado + c.pendiente;
     cuadres.set(f.trabajadorId, c);
   }
@@ -249,18 +256,27 @@ export function cuadresPorTrabajador(filas: FilaCuadre[]): Map<string, CuadreCob
 
 // Aviso de pendientes en todas las pantallas del dueño -----------------------------------------
 
-/** El texto de la franja de pendientes, o null si no hay nada por aprobar. */
-export function textoPendientes(solicitudes: number, cobros: number): string | null {
+/**
+ * El texto de la franja de pendientes, o null si no hay nada por aprobar. `cambios`: renovaciones,
+ * datos de clientes y pagos por anular que pidieron los trabajadores (T-32).
+ */
+export function textoPendientes(
+  solicitudes: number,
+  cobros: number,
+  cambios: number,
+): string | null {
   const partes: string[] = [];
   if (solicitudes > 0) {
     partes.push(
       solicitudes === 1 ? "1 solicitud de crédito" : `${solicitudes} solicitudes de crédito`,
     );
   }
-  if (cobros > 0) {
-    const deQuien = solicitudes > 0 ? "" : " de trabajadores";
-    partes.push(cobros === 1 ? `1 pago${deQuien}` : `${cobros} pagos${deQuien}`);
-  }
+  // Solo lo primero que se nombra dice de quién es.
+  const deQuien = () => (partes.length > 0 ? "" : " de trabajadores");
+  if (cobros > 0) partes.push(`${cobros === 1 ? "1 pago" : `${cobros} pagos`}${deQuien()}`);
+  if (cambios > 0) partes.push(`${cambios === 1 ? "1 cambio" : `${cambios} cambios`}${deQuien()}`);
   if (partes.length === 0) return null;
-  return `Tienes ${partes.join(" y ")} por aprobar`;
+  const ultima = partes.pop();
+  const lista = partes.length === 0 ? ultima : `${partes.join(", ")} y ${ultima}`;
+  return `Tienes ${lista} por aprobar`;
 }

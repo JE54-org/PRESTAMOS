@@ -162,26 +162,36 @@ describe("avisoDelCobro", () => {
 describe("cuadresPorTrabajador", () => {
   it("R-16: cobrado = aprobado + pendiente; lo rechazado va aparte", () => {
     const cuadres = cuadresPorTrabajador([
-      { trabajadorId: "pedro", estado: "aprobado", cantidad: 1, valor: 50000 },
-      { trabajadorId: "pedro", estado: "pendiente", cantidad: 2, valor: 70000 },
-      { trabajadorId: "pedro", estado: "rechazado", cantidad: 1, valor: 70000 },
-      { trabajadorId: "luisa", estado: "pendiente", cantidad: 1, valor: 30000 },
+      { trabajadorId: "pedro", estado: "aprobado", anulado: false, cantidad: 1, valor: 50000 },
+      { trabajadorId: "pedro", estado: "pendiente", anulado: false, cantidad: 2, valor: 70000 },
+      { trabajadorId: "pedro", estado: "rechazado", anulado: false, cantidad: 1, valor: 70000 },
+      { trabajadorId: "luisa", estado: "pendiente", anulado: false, cantidad: 1, valor: 30000 },
     ]);
     expect(cuadres.get("pedro")).toEqual({
       cobrado: 120000,
       aprobado: 50000,
       pendiente: 70000,
       rechazado: 70000,
-      cantidad: { aprobado: 1, pendiente: 2, rechazado: 1 },
+      anulado: 0,
+      cantidad: { aprobado: 1, pendiente: 2, rechazado: 1, anulado: 0 },
     });
     expect(cuadres.get("luisa")).toMatchObject({ cobrado: 30000, aprobado: 0, pendiente: 30000 });
     expect(cuadres.has("nadie")).toBe(false);
   });
 
+  it("T-32 · R-16: un pago aprobado y después anulado va aparte: ni aprobado ni cobrado", () => {
+    const cuadre = cuadresPorTrabajador([
+      { trabajadorId: "pedro", estado: "aprobado", anulado: false, cantidad: 1, valor: 50000 },
+      { trabajadorId: "pedro", estado: "aprobado", anulado: true, cantidad: 2, valor: 30000 },
+    ]).get("pedro");
+    expect(cuadre).toMatchObject({ cobrado: 50000, aprobado: 50000, anulado: 30000 });
+    expect(cuadre?.cantidad).toEqual({ aprobado: 1, pendiente: 0, rechazado: 0, anulado: 2 });
+  });
+
   it("no comparte el objeto vacío entre trabajadores", () => {
     const cuadres = cuadresPorTrabajador([
-      { trabajadorId: "a", estado: "aprobado", cantidad: 1, valor: 1 },
-      { trabajadorId: "b", estado: "aprobado", cantidad: 1, valor: 2 },
+      { trabajadorId: "a", estado: "aprobado", anulado: false, cantidad: 1, valor: 1 },
+      { trabajadorId: "b", estado: "aprobado", anulado: false, cantidad: 1, valor: 2 },
     ]);
     expect(cuadres.get("a")?.cantidad.aprobado).toBe(1);
     expect(cuadres.get("b")?.aprobado).toBe(2);
@@ -190,14 +200,22 @@ describe("cuadresPorTrabajador", () => {
 
 describe("textoPendientes", () => {
   it("R-16: sin pendientes no hay aviso", () => {
-    expect(textoPendientes(0, 0)).toBeNull();
+    expect(textoPendientes(0, 0, 0)).toBeNull();
   });
 
   it("R-16: cuenta las solicitudes (mismo texto de T-14a) y los pagos", () => {
-    expect(textoPendientes(1, 0)).toBe("Tienes 1 solicitud de crédito por aprobar");
-    expect(textoPendientes(3, 0)).toBe("Tienes 3 solicitudes de crédito por aprobar");
-    expect(textoPendientes(0, 1)).toBe("Tienes 1 pago de trabajadores por aprobar");
-    expect(textoPendientes(0, 2)).toBe("Tienes 2 pagos de trabajadores por aprobar");
-    expect(textoPendientes(1, 2)).toBe("Tienes 1 solicitud de crédito y 2 pagos por aprobar");
+    expect(textoPendientes(1, 0, 0)).toBe("Tienes 1 solicitud de crédito por aprobar");
+    expect(textoPendientes(3, 0, 0)).toBe("Tienes 3 solicitudes de crédito por aprobar");
+    expect(textoPendientes(0, 1, 0)).toBe("Tienes 1 pago de trabajadores por aprobar");
+    expect(textoPendientes(0, 2, 0)).toBe("Tienes 2 pagos de trabajadores por aprobar");
+    expect(textoPendientes(1, 2, 0)).toBe("Tienes 1 solicitud de crédito y 2 pagos por aprobar");
+  });
+
+  it("T-32 · R-16: suma los cambios que piden los trabajadores", () => {
+    expect(textoPendientes(0, 0, 1)).toBe("Tienes 1 cambio de trabajadores por aprobar");
+    expect(textoPendientes(1, 2, 1)).toBe(
+      "Tienes 1 solicitud de crédito, 2 pagos y 1 cambio por aprobar",
+    );
+    expect(textoPendientes(0, 1, 2)).toBe("Tienes 1 pago de trabajadores y 2 cambios por aprobar");
   });
 });

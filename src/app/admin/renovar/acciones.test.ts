@@ -224,6 +224,12 @@ describe("R-06 (T-31): corregirRenovacionAccion", () => {
     leerPrestamoParaRenovar.mockResolvedValue({ hoy: HOY, prestamo: RENOVADO });
   });
 
+  it("con la pantalla vieja va el evento que se vio, no el de ahora (la base lo compara)", async () => {
+    corregirRenovacion.mockResolvedValue({ ok: true, ciclo: 2 });
+    await corregirRenovacionAccion(INICIAL, correccion({ evento: "7" }));
+    expect(corregirRenovacion.mock.calls[0][1]).toBe(7);
+  });
+
   it("corrige monto y fecha con el límite del ciclo anterior, no el del vigente", async () => {
     corregirRenovacion.mockResolvedValue({ ok: true, ciclo: 2 });
     const r = await corregirRenovacionAccion(INICIAL, correccion());

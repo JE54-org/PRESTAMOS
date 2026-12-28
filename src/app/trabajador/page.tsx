@@ -100,13 +100,38 @@ async function Cartera() {
                   </dd>
                 </div>
               </dl>
-              <a
-                href={enlaceTelefono(f.cliente.telefono)}
-                className={`boton boton-secundario ${estilos.llamar}`}
-                aria-label={`Llamar a ${f.cliente.nombre}, ${formatearTelefono(f.cliente.telefono)}`}
-              >
-                Llamar
-              </a>
+              <div className={estilos.acciones}>
+                <a
+                  href={enlaceTelefono(f.cliente.telefono)}
+                  className="boton boton-secundario"
+                  aria-label={`Llamar a ${f.cliente.nombre}, ${formatearTelefono(f.cliente.telefono)}`}
+                >
+                  Llamar
+                </a>
+                <Link
+                  href={`/trabajador/renovar?prestamo=${f.prestamoId}`}
+                  className="boton boton-secundario"
+                  aria-label={`Pedir renovar el préstamo de ${f.cliente.nombre}`}
+                >
+                  Renovar
+                </Link>
+                <Link
+                  href={`/trabajador/anular-pago?prestamo=${f.prestamoId}`}
+                  className="boton boton-secundario"
+                  aria-label={`Pedir anular un pago de ${f.cliente.nombre}`}
+                >
+                  Anular un pago
+                </Link>
+                {f.clienteId && (
+                  <Link
+                    href={`/trabajador/corregir-datos?cliente=${f.clienteId}`}
+                    className="boton boton-secundario"
+                    aria-label={`Pedir corregir los datos de ${f.cliente.nombre}`}
+                  >
+                    Corregir datos
+                  </Link>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -131,6 +156,9 @@ export default function PaginaTrabajador() {
         </Link>
         <Link href="/trabajador/solicitudes" className="boton boton-secundario">
           Pedir un crédito
+        </Link>
+        <Link href="/trabajador/corregir-datos" className="boton boton-secundario">
+          Corregir datos de un cliente
         </Link>
       </p>
     </main>

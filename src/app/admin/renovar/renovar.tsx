@@ -18,10 +18,13 @@ const INICIAL_DESHACER: EstadoDeshacer = { estado: "inicial" };
 export function Renovar({
   prestamo,
   hoy,
+  pagosPorAprobar,
   caja,
 }: {
   prestamo: PrestamoParaRenovar;
   hoy: string;
+  /** Pagos que registró el trabajador en este préstamo y siguen por aprobar. */
+  pagosPorAprobar: number;
   caja: Promise<CajaParaPrestar | null>;
 }) {
   const [guardada, setGuardada] = useState<RenovacionGuardada | null>(null);
@@ -132,13 +135,27 @@ export function Renovar({
           </div>
         </section>
       ) : (
-        <FormularioRenovar
-          key={`renovar-${prestamo.ciclo}`}
-          prestamo={prestamo}
-          hoy={hoy}
-          caja={caja}
-          alGuardar={alGuardar}
-        />
+        <>
+          {pagosPorAprobar > 0 && (
+            <div role="status" className={estilos.avisoCaja}>
+              <p>
+                {pagosPorAprobar === 1 ? "Hay un pago" : `Hay ${pagosPorAprobar} pagos`} de{" "}
+                {prestamo.trabajador?.nombre ?? "un trabajador"} por aprobar en este préstamo.
+                Conviene responder antes de renovar: después ya no se podrá aprobar.
+              </p>
+              <Link href="/admin/solicitudes" className="boton boton-secundario">
+                Ver solicitudes
+              </Link>
+            </div>
+          )}
+          <FormularioRenovar
+            key={`renovar-${prestamo.ciclo}`}
+            prestamo={prestamo}
+            hoy={hoy}
+            caja={caja}
+            alGuardar={alGuardar}
+          />
+        </>
       )}
 
       {deshacer && !corrigiendo && (

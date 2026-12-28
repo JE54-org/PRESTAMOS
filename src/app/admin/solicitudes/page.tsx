@@ -2,16 +2,18 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { EncabezadoModulo } from "@/components/encabezado-modulo";
-import { leerResumenCaja } from "@/lib/servidor/caja";
+import { cajaParaPrestar } from "@/lib/servidor/caja";
 import { listarCobrosPendientes } from "@/lib/servidor/cobros-trabajador";
 import { listarSolicitudesPendientes } from "@/lib/servidor/solicitudes";
+import { listarCambiosPendientes } from "@/lib/servidor/solicitudes-cambio";
 import { TarjetaCobro } from "../trabajadores/tarjeta-cobro";
 import { TarjetaSolicitud } from "../trabajadores/tarjeta-solicitud";
 import estilos from "../trabajadores/trabajadores.module.css";
+import { TarjetaCambio } from "./tarjeta-cambio";
 
 export const metadata = { title: "Solicitudes" };
 
-/** Lee algo que no es indispensable; si falla, devuelve null y la pantalla sigue (queda en el registro). */
+/** Lee una parte de la pantalla; si falla, devuelve null y el resto sigue (queda en el registro). */
 async function opcional<T>(leer: () => Promise<T>, que: string): Promise<T | null> {
   try {
     return await leer();
@@ -23,23 +25,30 @@ async function opcional<T>(leer: () => Promise<T>, que: string): Promise<T | nul
 }
 
 /**
- * Solicitudes de crédito y pagos de los trabajadores que esperan tu respuesta (R-16, T-14b).
- * Primero los pagos (son dinero que ya te entregaron o te van a entregar).
+ * Lo que los trabajadores pidieron y espera tu respuesta (R-16, T-14b, T-32). Primero los pagos (son
+ * dinero que ya te entregaron o te van a entregar, y una renovación espera a que los respondas),
+ * después los cambios y al final los créditos.
  */
 async function PorAprobar() {
-  // Si los pagos no se pueden leer, las solicitudes de crédito se siguen viendo (con un aviso).
-  const [solicitudes, cobros, caja] = await Promise.all([
-    listarSolicitudesPendientes(),
+  const [solicitudes, cobros, pedidos, caja] = await Promise.all([
+    opcional(listarSolicitudesPendientes, "las solicitudes de crédito"),
     opcional(listarCobrosPendientes, "los pagos pendientes"),
-    opcional(leerResumenCaja, "la caja"),
+    opcional(listarCambiosPendientes, "los cambios pedidos"),
+    // Si no se puede leer da null (y queda en el registro): se aprueba sin los avisos de la caja.
+    cajaParaPrestar(),
   ]);
-  const total = solicitudes.length + (cobros?.length ?? 0);
-  if (total === 0 && cobros !== null) {
+  const faltan = [
+    cobros === null && "los pagos de los trabajadores",
+    pedidos === null && "los cambios que pidieron",
+    solicitudes === null && "las solicitudes de crédito",
+  ].filter((f) => f !== false);
+  const total = (solicitudes?.length ?? 0) + (cobros?.length ?? 0) + (pedidos?.cambios.length ?? 0);
+  if (total === 0 && faltan.length === 0) {
     return (
       <div className={`panel ${estilos.sinSolicitudes}`}>
         <p>
-          No tienes solicitudes por aprobar. Cuando un trabajador pida un crédito o registre un
-          pago, sale aquí.
+          No tienes solicitudes por aprobar. Cuando un trabajador pida algo o registre un pago, sale
+          aquí.
         </p>
         <Link href="/admin/trabajadores" className="boton boton-secundario">
           Ver trabajadores
@@ -52,16 +61,19 @@ async function PorAprobar() {
       <h2 id="titulo-por-aprobar">
         Por aprobar <span className={estilos.cuenta}>{total}</span>
       </h2>
-      {cobros === null && (
-        <p className={estilos.avisoCaja} role="status">
-          No se pudieron leer los pagos de los trabajadores. Recarga la página en un momento.
+      {faltan.map((que) => (
+        <p key={que} className={estilos.avisoCaja} role="status">
+          No se pudieron leer {que}. Recarga la página en un momento.
         </p>
-      )}
+      ))}
       <ul className={estilos.lista}>
         {cobros?.map((c) => (
           <TarjetaCobro key={c.id} cobro={c} />
         ))}
-        {solicitudes.map((s) => (
+        {pedidos?.cambios.map((c) => (
+          <TarjetaCambio key={c.id} cambio={c} hoy={pedidos.hoy} caja={caja} />
+        ))}
+        {solicitudes?.map((s) => (
           <TarjetaSolicitud
             key={s.id}
             solicitud={{ ...s, clienteNuevo: s.clienteId === null }}
@@ -77,8 +89,8 @@ export default function PaginaSolicitudes() {
   return (
     <main className="contenido">
       <EncabezadoModulo titulo="Solicitudes">
-        Los créditos que te piden y los pagos que registran tus trabajadores: apruébalos o
-        recházalos.
+        Lo que piden tus trabajadores: créditos, renovaciones, correcciones y pagos. Nada cambia
+        hasta que lo apruebes.
       </EncabezadoModulo>
       <Suspense fallback={<p className="panel">Cargando solicitudes…</p>}>
         <PorAprobar />

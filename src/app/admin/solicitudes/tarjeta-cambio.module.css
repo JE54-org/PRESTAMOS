@@ -1,0 +1,41 @@
+/* Antes y después de cada dato que cambia (T-32). A 360 px, uno debajo del otro; desde 600 px, al lado. */
+.cambios {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.cambios > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: var(--radio-chico);
+  background: var(--superficie);
+}
+
+.cambios dt {
+  color: var(--tinta-suave);
+  font-size: 0.85rem;
+}
+
+.cambios dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.antes {
+  color: var(--tinta-suave);
+  text-decoration: line-through;
+}
+
+.despues {
+  font-weight: 700;
+}
+
+@media (min-width: 600px) {
+  .cambios > div {
+    grid-template-columns: 110px repeat(2, minmax(0, 1fr));
+    align-items: baseline;
+    gap: 14px;
+  }
+}

@@ -15,6 +15,7 @@ import {
 import campos from "@/components/campos.module.css";
 import { MOTIVO_MAXIMO } from "@/lib/abono";
 import {
+  textoCambiosPorResponder,
   textoEfectoCaja,
   textoPorAprobar,
   validarMotivoEliminar,
@@ -97,7 +98,11 @@ export function EliminarCredito({
     else campoMotivo.current?.focus();
   }
 
-  const porAprobar = datos && textoPorAprobar(datos.porAprobar);
+  const pendientes = datos
+    ? [textoPorAprobar(datos.porAprobar), textoCambiosPorResponder(datos.cambios)].filter(
+        (t) => t !== null,
+      )
+    : [];
   const mensaje =
     estado.estado === "error" && estado.prestamoId === prestamoId ? estado.mensaje : null;
 
@@ -130,11 +135,11 @@ export function EliminarCredito({
             </div>
           </dl>
           <p>{textoEfectoCaja(datos.caja)}</p>
-          {porAprobar && (
-            <p>
-              <b>{porAprobar}</b>
+          {pendientes.map((t) => (
+            <p key={t}>
+              <b>{t}</b>
             </p>
-          )}
+          ))}
           <ul className={estilos.avisosEliminar}>
             <li>
               Es solo para errores. Si el cliente no te pagó, no lo elimines: la caja mostraría

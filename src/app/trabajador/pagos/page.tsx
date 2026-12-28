@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { CifrasCuadre } from "@/components/cuadre-cobros";
+import { fueCancelada } from "@/lib/cambio-trabajador";
 import type { EstadoCobro } from "@/lib/cobro-trabajador";
 import { formatearPesos } from "@/lib/prestamo";
 import { fechaLarga } from "@/lib/resumen";
@@ -7,17 +9,27 @@ import {
   leerMiCuadre,
   leerPrestamosParaCobrar,
   listarMisCobros,
+  type MiCobro,
 } from "@/lib/servidor/cobros-trabajador";
+import { BotonCancelar } from "../boton-cancelar";
 import estilos from "../trabajador.module.css";
 import { FormularioPago } from "./formulario-pago";
 
 export const metadata = { title: "Pagos" };
 
-const NOMBRE_ESTADO: Record<EstadoCobro, string> = {
+const NOMBRE_ESTADO: Record<EstadoCobro | "cancelado" | "anulado", string> = {
   pendiente: "Pendiente",
   aprobado: "Aprobado",
   rechazado: "Rechazado",
+  cancelado: "Cancelado",
+  anulado: "Anulado",
 };
+
+/** Como lo ve el trabajador: lo que canceló y lo que se anuló después de aprobado se dicen aparte. */
+function estadoVisible(p: MiCobro): keyof typeof NOMBRE_ESTADO {
+  if (p.anulado) return "anulado";
+  return fueCancelada(p.motivoRechazo) ? "cancelado" : p.estado;
+}
 
 const FECHA = new Intl.DateTimeFormat("es-CO", {
   day: "numeric",
@@ -51,8 +63,8 @@ async function MisPagos() {
         <li key={p.id} className={`panel ${estilos.solicitud}`}>
           <div className={estilos.cabezaSolicitud}>
             <strong>{p.cliente}</strong>
-            <span className={estilos.estado} data-estado={p.estado}>
-              {NOMBRE_ESTADO[p.estado]}
+            <span className={estilos.estado} data-estado={estadoVisible(p)}>
+              {NOMBRE_ESTADO[estadoVisible(p)]}
             </span>
           </div>
           <p className={estilos.detalle}>
@@ -60,11 +72,17 @@ async function MisPagos() {
             {p.resueltoEn && ` · respondido el ${FECHA.format(new Date(p.resueltoEn))}`}
           </p>
           {p.nota && <p className={estilos.detalle}>“{p.nota}”</p>}
-          {p.motivoRechazo && (
+          {p.anulado && (
+            <p className={estilos.detalle}>
+              Se aprobó y después se anuló: ya no cuenta en el saldo del cliente.
+            </p>
+          )}
+          {p.motivoRechazo && !fueCancelada(p.motivoRechazo) && (
             <p className={estilos.motivo}>
               Motivo: {p.motivoRechazo}. Si hace falta, regístralo de nuevo corregido.
             </p>
           )}
+          {p.estado === "pendiente" && <BotonCancelar origen="pago" id={p.id} de={p.cliente} />}
         </li>
       ))}
     </ul>
@@ -96,6 +114,13 @@ export default function PaginaPagos() {
             <Suspense fallback={<p className="panel">Cargando tus pagos…</p>}>
               <MisPagos />
             </Suspense>
+            <p className={estilos.detalle}>
+              ¿Se aprobó un pago mal registrado?{" "}
+              <Link href="/trabajador/anular-pago" className={estilos.enlaceTexto}>
+                Pide anularlo
+              </Link>
+              .
+            </p>
           </section>
         </div>
       </div>

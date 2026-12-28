@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(53);
+select plan(61);
 
 create temporary table hoy on commit drop as
 select (now() at time zone 'America/Bogota')::date as d;
@@ -375,6 +375,55 @@ select results_eq(
       (2, 20000::bigint, (select d - 2 from hoy), 45000::bigint),
       (3, 20000::bigint, (select d from hoy), 68125::bigint)$$,
   'R-14, R-15: los ciclos anteriores leen la renovación corregida, no la deshecha');
+
+-- Dos renovaciones seguidas y se deshace la segunda: la vigente es la del ciclo 2, aunque el último
+-- evento de renovación sea el del ciclo 3. P2 va en el ciclo 3 (330.000 + 70.000 → 480.000; + 20.000).
+select is(anular_renovacion('00000000-0000-4000-9000-000000003102', 'La segunda sobró'), '{"ciclo": 2}'::jsonb,
+  'R-06: se deshace la segunda renovación de P2');
+select throws_ok(
+  $$select corregir_renovacion('00000000-0000-4000-9000-000000003102', (select max(id) from eventos
+      where prestamo_id = '00000000-0000-4000-9000-000000003102' and tipo = 'renovacion'), 70000, 1, 'semanal', 1000, null,
+    (select d from hoy) - 20, 330000, 440000)$$,
+  'PR001', 'La renovación cambió mientras la corregías. Recarga y vuelve a intentar.',
+  'R-06: con el evento de la renovación deshecha no se corrige la que queda');
+select is(
+  corregir_renovacion('00000000-0000-4000-9000-000000003102', pg_temp.vigente('00000000-0000-4000-9000-000000003102'), 70000, 1, 'semanal', 1000, null,
+    (select d from hoy) - 10, 330000, 440000),
+  '{"ciclo": 2, "capital": 400000, "total": 440000}'::jsonb,
+  'R-06: deshecha la segunda, la primera se puede corregir');
+
+-- Un pago por aprobar de un ciclo anterior ya no se puede aprobar: no estorba al corregir la vigente.
+reset role;
+insert into prestamos (id, cliente_id, ciclo, capital, meses, frecuencia, tasa, interes, total,
+  numero_cuotas, valor_cuota, ultima_cuota, desembolso, trabajador_id, tasa_dueno)
+values ('00000000-0000-4000-9000-000000003105', '00000000-0000-4000-8000-000000000311', 1, 300000, 1,
+  'semanal', 2000, 60000, 360000, 4, 90000, 90000, (select d from hoy) - 20,
+  '00000000-0000-4000-b000-000000000311', 1000);
+insert into cuotas (prestamo_id, ciclo, numero, vence, valor)
+select '00000000-0000-4000-9000-000000003105', 1, n, (select d from hoy) - 20 + 7 * n, 90000 from generate_series(1, 4) as n;
+insert into cobros_trabajador (trabajador_id, prestamo_id, valor, fecha) values
+  ('00000000-0000-4000-b000-000000000311', '00000000-0000-4000-9000-000000003105', 90000, (select d from hoy) - 15);
+set local role authenticated;
+select lives_ok(
+  $$select renovar_prestamo('00000000-0000-4000-9000-000000003105', 40000, 1, 'semanal', 2000, 1000,
+    360000, 480000, (select d from hoy) - 4)$$,
+  'R-06: el dueño renueva con un pago por aprobar del ciclo 1');
+select is((select ciclo::text || ' ' || estado from cobros_trabajador
+    where prestamo_id = '00000000-0000-4000-9000-000000003105'), '1 pendiente',
+  'R-16: el pago sigue pendiente en el ciclo 1');
+select lives_ok(
+  $$select corregir_renovacion('00000000-0000-4000-9000-000000003105', pg_temp.vigente('00000000-0000-4000-9000-000000003105'), 40000, 1, 'semanal', 2000, 1000,
+    (select d from hoy) - 2, 360000, 480000)$$,
+  'R-16: ese pago viejo no impide corregir la renovación');
+-- Los controles de renovar_prestamo que protegen el dinero, también al corregir.
+insert into fotos values ('P5', pg_temp.foto('00000000-0000-4000-9000-000000003105'));
+select throws_ok(
+  $$select corregir_renovacion('00000000-0000-4000-9000-000000003105', pg_temp.vigente('00000000-0000-4000-9000-000000003105'), 40000, 1, 'semanal', 2000, 1000,
+    (select d from hoy) - 2, 350000, 480000)$$,
+  'PR001', 'El saldo cambió mientras renovabas (ahora es 360000). Revisa y vuelve a intentar.',
+  'R-06: con un saldo anterior distinto al visto no se corrige');
+select is(pg_temp.foto('00000000-0000-4000-9000-000000003105'), (select foto from fotos where nombre = 'P5'),
+  'R-06: y la renovación queda como estaba');
 reset role;
 
 select * from finish();

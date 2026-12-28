@@ -18,6 +18,7 @@ interface FilaPrestamo {
   estado: EstadoGuardado;
   abonos: { valor: Monto }[];
   cobros_trabajador: { valor: Monto; estado: string }[];
+  solicitudes_cambio: { tipo: string; estado: string }[];
   eventos: { id: number | string }[];
 }
 
@@ -36,7 +37,9 @@ export async function leerParaEliminar(
     // cambia entre las dos lecturas, lo visto queda viejo y la base no lo borra.
     const { data, error } = await supabase
       .from("prestamos")
-      .select("id, ciclo, estado, abonos(valor), cobros_trabajador(valor, estado), eventos(id)")
+      .select(
+        "id, ciclo, estado, abonos(valor), cobros_trabajador(valor, estado), solicitudes_cambio(tipo, estado), eventos(id)",
+      )
       .in("id", prestamoIds)
       .returns<FilaPrestamo[]>();
     if (error) throw new Error(`No se pudieron leer los créditos: ${error.code}`);
@@ -53,6 +56,7 @@ export async function leerParaEliminar(
           },
           ciclos.filter((c) => c.prestamoId === p.id),
           p.cobros_trabajador.filter((c) => c.estado === "pendiente").map((c) => Number(c.valor)),
+          p.solicitudes_cambio.filter((s) => s.estado === "pendiente").map((s) => s.tipo),
         ),
       ]),
     );

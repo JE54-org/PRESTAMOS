@@ -1,8 +1,29 @@
 // R-06 (T-31): lo primero que muestra el formulario de renovar y el de corregir (sin navegador).
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-import type { PrestamoParaRenovar, UltimaRenovacion } from "@/lib/renovacion";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  AVISO_REVISAR_OTRA_VEZ,
+  formularioInicial,
+  validarRenovacion,
+  type PrestamoParaRenovar,
+  type UltimaRenovacion,
+} from "@/lib/renovacion";
+
+// Para mirar la confirmación sin navegador: `revisado` es el único estado que empieza en null, y se siembra;
+// `enviando` dice si el formulario ya se está mandando. Lo demás de React es el de verdad.
+const simulado = vi.hoisted(() => ({ revisado: null as unknown, enviando: false }));
+vi.mock("react", async (original) => {
+  const react = await original<typeof import("react")>();
+  return {
+    ...react,
+    useState: (inicial: unknown) => react.useState(inicial === null ? simulado.revisado : inicial),
+    useActionState: (...a: Parameters<typeof react.useActionState>) => {
+      const [estado, enviar] = react.useActionState(...a);
+      return [estado, enviar, simulado.enviando];
+    },
+  };
+});
 
 vi.mock("./acciones", () => ({ renovarAccion: vi.fn(), corregirRenovacionAccion: vi.fn() }));
 
@@ -40,10 +61,14 @@ type Caja = { inicio: string | null } | null;
 const leida = (value: Caja) =>
   Object.assign(Promise.resolve(value), { status: "fulfilled", value });
 
-const pintar = (ultima?: UltimaRenovacion, caja: Caja = { inicio: "2026-12-01" }) =>
+const pintar = (
+  ultima?: UltimaRenovacion,
+  caja: Caja = { inicio: "2026-12-01" },
+  prestamo: PrestamoParaRenovar = PRESTAMO,
+) =>
   renderToStaticMarkup(
     createElement(FormularioRenovar, {
-      prestamo: PRESTAMO,
+      prestamo,
       hoy: HOY,
       caja: leida(caja),
       ultima,
@@ -96,5 +121,36 @@ describe("R-06 (T-31): formulario de la renovación", () => {
     const html = pintar(ULTIMA, null);
     expect(html).toContain("Si la caja ya estaba abierta, pueden cambiar los cierres");
     expect(html).toContain("Revisar corrección");
+  });
+});
+
+describe("R-06: el préstamo cambia con la confirmación abierta", () => {
+  beforeEach(() => {
+    const { saldo, ciclo, limite } = PRESTAMO;
+    const r = validarRenovacion(
+      { ...formularioInicial(PRESTAMO, HOY), entregado: "70.000" },
+      { saldo, hoy: HOY, limite, trabajadorId: null },
+    );
+    if (!r.ok) throw new Error("la renovación de prueba no es válida");
+    simulado.revisado = { prestamo: r.valor.prestamo, base: { saldo, ciclo, limite } };
+    return () => Object.assign(simulado, { revisado: null, enviando: false });
+  });
+  const CON_UN_ABONO = { ...PRESTAMO, saldo: 230_000 };
+
+  it("sin cambios, confirma las cifras revisadas (330.000 + 70.000 → 440.000)", () => {
+    const html = pintar();
+    expect(html).not.toContain(AVISO_REVISAR_OTRA_VEZ);
+    expect(html).toContain("440.000");
+  });
+
+  it("si cambió el saldo, vuelve a los campos y lo avisa: no deja confirmar cifras viejas", () => {
+    const html = pintar(undefined, undefined, CON_UN_ABONO);
+    expect(html).toContain(AVISO_REVISAR_OTRA_VEZ);
+    expect(html).not.toContain("440.000");
+  });
+
+  it("si cambia cuando ya se está mandando, va el saldo que se revisó (la base lo compara)", () => {
+    simulado.enviando = true;
+    expect(pintar(undefined, undefined, CON_UN_ABONO)).toContain('name="saldo" value="330000"');
   });
 });

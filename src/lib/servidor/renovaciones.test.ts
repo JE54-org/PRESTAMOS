@@ -105,6 +105,32 @@ describe("R-06: aPrestamoParaRenovar", () => {
     expect(conAbono.limite).toEqual({ desde: "2026-12-11", motivo: "abono" });
   });
 
+  it("R-06 (T-31): en la tercera renovación, corregir se limita por el ciclo anterior, no por otros", () => {
+    const p = aPrestamoParaRenovar({
+      ...FILA,
+      ciclo: 3,
+      cuotas: FILA.cuotas.filter((c) => c.ciclo === 2).map((c) => ({ ...c, ciclo: 3 })),
+      abonos: [
+        { ciclo: 1, valor: "10000", fecha: "2026-12-09" },
+        { ciclo: 2, valor: "10000", fecha: "2026-12-05" },
+      ],
+      eventos: [
+        {
+          id: 20,
+          tipo: "renovacion",
+          datos: {
+            ciclo: 3,
+            desembolso: "2026-12-10",
+            entregado: 1,
+            saldo_anterior: 1,
+            anterior: { desembolso: "2026-12-01" },
+          },
+        },
+      ],
+    });
+    expect(p.deshacer?.limite).toEqual({ desde: "2026-12-05", motivo: "abono" });
+  });
+
   it("R-06: con abonos en el ciclo vigente ya no se ofrece deshacer", () => {
     const p = aPrestamoParaRenovar({
       ...FILA,
@@ -173,6 +199,35 @@ describe("R-06: leerPrestamoParaRenovar", () => {
     expect(requerirAdministrador).toHaveBeenCalled();
     expect(supabaseConSesion).not.toHaveBeenCalled();
     expect(r.prestamo).toBeNull();
+  });
+
+  it("T-32 · R-16: cuenta los pagos del trabajador por aprobar, solo del ciclo vigente", async () => {
+    const filtros: unknown[][] = [];
+    const consulta = {
+      select: () => consulta,
+      eq: (...a: unknown[]) => (filtros.push(a), consulta),
+      maybeSingle: () =>
+        Promise.resolve({
+          data: {
+            ...FILA,
+            cobros_trabajador: [
+              { ciclo: 2, estado: "pendiente" },
+              { ciclo: 2, estado: "aprobado" },
+              { ciclo: 1, estado: "pendiente" },
+            ],
+          },
+          error: null,
+        }),
+    };
+    supabaseConSesion.mockResolvedValue({ from: () => consulta });
+    const r = await leerPrestamoParaRenovar(ID);
+    expect(r.pagosPorAprobar).toBe(1);
+    expect(r.prestamo?.ciclo).toBe(2);
+    // Solo el pedido, y solo si sigue activo.
+    expect(filtros).toEqual([
+      ["id", ID],
+      ["estado", "activo"],
+    ]);
   });
 });
 

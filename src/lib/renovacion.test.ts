@@ -1,6 +1,8 @@
 // R-06 (T-04): validar y calcular una renovación con el motor. Lógica pura, sin base.
 import { describe, expect, it } from "vitest";
 import {
+  avisoFechaCaja,
+  cambioDesdeLaRevision,
   efectoEnCaja,
   errorFechaRenovacion,
   esIdPrestamo,
@@ -414,5 +416,52 @@ describe("R-06 (T-31): corregir la última renovación", () => {
       trabajadorId: TRABAJADOR,
     });
     expect(r.ok && r.valor.prestamo.calculo.capital).toBe(1_470_000);
+  });
+});
+
+describe("T-31 · R-06: aviso de lo que la fecha le hace a la caja", () => {
+  const hoy = "2026-12-24";
+  const aviso = (fecha: string, inicio: string | null, guardada?: string) =>
+    avisoFechaCaja({ caja: { inicio }, fecha, guardada, hoy });
+
+  it("con la fecha de hoy no avisa nada", () => {
+    expect(aviso(hoy, "2026-12-01")).toBeNull();
+    expect(avisoFechaCaja({ caja: null, fecha: hoy, hoy })).toBeNull();
+  });
+  it("con la caja abierta ese día, avisa de los cierres", () => {
+    expect(aviso("2026-12-20", "2026-12-01")).toMatch(/^Pueden cambiar los cierres/);
+  });
+  it("antes de la caja, o sin ingresos, el dinero no sale de ella", () => {
+    expect(aviso("2026-12-05", "2026-12-10")).toMatch(/^La caja empezó el .* no sale de ella\.$/);
+    expect(aviso("2026-12-05", null)).toMatch(/^La caja todavía no tiene ingresos/);
+  });
+  it("al mover la fecha a antes de la caja, avisa las dos cosas", () => {
+    expect(aviso("2026-12-05", "2026-12-10", "2026-12-12")).toMatch(
+      /no sale de ella\. Pueden cambiar los cierres/,
+    );
+  });
+  it("si no se pudo leer la caja, no afirma nada", () => {
+    expect(avisoFechaCaja({ caja: null, fecha: "2026-12-05", hoy })).toMatch(
+      /^Si la caja ya estaba abierta, pueden/,
+    );
+  });
+});
+
+describe("T-32 · R-06: el préstamo cambia con la confirmación abierta", () => {
+  const visto = {
+    saldo: 270_000,
+    ciclo: 1,
+    limite: { desde: "2026-12-08", motivo: "abono" as const },
+  };
+  it("sin cambios (aunque se vuelva a leer) se puede confirmar", () => {
+    expect(cambioDesdeLaRevision(visto, structuredClone(visto))).toBe(false);
+  });
+  it.each([
+    ["el saldo", { saldo: 180_000 }],
+    ["el ciclo", { ciclo: 2 }],
+    ["el día del último abono", { limite: { desde: "2026-12-09", motivo: "abono" as const } }],
+    ["el motivo del límite", { limite: { desde: "2026-12-08", motivo: "desembolso" as const } }],
+  ])("si cambia %s hay que revisar otra vez", (_que, cambio) => {
+    expect(cambioDesdeLaRevision(visto, { ...visto, ...cambio })).toBe(true);
   });
 });

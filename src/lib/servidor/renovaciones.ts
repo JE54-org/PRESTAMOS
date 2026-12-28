@@ -100,28 +100,41 @@ export function aPrestamoParaRenovar(f: FilaPrestamo): PrestamoParaRenovar {
   };
 }
 
-/** El préstamo activo con ese id y la fecha de hoy en Colombia; null si no existe o no está activo. */
-export async function leerPrestamoParaRenovar(
-  id: string,
-): Promise<{ hoy: string; prestamo: PrestamoParaRenovar | null }> {
+export interface LecturaParaRenovar {
+  hoy: string;
+  /** Null si no existe o no está activo. */
+  prestamo: PrestamoParaRenovar | null;
+  /** Pagos del ciclo vigente que registró el trabajador y siguen por aprobar: al renovar se pierden. */
+  pagosPorAprobar: number;
+}
+
+/** El préstamo activo con ese id y la fecha de hoy en Colombia. */
+export async function leerPrestamoParaRenovar(id: string): Promise<LecturaParaRenovar> {
   await requerirAdministrador();
   if (!esIdPrestamo(id)) {
     await connection();
-    return { hoy: fechaEnColombia(new Date()), prestamo: null };
+    return { hoy: fechaEnColombia(new Date()), prestamo: null, pagosPorAprobar: 0 };
   }
   const supabase = await supabaseConSesion();
   const { data, error } = await supabase
     .from("prestamos")
     .select(
-      "id, ciclo, estado, meses, frecuencia, tasa, tasa_dueno, interes, interes_dueno, interes_trabajador_arrastrado, desembolso, cliente:clientes(nombre, cedula, barrio), trabajador:trabajadores(id, nombre, activo), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha), eventos(id, tipo, datos)",
+      "id, ciclo, estado, meses, frecuencia, tasa, tasa_dueno, interes, interes_dueno, interes_trabajador_arrastrado, desembolso, cliente:clientes(nombre, cedula, barrio), trabajador:trabajadores(id, nombre, activo), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha), eventos(id, tipo, datos), cobros_trabajador(ciclo, estado)",
     )
     .eq("id", id)
     .eq("estado", "activo")
-    .maybeSingle<FilaPrestamo>();
+    .maybeSingle<FilaPrestamo & { cobros_trabajador: { ciclo: number; estado: string }[] }>();
   if (error) throw new Error(`No se pudo leer el préstamo para renovar: ${error.code}`);
   await connection();
   const hoy = fechaEnColombia(new Date());
-  return { hoy, prestamo: data ? aPrestamoParaRenovar(data) : null };
+  if (!data) return { hoy, prestamo: null, pagosPorAprobar: 0 };
+  return {
+    hoy,
+    prestamo: aPrestamoParaRenovar(data),
+    pagosPorAprobar: data.cobros_trabajador.filter(
+      (c) => c.estado === "pendiente" && Number(c.ciclo) === Number(data.ciclo),
+    ).length,
+  };
 }
 
 export type ResultadoEscritura = { ok: true; ciclo: number } | { ok: false; mensaje?: string };

@@ -35,7 +35,9 @@ export interface DatosTarjetaCobro {
 export function TarjetaCobro({ cobro: c }: { cobro: DatosTarjetaCobro }) {
   const [estadoAprobar, aprobar, aprobando] = useActionState(aprobarCobroAccion, INICIAL);
   const [estadoRechazar, rechazar, rechazando] = useActionState(rechazarCobroAccion, INICIAL);
-  const [mostrarRechazo, setMostrarRechazo] = useState(c.aviso !== null);
+  const [pidioRechazar, setPidioRechazar] = useState(false);
+  // El aviso puede aparecer después, cuando la pantalla se vuelve a leer.
+  const mostrarRechazo = pidioRechazar || c.aviso !== null;
   const p = `cobro-${c.id}`;
   const mensaje =
     estadoAprobar.estado === "error"
@@ -86,7 +88,7 @@ export function TarjetaCobro({ cobro: c }: { cobro: DatosTarjetaCobro }) {
             <button
               type="button"
               className="boton boton-secundario"
-              onClick={() => setMostrarRechazo(true)}
+              onClick={() => setPidioRechazar(true)}
             >
               Rechazar
             </button>
@@ -125,7 +127,7 @@ export function TarjetaCobro({ cobro: c }: { cobro: DatosTarjetaCobro }) {
               <button
                 type="button"
                 className="boton boton-secundario"
-                onClick={() => setMostrarRechazo(false)}
+                onClick={() => setPidioRechazar(false)}
               >
                 Cancelar
               </button>

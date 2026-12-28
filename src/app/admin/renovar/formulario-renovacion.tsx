@@ -5,7 +5,7 @@
 import { Suspense, use, useActionState, useEffect, useRef, useState } from "react";
 import campos from "@/components/campos.module.css";
 import type { CajaParaPrestar } from "@/lib/caja";
-import type { PrestamoNuevo } from "@/lib/nuevo-prestamo";
+import { montoAlSalir, type PrestamoNuevo } from "@/lib/nuevo-prestamo";
 import {
   avisoPlazo,
   fechaEnColombia,
@@ -15,12 +15,15 @@ import {
   opcionesPlazo,
 } from "@/lib/prestamo";
 import {
+  AVISO_REVISAR_OTRA_VEZ,
+  cambioDesdeLaRevision,
   CAMPOS_RENOVACION,
-  efectoEnCaja,
+  avisoFechaCaja,
   errorFechaRenovacion,
   formularioCorreccion,
   formularioInicial,
   validarRenovacion,
+  type BaseDeRenovacion,
   type CampoRenovacion,
   type ErroresRenovacion,
   type FormularioRenovacion,
@@ -30,8 +33,6 @@ import {
 import { fechaLarga, NOMBRE_FRECUENCIA, textoCuotas } from "@/lib/resumen";
 import { corregirRenovacionAccion, renovarAccion, type EstadoRenovacion } from "./acciones";
 import estilos from "./renovar.module.css";
-
-const MILES = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
 
 /** Una renovación recién guardada (nueva o corregida). */
 export type RenovacionGuardada = Extract<EstadoRenovacion, { ciclo: number }>;
@@ -66,37 +67,29 @@ function describir(campo: CampoRenovacion, ayuda: string | undefined, error: str
   return ayuda ? `${idCampo(campo)}-ayuda` : undefined;
 }
 
-/**
- * Aviso (sin bloquear) de lo que una fecha pasada le hace a la caja. Si la caja no se pudo leer
- * (`null`) no se sabe si ya estaba abierta ese día, y el texto lo dice así.
- */
+/** El aviso de la caja, cuando termina de leerse. */
 function AvisoCaja({
   caja,
-  fecha,
-  guardada,
-  hoy,
+  ...fechas
 }: {
   caja: Promise<Pick<CajaParaPrestar, "inicio"> | null>;
   fecha: string;
   guardada?: string;
   hoy: string;
 }) {
-  const leida = use(caja);
-  // Sin leer la caja se toma como abierta desde siempre ("") y se avisa con "si ya estaba abierta".
-  const inicio = leida ? leida.inicio : "";
-  const { cambiaDesde, fueraDeCaja } = efectoEnCaja({ fecha, guardada, hoy, inicio });
-  if (cambiaDesde === null && !fueraDeCaja) return null;
+  const aviso = avisoFechaCaja({ caja: use(caja), ...fechas });
+  if (aviso === null) return null;
   return (
     <p role="status" className={estilos.avisoCaja}>
-      {fueraDeCaja &&
-        (inicio === null
-          ? "La caja todavía no tiene ingresos: este dinero no sale de ella."
-          : `La caja empezó el ${fechaLarga(inicio)}, después de esta fecha: este dinero no sale de ella.`)}
-      {fueraDeCaja && cambiaDesde && " "}
-      {cambiaDesde &&
-        `${leida ? "Pueden" : "Si la caja ya estaba abierta, pueden"} cambiar los cierres de caja que ya viste desde el ${fechaLarga(cambiaDesde)}.`}
+      {aviso}
     </p>
   );
+}
+
+/** Lo que se confirma, con el préstamo como estaba al revisarlo. */
+interface Revisado {
+  prestamo: PrestamoNuevo;
+  base: BaseDeRenovacion;
 }
 
 export function FormularioRenovar({
@@ -126,7 +119,7 @@ export function FormularioRenovar({
   );
   // Se actualiza al revisar: la página pudo quedar abierta de un día a otro.
   const [hoy, setHoy] = useState(hoyPagina);
-  const [revisado, setRevisado] = useState<PrestamoNuevo | null>(null);
+  const [revisado, setRevisado] = useState<Revisado | null>(null);
   const revisando = revisado !== null;
   const [errores, setErrores] = useState<ErroresRenovacion>({});
   const [mensaje, setMensaje] = useState<string | undefined>();
@@ -153,6 +146,13 @@ export function FormularioRenovar({
     titulo.current?.focus();
   }, []);
 
+  // Si la página se volvió a leer y el préstamo ya no es el que se revisó, se vuelve a los campos.
+  const base: BaseDeRenovacion = { saldo, ciclo: prestamo.ciclo, limite };
+  if (revisado && !enviando && cambioDesdeLaRevision(revisado.base, base)) {
+    setRevisado(null);
+    setMensaje(AVISO_REVISAR_OTRA_VEZ);
+  }
+
   const vista = validarRenovacion(valores, { saldo, hoy, limite, trabajadorId });
   const calculo = vista.ok ? vista.valor.prestamo : null;
   // Con cuota mensual no hay medios meses (T-29): se avisa apenas se elige.
@@ -172,9 +172,9 @@ export function FormularioRenovar({
   }
 
   function formatearEntregado() {
-    const texto = MILES.format(entregado);
-    // Sin cambios no se toca: `cambiar` borraría los errores que se están mostrando.
-    if (entregado > 0 && texto !== valores.entregado) cambiar("entregado", texto);
+    const texto = montoAlSalir(valores.entregado);
+    // Solo cambia cómo se ve: los errores que se están mostrando se conservan.
+    if (texto) setValores((v) => ({ ...v, entregado: texto }));
   }
 
   function revisar() {
@@ -190,7 +190,7 @@ export function FormularioRenovar({
       return;
     }
     setErrores({});
-    setRevisado(r.valor.prestamo);
+    setRevisado({ prestamo: r.valor.prestamo, base });
   }
 
   // Con la fecha vacía mientras se escribe, los textos siguen hablando de hoy.
@@ -230,7 +230,7 @@ export function FormularioRenovar({
         </h2>
       )}
       <input type="hidden" name="prestamo" value={prestamo.id} />
-      <input type="hidden" name="saldo" value={saldo} />
+      <input type="hidden" name="saldo" value={revisado?.base.saldo ?? saldo} />
       {ultima && <input type="hidden" name="evento" value={ultima.eventoId} />}
       {CAMPOS_RENOVACION.map((campo) => (
         <input key={campo} type="hidden" name={campo} value={valores[campo]} />
@@ -431,11 +431,15 @@ export function FormularioRenovar({
               {esHoy ? "Hoy le entregas " : `El ${fechaLarga(valores.fecha)} le entregaste `}
               <b className="cifra">{formatearPesos(entregado)}</b> a {prestamo.cliente.nombre}. Con
               lo que {ultima ? "debía" : "debe"}, queda un préstamo de{" "}
-              <b className="cifra">{formatearPesos(revisado.calculo.capital)}</b> y paga{" "}
-              <b className="cifra">{formatearPesos(revisado.calculo.total)}</b> en{" "}
-              {textoCuotas(revisado.calculo.numeroCuotas, revisado.datos.frecuencia)}{" "}
-              <b className="cifra">{formatearPesos(revisado.calculo.valorCuota)}</b>, desde el{" "}
-              {fechaLarga(revisado.cuotas[0].vence)}.{textoArrastre && ` ${textoArrastre}`}
+              <b className="cifra">{formatearPesos(revisado.prestamo.calculo.capital)}</b> y paga{" "}
+              <b className="cifra">{formatearPesos(revisado.prestamo.calculo.total)}</b> en{" "}
+              {textoCuotas(
+                revisado.prestamo.calculo.numeroCuotas,
+                revisado.prestamo.datos.frecuencia,
+              )}{" "}
+              <b className="cifra">{formatearPesos(revisado.prestamo.calculo.valorCuota)}</b>, desde
+              el {fechaLarga(revisado.prestamo.cuotas[0].vence)}.
+              {textoArrastre && ` ${textoArrastre}`}
             </p>
             {avisoCaja}
             <div className={estilos.botones}>

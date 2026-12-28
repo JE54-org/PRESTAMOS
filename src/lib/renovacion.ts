@@ -81,6 +81,33 @@ export function efectoEnCaja({
   return { cambiaDesde: cambian[0] ?? null, fueraDeCaja: fecha < hoy && !enCaja(fecha) };
 }
 
+/**
+ * El aviso (sin bloquear) de lo que una fecha pasada le hace a la caja, o null si no hay nada que
+ * avisar. Si la caja no se pudo leer (`caja` null) no se sabe si ya estaba abierta, y el texto lo dice.
+ */
+export function avisoFechaCaja({
+  caja,
+  ...fechas
+}: {
+  caja: { inicio: string | null } | null;
+  fecha: string;
+  guardada?: string;
+  hoy: string;
+}): string | null {
+  // Sin leer la caja se toma como abierta desde siempre ("").
+  const inicio = caja ? caja.inicio : "";
+  const { cambiaDesde, fueraDeCaja } = efectoEnCaja({ ...fechas, inicio });
+  const partes = [
+    fueraDeCaja &&
+      (inicio === null
+        ? "La caja todavía no tiene ingresos: este dinero no sale de ella."
+        : `La caja empezó el ${fechaLarga(inicio)}, después de esta fecha: este dinero no sale de ella.`),
+    cambiaDesde &&
+      `${caja ? "Pueden" : "Si la caja ya estaba abierta, pueden"} cambiar los cierres de caja que ya viste desde el ${fechaLarga(cambiaDesde)}.`,
+  ].filter(Boolean);
+  return partes.length > 0 ? partes.join(" ") : null;
+}
+
 /** La renovación del ciclo vigente, con lo guardado y los límites del ciclo anterior para corregirla. */
 export interface UltimaRenovacion {
   /** Id de su evento: dice cuál versión se vio (cada corrección crea otro). */
@@ -290,6 +317,29 @@ function enteroVisto(formulario: FormData, campo: string): number {
   const v = texto(formulario, campo).trim();
   return /^\d{1,15}$/.test(v) ? Number(v) : 0;
 }
+
+/** Lo del préstamo con lo que se hizo la cuenta que se confirma. */
+export interface BaseDeRenovacion {
+  saldo: number;
+  ciclo: number;
+  limite: LimiteFecha;
+}
+
+/**
+ * ¿Cambió el préstamo desde que se revisó la renovación? La página se puede volver a leer sola con la
+ * confirmación abierta: lo que se confirma tiene que ser lo que se guarda.
+ */
+export function cambioDesdeLaRevision(visto: BaseDeRenovacion, ahora: BaseDeRenovacion): boolean {
+  return (
+    visto.saldo !== ahora.saldo ||
+    visto.ciclo !== ahora.ciclo ||
+    visto.limite.desde !== ahora.limite.desde ||
+    visto.limite.motivo !== ahora.limite.motivo
+  );
+}
+
+export const AVISO_REVISAR_OTRA_VEZ =
+  "El préstamo cambió mientras lo revisabas. Mira las cifras de ahora y revísalo otra vez.";
 
 /** El saldo que vio la pantalla (campo oculto); 0 si no es un entero de pesos. */
 export function leerSaldoVisto(formulario: FormData): number {
