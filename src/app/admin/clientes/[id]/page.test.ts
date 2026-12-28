@@ -6,11 +6,16 @@ import { createElement } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { leerFichaCliente, opcionesTrabajadores } = vi.hoisted(() => ({
+const { leerFichaCliente, leerParaEliminar, opcionesTrabajadores } = vi.hoisted(() => ({
   leerFichaCliente: vi.fn(),
+  leerParaEliminar: vi.fn(),
   opcionesTrabajadores: vi.fn(),
 }));
 vi.mock("@/lib/servidor/clientes", () => ({ leerFichaCliente }));
+vi.mock("@/lib/servidor/eliminar-prestamo", () => ({
+  leerParaEliminar,
+  eliminarPrestamo: vi.fn(),
+}));
 vi.mock("@/lib/servidor/trabajadores", () => ({ opcionesTrabajadores }));
 // La sección "Cambiar dueño" importa su acción, que importa la sesión.
 vi.mock("@/lib/servidor/sesion", () => ({ requerirAdministrador: vi.fn() }));
@@ -73,6 +78,8 @@ const enlace = (href: string) => `href="${href.replace(/&/g, "&amp;")}"`;
 
 beforeEach(() => {
   leerFichaCliente.mockReset();
+  leerParaEliminar.mockReset();
+  leerParaEliminar.mockResolvedValue({});
   opcionesTrabajadores.mockReset();
   opcionesTrabajadores.mockResolvedValue([
     { id: "t-1", nombre: "Beto" },
@@ -280,5 +287,65 @@ describe("T-25: cambiar el dueño desde la ficha", () => {
   it("R-01: 'Cliente no encontrado' no ofrece cambiar el dueño", async () => {
     leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: null });
     expect(await render(CLIENTE)).not.toContain("Cambiar dueño");
+  });
+});
+
+describe("T-33: eliminar un crédito desde la ficha", () => {
+  const datos = {
+    ciclo: 2,
+    abonado: 80_000,
+    evento: 41,
+    entregado: 150_000,
+    caja: { vuelve: 150_000, sale: 80_000 },
+    porAprobar: { cantidad: 1, valor: 15_000 },
+  };
+  const plano = (html: string) => html.replace(/\u00a0|&nbsp;/g, " ");
+
+  it("R-02: cada crédito, en cualquier estado, se puede eliminar", async () => {
+    const estados = ["activo", "pagado", "anulado"] as const;
+    const prestamos = estados.map((estado) =>
+      prestamoDeFicha(prestamo({ id: `p-${estado}`, estado }), HOY),
+    );
+    leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: ficha({ prestamos }) });
+    leerParaEliminar.mockResolvedValue(Object.fromEntries(prestamos.map((p) => [p.id, datos])));
+    const html = await render(CLIENTE);
+    expect(leerParaEliminar).toHaveBeenCalledWith(["p-activo", "p-pagado", "p-anulado"]);
+    expect(html.match(/<summary[^>]*>Eliminar crédito<\/summary>/g)).toHaveLength(3);
+  });
+
+  it("R-14: muestra lo entregado, lo abonado, la caja y los avisos, y manda lo visto", async () => {
+    const p = prestamoDeFicha(
+      prestamo({ id: "p-1", ciclo: 2, trabajador: { nombre: "Beto", activo: true } }),
+      HOY,
+    );
+    leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: ficha({ prestamos: [p] }) });
+    leerParaEliminar.mockResolvedValue({ "p-1": datos });
+    const html = plano(await render(CLIENTE));
+    expect(html).toMatch(/Entregado en total<\/dt><dd[^>]*>\$ 150\.000</);
+    expect(html).toMatch(/Abonado en total<\/dt><dd[^>]*>\$ 80\.000</);
+    expect(html).toContain("el efectivo sube $ 70.000.");
+    expect(html).toContain("Hay 1 pago del trabajador por aprobar ($ 15.000)");
+    expect(html).toContain("la caja mostraría dinero que no hay");
+    expect(html).toContain("Los cierres de fechas pasadas pueden cambiar.");
+    expect(html).toContain("Lo que ya le pagaste a Beto por este crédito queda como adelanto.");
+    expect(html).toContain('name="ciclo" value="2"');
+    expect(html).toContain('name="abonado" value="80000"');
+    expect(html).toContain('name="pendiente" value="15000"');
+    expect(html).toContain('name="evento" value="41"');
+    // La confirmación es un segundo paso: de entrada no va en el formulario.
+    expect(html).not.toContain('name="confirmar"');
+    expect(html).not.toContain("Sí, eliminar");
+  });
+
+  it("R-02: un crédito del dueño no habla de adelantos; sin cifras no hay formulario", async () => {
+    const p = prestamoDeFicha(prestamo({ id: "p-1" }), HOY);
+    leerFichaCliente.mockResolvedValue({ hoy: HOY, ficha: ficha({ prestamos: [p] }) });
+    leerParaEliminar.mockResolvedValue({ "p-1": datos });
+    expect(await render(CLIENTE)).not.toContain("adelanto");
+    leerParaEliminar.mockResolvedValue(null);
+    const html = await render(CLIENTE);
+    expect(html).toContain("No se pudieron leer las cifras de este crédito.");
+    expect(html).not.toContain('name="abonado"');
+    expect(html).toContain("Ana Prueba");
   });
 });

@@ -80,23 +80,26 @@ export async function leerTodas<T>(
 /**
  * Todos los ciclos de la vista `ciclos_caja`, por páginas y con orden fijo (para que las páginas no
  * se repitan ni se salten filas). PostgREST entrega bigint como número de JSON o como texto:
- * Number() lo deja explícito. Quien llama ya exigió un administrador.
+ * Number() lo deja explícito. Quien llama ya exigió un administrador. Con `prestamoIds`, solo los de
+ * esos préstamos.
  */
-export async function leerCiclos(supabase: SupabaseClient): Promise<CicloCierre[]> {
-  const filas = await leerTodas<FilaCiclo>(
-    (desde, hasta) =>
-      supabase
-        .from("ciclos_caja")
-        .select(
-          "prestamo_id, estado, ciclo, total, abonado, entregado, en_caja, abonado_en_caja, trabajador_id, interes_trabajador, desembolso",
-          { count: "exact" },
-        )
-        .order("prestamo_id")
-        .order("ciclo")
-        .range(desde, hasta)
-        .returns<FilaCiclo[]>(),
-    "los préstamos de la caja",
-  );
+export async function leerCiclos(
+  supabase: SupabaseClient,
+  prestamoIds?: readonly string[],
+): Promise<CicloCierre[]> {
+  const filas = await leerTodas<FilaCiclo>((desde, hasta) => {
+    const consulta = supabase
+      .from("ciclos_caja")
+      .select(
+        "prestamo_id, estado, ciclo, total, abonado, entregado, en_caja, abonado_en_caja, trabajador_id, interes_trabajador, desembolso",
+        { count: "exact" },
+      );
+    return (prestamoIds ? consulta.in("prestamo_id", prestamoIds) : consulta)
+      .order("prestamo_id")
+      .order("ciclo")
+      .range(desde, hasta)
+      .returns<FilaCiclo[]>();
+  }, "los préstamos de la caja");
   return filas.map((f) => ({
     prestamoId: f.prestamo_id,
     estado: f.estado,
