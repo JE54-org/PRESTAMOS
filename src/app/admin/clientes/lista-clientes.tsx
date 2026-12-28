@@ -29,7 +29,7 @@ import estilos from "./clientes.module.css";
 const NOMBRE_VISTA: Record<VistaClientes, string> = {
   todos: "Todos",
   mios: "Míos",
-  trabajadores: "De trabajadores",
+  trabajadores: "Trabajadores",
 };
 
 const VISTAS: readonly VistaClientes[] = ["todos", "mios", "trabajadores"];

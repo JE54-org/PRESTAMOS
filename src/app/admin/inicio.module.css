@@ -1,26 +1,36 @@
-/* Panel principal (R-09): cabecera con la fecha, franjas de cifras tipo renglón (tu dinero y
-   quién te debe), cobros, préstamos que terminan y trabajadores. Primero el celular (360 px). */
+/* Panel principal (R-09, T-30), en este orden: tu dinero, módulos (celular), quién te debe, para
+   cobrar, préstamos que terminan y la meta. Primero el celular (360 px). */
+
+.pantalla {
+  display: grid;
+  gap: clamp(18px, 2.2vw, 26px);
+  align-content: start;
+}
+
+.pantalla h2 {
+  font-size: 20px;
+}
 
 .cabeza {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
-  margin-bottom: clamp(20px, 3vw, 28px);
+  gap: 14px 24px;
 }
 
-.cabeza :global(.encabezado-pagina) {
-  margin-bottom: 0;
+.cabeza h1 {
+  font-size: clamp(27px, 3.4vw, 36px);
 }
 
 .fecha {
   min-height: 1.55em;
+  margin-top: 4px;
+  color: var(--tinta-suave);
 }
 
 .atajos {
   display: flex;
-  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -29,95 +39,154 @@
     width: 100%;
   }
 
-  /* Uno al lado del otro si caben en una línea; si no, cada uno ocupa toda la fila. */
   .atajos > * {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    padding: 0 8px;
     white-space: nowrap;
   }
 }
 
-/* Franja de cifras: un solo bloque dividido, no tarjetas sueltas. */
-.franja {
+/* Tu dinero: el resultado principal del panel va en el billete. Celular: la caja en grande, lo
+   prestado y lo que te deben lado a lado y el total debajo; desde 1000 px, las cuatro en fila. */
+.dinero > div {
+  gap: 18px;
+}
+
+.dinero dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.dinero dl > div:first-child,
+.dinero dl > div:last-child {
+  grid-column: 1 / -1;
+}
+
+.dinero dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+
+.dinero dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--tinta-suave);
+}
+
+.dinero dd:global(.cifra) {
+  font-size: clamp(19px, 5.4vw, 24px);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--tinta);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dinero dd b {
+  color: var(--tinta);
+}
+
+.dinero dl > div:first-child dd:global(.cifra) {
+  font-size: clamp(34px, 10vw, 42px);
+  line-height: 1.15;
+}
+
+.dinero :global(.boton) {
+  justify-self: start;
+}
+
+@media (min-width: 1000px) {
+  .dinero dl {
+    grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 24px;
+  }
+
+  .dinero dl > div:first-child,
+  .dinero dl > div:last-child {
+    grid-column: auto;
+  }
+}
+
+/* Los módulos que no caben en la barra de abajo, dos por fila. Desde 900 px los reemplaza el menú lateral. */
+.modulos {
+  display: grid;
+  gap: 12px;
+}
+
+.modulos ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.modulos a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  box-shadow: var(--sombra-1);
+  color: var(--tinta);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.modulos svg {
+  color: var(--principal);
+}
+
+.modulos a:hover,
+.modulos a:active {
+  border-color: var(--principal);
+  background: var(--superficie-2);
+}
+
+@media (min-width: 900px) {
+  .modulos {
+    display: none;
+  }
+}
+
+/* Quién te debe: tres conteos en un solo bloque dividido; caben en una fila desde 360 px. */
+.deudores {
+  display: grid;
+  gap: 12px;
+}
+
+.conteos {
   overflow: hidden; /* el fondo de una cifra enlazada respeta las esquinas redondas */
-  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
   border: 1px solid var(--borde);
   border-radius: var(--radio);
   background: var(--fondo);
   box-shadow: var(--sombra-1);
 }
 
-.tituloFranja {
-  margin: 0;
-  padding: 14px clamp(14px, 2vw, 20px) 0;
-  font-size: 18px;
-}
-
-/* Bajo 420 px, una columna: los montos grandes ($ 10.000.000) no caben en media tarjeta. De 420 a
-   759 px, la primera cifra ocupa la fila y las otras dos van lado a lado; desde 760 px, tres. */
-.cifras {
-  margin: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.cifras > div {
+.conteos > div {
   display: grid;
   align-content: start;
   gap: 6px;
-  min-width: 0;
   padding: clamp(14px, 2vw, 20px);
-  border-top: 1px solid var(--renglon);
-}
-
-.cifras > div:first-child {
-  grid-column: 1 / -1;
-  border-top: 0;
-}
-
-@media (min-width: 420px) {
-  .cifras {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .cifras > div:nth-child(3) {
-    border-left: 1px solid var(--renglon);
-  }
-}
-
-/* Los conteos son números cortos: caben los tres en una fila desde 360 px. */
-.conteos {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.conteos > div:first-child {
-  grid-column: auto;
-}
-
-.conteos > div {
-  border-top: 0;
 }
 
 .conteos > div + div {
   border-left: 1px solid var(--renglon);
 }
 
-@media (min-width: 760px) {
-  .cifras {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .cifras > div,
-  .cifras > div:first-child {
-    grid-column: auto;
-    border-top: 0;
-  }
-
-  .cifras > div + div {
-    border-left: 1px solid var(--renglon);
-  }
-}
-
-.cifras dt {
+.conteos dt {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -125,7 +194,7 @@
   font-size: 15px;
 }
 
-.cifras dt::before {
+.conteos dt::before {
   content: "";
   flex: none;
   width: 8px;
@@ -146,57 +215,49 @@
   }
 
   /* Los tres conteos van apretados: sin flecha (la celda entera sigue siendo el enlace). */
-  .cifras.conteos > div:has(.enlace) dt::after {
-    content: none;
+  .conteos > div:has(.enlace) dt::after {
+    display: none;
   }
 }
 
-.cifras [data-tono="mora"] dt::before {
+.conteos [data-tono="mora"] dt::before {
   background: var(--coral);
 }
 
-.cifras dd {
+.conteos dd {
   margin: 0;
   display: grid;
   gap: 2px;
 }
 
-.cifras dd :global(.cifra) {
+.conteos dd :global(.cifra) {
   font-size: clamp(24px, 3vw, 30px);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.cifras > div:first-child dd :global(.cifra) {
-  font-size: clamp(30px, 4vw, 34px);
-}
-
-.conteos > div:first-child dd :global(.cifra) {
-  font-size: clamp(24px, 3vw, 30px);
-}
-
-.cifras [data-tono="mora"] dd :global(.cifra) {
+.conteos [data-tono="mora"] dd :global(.cifra) {
   color: var(--error-tinta);
 }
 
 /* Cifras que llevan a su lista (T-20): el enlace cubre toda la celda (mínimo 44 px de alto), con
    una flecha en el nombre y un fondo al pasar o enfocar. */
-.cifras > div:has(.enlace) {
+.conteos > div:has(.enlace) {
   position: relative;
   transition: background-color 0.15s;
 }
 
-.cifras > div:has(.enlace):hover,
-.cifras > div:has(.enlace:focus-visible) {
+.conteos > div:has(.enlace):hover,
+.conteos > div:has(.enlace:focus-visible) {
   background: var(--superficie-2);
 }
 
-.cifras > div:has(.enlace:focus-visible) {
+.conteos > div:has(.enlace:focus-visible) {
   outline: 2px solid var(--principal);
   outline-offset: -2px;
 }
 
-.cifras > div:has(.enlace) dt::after {
+.conteos > div:has(.enlace) dt::after {
   content: "›";
   margin-left: auto;
   color: var(--tinta-suave);
@@ -216,39 +277,12 @@
   inset: 0;
 }
 
-.cifras small {
+.conteos small {
   font-size: 13px;
   color: var(--tinta-suave);
 }
 
-.pie {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
-  margin: 0;
-  padding: 8px clamp(14px, 2vw, 20px);
-  font-size: 14px;
-  color: var(--tinta-suave);
-  background: var(--superficie);
-  border-top: 1px solid var(--renglon);
-  border-radius: 0 0 var(--radio) var(--radio);
-}
-
-.pie b {
-  color: var(--tinta);
-}
-
-.pie a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 600;
-  color: var(--principal);
-}
-
-/* Préstamos que terminan y trabajadores: uno debajo del otro; lado a lado desde 900 px. */
+/* Préstamos que terminan y la meta: uno debajo del otro; lado a lado desde 900 px. */
 .rejilla {
   display: grid;
   gap: 20px;
@@ -261,79 +295,20 @@
   }
 }
 
-.trabajadores {
-  display: grid;
-  gap: 12px;
-}
-
-.trabajadores h2,
-.trabajadores p {
-  margin: 0;
-}
-
-.trabajadores ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.trabajadores li {
-  display: grid;
-  gap: 8px;
-  padding: 12px 0;
-  border-top: 1px solid var(--borde);
-}
-
-.trabajadores li > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
-}
-
-.trabajadores li span {
-  font-size: 14px;
-  color: var(--tinta-suave);
-}
-
-.trabajadores dl {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
-.trabajadores dt {
-  font-size: 13px;
-  color: var(--tinta-suave);
-}
-
-.trabajadores dd {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.vacio {
-  color: var(--tinta-suave);
-}
-
 .cargando {
-  margin-bottom: 20px;
   border-radius: var(--radio);
-  background: var(--superficie);
+  background: var(--superficie-2);
 }
 
-/* Meta vigente (R-17): debajo de "Tu dinero"; el botón no ocupa todo el ancho en PC. */
+/* Sin meta vigente, los que terminan ocupan todo el ancho. */
+.rejilla > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* Meta vigente (R-17): al final del panel; el botón no ocupa todo el ancho en PC. */
 .meta {
   display: grid;
   gap: 14px;
-  margin-bottom: 20px;
-}
-
-.meta > p {
-  margin: 0;
 }
 
 @media (min-width: 600px) {

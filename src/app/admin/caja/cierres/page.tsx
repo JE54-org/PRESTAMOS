@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Billete } from "@/components/billete";
+import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { ErrorCaja } from "@/lib/caja";
 import {
   cierreDe,
@@ -246,16 +247,10 @@ function Detalle({
 export default function PaginaCierres({ searchParams }: PageProps<"/admin/caja/cierres">) {
   return (
     <main className="contenido">
-      <header className="encabezado-pagina">
-        <h1>Cierres de caja</h1>
-        <p>
-          Lo que entró y salió de tu caja en cada semana, quincena o mes: tus préstamos y los de
-          cada trabajador, y lo que les debes.
-        </p>
-        <Link href="/admin/caja" className={`boton boton-secundario ${caja.enlaceCierres}`}>
-          Volver a la caja
-        </Link>
-      </header>
+      <EncabezadoModulo titulo="Cierres de caja" pasos={[{ href: "/admin/caja", nombre: "Caja" }]}>
+        Lo que entró y salió de tu caja en cada semana, quincena o mes, y lo que les debes a tus
+        trabajadores.
+      </EncabezadoModulo>
       <Suspense fallback={<p className="panel">Calculando el cierre…</p>}>
         <VistaCierre parametros={searchParams} />
       </Suspense>

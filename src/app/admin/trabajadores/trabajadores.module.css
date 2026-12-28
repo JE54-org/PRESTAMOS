@@ -63,21 +63,17 @@
   padding: 0 14px;
 }
 
-/* Cifras: dos columnas desde 420 px. */
+/* Cifras: dos columnas. */
 .cifras {
   display: grid;
-  gap: 12px 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
   margin: 0;
-}
-
-@media (min-width: 420px) {
-  .cifras {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .cifras > div {
   display: grid;
+  align-content: start;
   gap: 2px;
   min-width: 0;
 }
@@ -132,11 +128,16 @@
   background: var(--superficie-2);
 }
 
-/* Solicitudes por aprobar (R-16): arriba de todo, a todo el ancho. */
+/* Solicitudes por aprobar (R-16), en su propio módulo (/admin/solicitudes, T-30). */
+.sinSolicitudes {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+
 .porAprobar {
   display: grid;
   gap: 14px;
-  margin-bottom: 24px;
 }
 
 .porAprobar h2 {

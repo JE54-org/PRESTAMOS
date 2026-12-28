@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { Referencia } from "./referencia";
 import Simulador from "./simulador";
 
@@ -9,10 +10,9 @@ export const metadata: Metadata = {
 export default function PaginaSimulador() {
   return (
     <main className="contenido">
-      <header className="encabezado-pagina">
-        <h1>Simulador de préstamo</h1>
-        <p>Calcula el total, las cuotas y el calendario antes de prestar.</p>
-      </header>
+      <EncabezadoModulo titulo="Simulador de préstamo">
+        Calcula el total, las cuotas y el calendario antes de prestar.
+      </EncabezadoModulo>
       <Simulador />
       <Referencia />
     </main>

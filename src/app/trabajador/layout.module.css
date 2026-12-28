@@ -1,0 +1,50 @@
+.barra {
+  background: var(--verde);
+  color: #ffffff;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.interior {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: var(--ancho);
+  min-height: 60px;
+  margin: 0 auto;
+  padding: 0 var(--margen);
+}
+
+.inicio {
+  color: inherit;
+  text-decoration: none;
+}
+
+.salir {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: var(--radio-chico);
+  color: var(--lima);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.salir:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+@media (min-width: 900px) {
+  .interior {
+    min-height: 72px;
+  }
+
+  .interior > nav {
+    margin-left: auto;
+  }
+}

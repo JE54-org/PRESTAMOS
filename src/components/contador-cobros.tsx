@@ -1,7 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { cobrosPendientesHoy } from "@/lib/cobros";
 import { leerResumenPanel } from "@/lib/servidor/panel";
-import estilos from "./navegacion.module.css";
+import estilos from "./navegacion-admin.module.css";
 
 /** Cuántos préstamos hay que cobrar hoy (atrasados + hoy), junto a "Panel" en el menú (T-11). */
 export async function ContadorCobros() {

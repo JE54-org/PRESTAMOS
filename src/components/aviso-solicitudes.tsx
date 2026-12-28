@@ -7,7 +7,7 @@ import estilos from "./aviso-solicitudes.module.css";
 
 /**
  * Barra que recuerda, en todas las pantallas del administrador, que hay solicitudes de crédito y
- * pagos de los trabajadores por responder (R-16, T-14b). Lleva a Trabajadores, donde se aprueban.
+ * pagos de los trabajadores por responder (R-16, T-14b). Lleva a Solicitudes, donde se aprueban.
  * Sin pendientes (o si no se pudo contar) no se muestra: el aviso no debe tumbar la pantalla.
  */
 export async function AvisoSolicitudes() {
@@ -26,7 +26,7 @@ export async function AvisoSolicitudes() {
   if (texto === null) return null;
   return (
     <div className={estilos.barra} role="status">
-      <Link href="/admin/trabajadores#por-aprobar" className={estilos.enlace}>
+      <Link href="/admin/solicitudes" className={estilos.enlace}>
         <span className={estilos.punto} aria-hidden="true" />
         <span>{texto}</span>
         <b>Revisar</b>

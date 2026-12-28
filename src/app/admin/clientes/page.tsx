@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
+import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { estadoDeClientes, leerFiltroEstado, type EstadoCliente } from "@/lib/estado-clientes";
 import { listarClientes } from "@/lib/servidor/clientes";
 import { leerPrestamosActivos } from "@/lib/servidor/panel";
 import { ListaClientes } from "./lista-clientes";
-import estilos from "./clientes.module.css";
 
 export const metadata = { title: "Clientes" };
 
@@ -38,15 +38,16 @@ async function Clientes({
 export default function PaginaClientes({ searchParams }: PageProps<"/admin/clientes">) {
   return (
     <main className="contenido">
-      <header className={estilos.cabeza}>
-        <div className="encabezado-pagina">
-          <h1>Clientes</h1>
-          <p>Las personas de tu cartera. Busca por nombre, barrio o cédula.</p>
-        </div>
-        <Link href="/admin/clientes/nuevo" className={`boton ${estilos.nuevo}`}>
-          Nuevo cliente
-        </Link>
-      </header>
+      <EncabezadoModulo
+        titulo="Clientes"
+        acciones={
+          <Link href="/admin/clientes/nuevo" className="boton">
+            Nuevo cliente
+          </Link>
+        }
+      >
+        Las personas de tu cartera. Busca por nombre, barrio o cédula.
+      </EncabezadoModulo>
       <Suspense fallback={<p className="panel">Cargando clientes…</p>}>
         <Clientes parametros={searchParams} />
       </Suspense>

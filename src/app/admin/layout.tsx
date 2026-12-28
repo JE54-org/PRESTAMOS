@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { salir } from "@/app/acciones-ingreso";
 import { AvisoSolicitudes } from "@/components/aviso-solicitudes";
 import { ContadorCobros } from "@/components/contador-cobros";
+import { ContadorSolicitudes } from "@/components/contador-solicitudes";
 import { Marca } from "@/components/marca";
 import Navegacion, { EnlacesNavegacion } from "@/components/navegacion";
 import { requerirAdministrador } from "@/lib/servidor/sesion";
@@ -23,20 +24,27 @@ export default function LayoutAdmin({ children }: LayoutProps<"/admin">) {
       <Suspense fallback={null}>
         <SoloAdministrador />
       </Suspense>
-      <header className={estilos.barra}>
-        <div className={estilos.interior}>
-          <Link href="/admin" className={estilos.inicio} aria-label="Préstamos JE, panel">
+      <div className={estilos.armazon}>
+        <header className={estilos.barra}>
+          <Link href="/admin" className={estilos.inicio} aria-label="Préstamos JE, volver al panel">
             <Marca />
           </Link>
           {/* La ficha del cliente (/admin/clientes/[id]) no conoce su dirección al prerenderizar:
-              mientras tanto se ve la barra sin sección activa ni contador. */}
+              mientras tanto se ve el menú sin sección activa ni contador. */}
           <Suspense fallback={<EnlacesNavegacion ruta={null} />}>
             <Navegacion
-              contador={
-                <Suspense fallback={null}>
-                  <ContadorCobros />
-                </Suspense>
-              }
+              contadores={{
+                panel: (
+                  <Suspense fallback={null}>
+                    <ContadorCobros />
+                  </Suspense>
+                ),
+                solicitudes: (
+                  <Suspense fallback={null}>
+                    <ContadorSolicitudes />
+                  </Suspense>
+                ),
+              }}
             />
           </Suspense>
           <form action={salir}>
@@ -44,12 +52,14 @@ export default function LayoutAdmin({ children }: LayoutProps<"/admin">) {
               Salir
             </button>
           </form>
+        </header>
+        <div className={estilos.cuerpo}>
+          <Suspense fallback={null}>
+            <AvisoSolicitudes />
+          </Suspense>
+          {children}
         </div>
-      </header>
-      <Suspense fallback={null}>
-        <AvisoSolicitudes />
-      </Suspense>
-      {children}
+      </div>
     </>
   );
 }

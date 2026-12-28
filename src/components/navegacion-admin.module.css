@@ -1,0 +1,143 @@
+/* Menú del administrador (T-30). Celular: barra fija abajo con cinco secciones y Abonar en el
+   centro. Desde 900 px: riel lateral angosto (ícono sobre nombre). Desde 1180 px: menú lateral. */
+.nav {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: calc(var(--alto-nav) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--fondo);
+  border-top: 1px solid var(--borde);
+  box-shadow: 0 -4px 16px rgb(0 52 45 / 0.06);
+}
+
+.enlace {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--tinta-suave);
+  text-decoration: none;
+}
+
+@media (min-width: 420px) {
+  .enlace {
+    font-size: 13px;
+  }
+}
+
+.icono {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 28px;
+  border-radius: 999px;
+}
+
+.enlace[aria-current="page"] {
+  color: var(--principal);
+}
+
+.enlace[aria-current="page"] .icono {
+  background: color-mix(in oklab, var(--principal) 14%, transparent);
+}
+
+/* Número junto a una sección (cobros de hoy, solicitudes por aprobar): sobre el ícono; al final de la
+   fila desde 1180 px. */
+.contador {
+  position: absolute;
+  top: 5px;
+  left: calc(50% + 8px);
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--coral);
+  color: #2b0b05;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (max-width: 899px) {
+  .enlace[data-solo-pc] {
+    display: none;
+  }
+
+  /* Lo que más se hace en la calle: siempre en verde lleno, al alcance del pulgar. */
+  .enlace[data-seccion="abonar"] {
+    color: var(--principal);
+  }
+
+  .enlace[data-seccion="abonar"] .icono {
+    background: var(--principal);
+    color: var(--principal-tinta);
+  }
+}
+
+@media (min-width: 900px) {
+  .nav {
+    position: static;
+    height: auto;
+    padding: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .enlace {
+    min-height: 60px;
+    border-radius: var(--radio-chico);
+    font-size: 12px;
+    color: var(--lima);
+  }
+
+  .enlace:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+
+  .enlace:focus-visible {
+    outline-color: var(--lima-fuerte);
+  }
+
+  .enlace[aria-current="page"] {
+    color: var(--verde);
+    background: var(--lima);
+  }
+
+  .enlace[aria-current="page"] .icono {
+    background: none;
+  }
+}
+
+@media (min-width: 1180px) {
+  .enlace {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 14px;
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+
+  .icono {
+    flex: none;
+    width: 24px;
+  }
+
+  .contador {
+    position: static;
+    margin-left: auto;
+  }
+}

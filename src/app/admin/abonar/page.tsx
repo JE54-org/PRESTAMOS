@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { listarPrestamosParaAbonar } from "@/lib/servidor/abonos";
 import { Abonar } from "./abonar";
 
@@ -12,10 +13,9 @@ async function Contenido() {
 export default function PaginaAbonar() {
   return (
     <main className="contenido">
-      <div className="encabezado-pagina">
-        <h1>Abonar</h1>
-        <p>Busca al cliente, escribe cuánto pagó y confirma.</p>
-      </div>
+      <EncabezadoModulo titulo="Abonar">
+        Busca al cliente, escribe cuánto pagó y confirma.
+      </EncabezadoModulo>
       <Suspense fallback={<p className="panel">Cargando préstamos…</p>}>
         <Contenido />
       </Suspense>

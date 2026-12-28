@@ -2,6 +2,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { Billete } from "@/components/billete";
+import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { ErrorCaja, formatearRentabilidad, type ResumenCaja } from "@/lib/caja";
 import { formatearPesos } from "@/lib/prestamo";
 import { fechaLarga } from "@/lib/resumen";
@@ -366,16 +367,16 @@ async function Liquidacion() {
 export default function PaginaCaja() {
   return (
     <main className="contenido">
-      <header className="encabezado-pagina">
-        <h1>Caja</h1>
-        <p>Lo que tienes para prestar, lo que está en la calle y lo que te deja la cartera.</p>
-        <Link
-          href="/admin/caja/cierres"
-          className={`boton boton-secundario ${estilos.enlaceCierres}`}
-        >
-          Ver cierres por semana, quincena o mes
-        </Link>
-      </header>
+      <EncabezadoModulo
+        titulo="Caja"
+        acciones={
+          <Link href="/admin/caja/cierres" className="boton boton-secundario">
+            Ver cierres
+          </Link>
+        }
+      >
+        Lo que tienes para prestar, lo que está en la calle y lo que te deja la cartera.
+      </EncabezadoModulo>
       <div className={estilos.rejilla}>
         <div className={estilos.columna}>
           <Suspense fallback={<p className="panel">Calculando la caja…</p>}>

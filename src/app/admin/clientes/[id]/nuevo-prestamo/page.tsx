@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { textoTrabajadorInactivo } from "@/lib/ficha-cliente";
 import { cajaParaPrestar } from "@/lib/servidor/caja";
 import { leerClienteParaPrestamo } from "@/lib/servidor/clientes";
@@ -56,13 +57,13 @@ export default function PaginaNuevoPrestamo({
 }: PageProps<"/admin/clientes/[id]/nuevo-prestamo">) {
   return (
     <main className="contenido">
-      <header className="encabezado-pagina">
-        <h1>Nuevo préstamo</h1>
-        <p>
-          Un préstamo más para un cliente que ya tienes. Si ya se lo habías entregado, pon la fecha
-          en que lo hiciste.
-        </p>
-      </header>
+      <EncabezadoModulo
+        titulo="Nuevo préstamo"
+        pasos={[{ href: "/admin/clientes", nombre: "Clientes" }]}
+      >
+        Un préstamo más para un cliente que ya tienes. Si ya se lo habías entregado, pon la fecha en
+        que lo hiciste.
+      </EncabezadoModulo>
       <Suspense fallback={<p className="panel">Cargando el cliente…</p>}>
         <Contenido parametros={params} />
       </Suspense>

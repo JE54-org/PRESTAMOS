@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { leerDatosCliente } from "@/lib/servidor/clientes";
 import estilos from "../ficha.module.css";
 import { FormularioEditar } from "./formulario-editar";
@@ -29,10 +30,12 @@ async function Contenido({
 export default function PaginaEditarCliente({ params }: PageProps<"/admin/clientes/[id]/editar">) {
   return (
     <main className="contenido">
-      <header className="encabezado-pagina">
-        <h1>Editar datos del cliente</h1>
-        <p>Corrige lo que quedó mal escrito. Sus préstamos y su dueño no cambian.</p>
-      </header>
+      <EncabezadoModulo
+        titulo="Editar datos del cliente"
+        pasos={[{ href: "/admin/clientes", nombre: "Clientes" }]}
+      >
+        Corrige lo que quedó mal escrito. Sus préstamos y su dueño no cambian.
+      </EncabezadoModulo>
       <Suspense fallback={<p className="panel">Cargando el cliente…</p>}>
         <Contenido parametros={params} />
       </Suspense>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { BotonWhatsApp } from "@/components/boton-whatsapp";
+import { Volver } from "@/components/encabezado-modulo";
 import { enlaceTelefono, formatearTelefono } from "@/lib/cliente";
 import {
   saldoDelCliente,
@@ -122,79 +123,68 @@ async function Ficha({ parametros }: { parametros: PageProps<"/admin/clientes/[i
 
   return (
     <div className={estilos.ficha}>
-      <div className={estilos.columna}>
-        <section className={`panel ${estilos.datos}`} aria-labelledby="ficha-nombre">
-          <h1 id="ficha-nombre">{ficha.nombre}</h1>
-          <span className={estilos.dueno}>
-            {trabajador
-              ? `De ${trabajador.nombre}${trabajador.activo ? "" : " (inactivo)"}`
-              : "Cliente tuyo"}
-          </span>
-          <dl className={estilos.listaDatos}>
-            <div>
-              <dt>Cédula</dt>
-              <dd className="cifra">{formatearCedula(ficha.cedula)}</dd>
-            </div>
-            <div>
-              <dt>Teléfono</dt>
-              <dd className="cifra">{formatearTelefono(ficha.telefono)}</dd>
-            </div>
-            <div>
-              <dt>Dirección</dt>
-              <dd>{ficha.direccion}</dd>
-            </div>
-            <div>
-              <dt>Barrio</dt>
-              <dd>{ficha.barrio}</dd>
-            </div>
-            <div>
-              <dt>Debe en total</dt>
-              <dd className={`cifra ${estilos.debe}`}>{formatearPesos(debe)}</dd>
-            </div>
-          </dl>
-          <div className={estilos.botones}>
-            <a
-              href={enlaceTelefono(ficha.telefono)}
-              className="boton boton-secundario"
-              aria-label={`Llamar a ${ficha.nombre}, ${formatearTelefono(ficha.telefono)}`}
-            >
-              Llamar
-            </a>
-            <BotonWhatsApp
-              telefono={ficha.telefono}
-              nombre={ficha.nombre}
-              className="boton boton-secundario"
-              conTexto
-            />
-            <Link
-              href={`/admin/clientes/${ficha.id}/editar`}
-              className="boton boton-secundario"
-              aria-label={`Editar los datos de ${ficha.nombre}`}
-            >
-              Editar datos
-            </Link>
-            {!bloqueado && (
-              <Link href={`/admin/clientes/${ficha.id}/nuevo-prestamo`} className="boton">
-                Nuevo préstamo
-              </Link>
-            )}
+      <section className={`panel ${estilos.datos}`} aria-labelledby="ficha-nombre">
+        <h1 id="ficha-nombre">{ficha.nombre}</h1>
+        <span className={estilos.dueno}>
+          {trabajador
+            ? `De ${trabajador.nombre}${trabajador.activo ? "" : " (inactivo)"}`
+            : "Cliente tuyo"}
+        </span>
+        <dl className={estilos.listaDatos}>
+          <div>
+            <dt>Cédula</dt>
+            <dd className="cifra">{formatearCedula(ficha.cedula)}</dd>
           </div>
-          {bloqueado && (
-            <p className={estilos.nota}>
-              {textoTrabajadorInactivo(trabajador.nombre)}{" "}
-              <a href="#cambiar-dueno">Cambiar dueño</a>
-            </p>
+          <div>
+            <dt>Teléfono</dt>
+            <dd className="cifra">{formatearTelefono(ficha.telefono)}</dd>
+          </div>
+          <div>
+            <dt>Dirección</dt>
+            <dd>{ficha.direccion}</dd>
+          </div>
+          <div>
+            <dt>Barrio</dt>
+            <dd>{ficha.barrio}</dd>
+          </div>
+          <div>
+            <dt>Debe en total</dt>
+            <dd className={`cifra ${estilos.debe}`}>{formatearPesos(debe)}</dd>
+          </div>
+        </dl>
+        <div className={estilos.botones}>
+          <a
+            href={enlaceTelefono(ficha.telefono)}
+            className="boton boton-secundario"
+            aria-label={`Llamar a ${ficha.nombre}, ${formatearTelefono(ficha.telefono)}`}
+          >
+            Llamar
+          </a>
+          <BotonWhatsApp
+            telefono={ficha.telefono}
+            nombre={ficha.nombre}
+            className="boton boton-secundario"
+            conTexto
+          />
+          <Link
+            href={`/admin/clientes/${ficha.id}/editar`}
+            className="boton boton-secundario"
+            aria-label={`Editar los datos de ${ficha.nombre}`}
+          >
+            Editar datos
+          </Link>
+          {!bloqueado && (
+            <Link href={`/admin/clientes/${ficha.id}/nuevo-prestamo`} className="boton">
+              Nuevo préstamo
+            </Link>
           )}
-        </section>
-        {/* La llave cambia con el dueño: tras guardar, el formulario vuelve a empezar. */}
-        <CambiarDueno
-          key={trabajador?.id ?? "dueno"}
-          clienteId={ficha.id}
-          cliente={ficha.nombre}
-          dueno={trabajador}
-          trabajadores={trabajadores}
-        />
-      </div>
+        </div>
+        {bloqueado && (
+          <p className={estilos.nota}>
+            {textoTrabajadorInactivo(trabajador.nombre)} <a href="#cambiar-dueno">Cambiar dueño</a>
+          </p>
+        )}
+      </section>
 
       <section className={estilos.prestamos} aria-labelledby="ficha-prestamos">
         <h2 id="ficha-prestamos">
@@ -215,6 +205,14 @@ async function Ficha({ parametros }: { parametros: PageProps<"/admin/clientes/[i
           </ul>
         )}
       </section>
+      {/* La llave cambia con el dueño: tras guardar, el formulario vuelve a empezar. */}
+      <CambiarDueno
+        key={trabajador?.id ?? "dueno"}
+        clienteId={ficha.id}
+        cliente={ficha.nombre}
+        dueno={trabajador}
+        trabajadores={trabajadores}
+      />
     </div>
   );
 }
@@ -222,9 +220,7 @@ async function Ficha({ parametros }: { parametros: PageProps<"/admin/clientes/[i
 export default function PaginaFicha({ params }: PageProps<"/admin/clientes/[id]">) {
   return (
     <main className="contenido">
-      <Link href="/admin/clientes" className={`boton boton-secundario ${estilos.volver}`}>
-        ← Clientes
-      </Link>
+      <Volver pasos={[{ href: "/admin/clientes", nombre: "Clientes" }]} />
       <Suspense fallback={<p className="panel">Cargando el cliente…</p>}>
         <Ficha parametros={params} />
       </Suspense>

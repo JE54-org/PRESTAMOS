@@ -22,6 +22,12 @@ const ENCABEZADOS_SEGURIDAD = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Solo para `npm run dev`: deja abrir la app desde el celular en la red local (T-30), p. ej.
+  // `DEV_ORIGEN=192.168.1.15 npm run dev`. En producción no tiene efecto.
+  allowedDevOrigins: process.env.DEV_ORIGEN ? [process.env.DEV_ORIGEN] : [],
+  // En desarrollo Next escribe las acciones del servidor con sus argumentos, también la contraseña
+  // del ingreso: apagado (node_modules/next/dist/docs/app/api-reference/config/next-config-js/logging.md).
+  logging: { serverFunctions: false },
   // El simulador pasó a /admin con el portal único (T-09); el enlace viejo sigue sirviendo.
   redirects() {
     return [{ source: "/simulador", destination: "/admin/simulador", permanent: false }];
