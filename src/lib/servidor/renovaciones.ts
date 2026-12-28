@@ -1,11 +1,16 @@
-// Capa de acceso de las renovaciones (R-06, T-04). Exige un administrador cerca del dato y usa su
+// Capa de acceso de las renovaciones (R-06, T-04, T-31). Exige un administrador cerca del dato y usa su
 // propia sesión de Supabase: las funciones de la base lo vuelven a exigir.
 import "server-only";
 import { connection } from "next/server";
 import { estadoPrestamo } from "@/lib/cartera";
 import { fechaEnColombia, type Frecuencia } from "@/lib/prestamo";
 import { interesTrabajadorPendiente } from "@/lib/reparto";
-import { esIdPrestamo, type PrestamoParaRenovar, type RenovacionNueva } from "@/lib/renovacion";
+import {
+  esIdPrestamo,
+  limiteDeFecha,
+  type PrestamoParaRenovar,
+  type RenovacionNueva,
+} from "@/lib/renovacion";
 import { falloDeEscritura } from "./errores";
 import { requerirAdministrador } from "./sesion";
 import { supabaseConSesion } from "./supabase";
@@ -54,16 +59,24 @@ export function aPrestamoParaRenovar(f: FilaPrestamo): PrestamoParaRenovar {
         );
 
   // La renovación vigente es el último evento 'renovacion' de este ciclo (como en la base). Se
-  // deshace solo si guardó el ciclo anterior y todavía no tiene abonos.
+  // deshace o se corrige solo si guardó el ciclo anterior y todavía no tiene abonos.
   const renovacion = f.eventos
     .filter((e) => e.tipo === "renovacion" && Number(e.datos.ciclo) === ciclo)
     .sort((a, b) => b.id - a.id)[0];
+  const anterior = renovacion?.datos.anterior as { desembolso: string } | undefined;
   const deshacer =
-    renovacion && renovacion.datos.anterior && abonos.length === 0
+    renovacion && anterior && abonos.length === 0
       ? {
+          eventoId: Number(renovacion.id),
           fecha: String(renovacion.datos.desembolso),
           entregado: Number(renovacion.datos.entregado),
           saldoAnterior: Number(renovacion.datos.saldo_anterior),
+          // Al corregirla manda el ciclo anterior, como en la base (corregir_renovacion).
+          limite: limiteDeFecha(
+            anterior.desembolso,
+            f.abonos.filter((a) => Number(a.ciclo) === ciclo - 1).map((a) => a.fecha),
+          ),
+          interesTrabajadorArrastrado: Number(f.interes_trabajador_arrastrado),
         }
       : null;
 
@@ -79,6 +92,10 @@ export function aPrestamoParaRenovar(f: FilaPrestamo): PrestamoParaRenovar {
     tasa: Number(f.tasa),
     tasaDueno: f.tasa_dueno === null ? null : Number(f.tasa_dueno),
     desembolso: f.desembolso,
+    limite: limiteDeFecha(
+      f.desembolso,
+      abonos.map((a) => a.fecha),
+    ),
     deshacer,
   };
 }
@@ -109,12 +126,10 @@ export async function leerPrestamoParaRenovar(
 
 export type ResultadoEscritura = { ok: true; ciclo: number } | { ok: false; mensaje?: string };
 
-/** Guarda la renovación ya validada. La base bloquea el préstamo, recalcula y compara. */
-export async function renovarPrestamo(r: RenovacionNueva): Promise<ResultadoEscritura> {
-  await requerirAdministrador();
-  const supabase = await supabaseConSesion();
-  const { datos, calculo, tasaDueno } = r.prestamo;
-  const { data, error } = await supabase.rpc("renovar_prestamo", {
+/** Los argumentos que comparten renovar_prestamo y corregir_renovacion. */
+function argumentos(r: RenovacionNueva) {
+  const { datos, calculo, tasaDueno, desembolso } = r.prestamo;
+  return {
     p_prestamo_id: r.prestamoId,
     p_entregado: r.entregado,
     p_meses: datos.meses,
@@ -123,8 +138,34 @@ export async function renovarPrestamo(r: RenovacionNueva): Promise<ResultadoEscr
     p_tasa_dueno: tasaDueno,
     p_saldo_visto: r.saldo,
     p_total_visto: calculo.total,
-  });
+    p_fecha: desembolso,
+  };
+}
+
+/** Guarda la renovación ya validada. La base bloquea el préstamo, recalcula y compara. */
+export async function renovarPrestamo(r: RenovacionNueva): Promise<ResultadoEscritura> {
+  await requerirAdministrador();
+  const supabase = await supabaseConSesion();
+  const { data, error } = await supabase.rpc("renovar_prestamo", argumentos(r));
   if (error) return falloDeEscritura("Renovaciones", "renovar el préstamo", error);
+  return { ok: true, ciclo: Number((data as { ciclo: number }).ciclo) };
+}
+
+/**
+ * Corrige la renovación del ciclo vigente (sin abonos) con los datos ya validados. La base la deshace
+ * y la vuelve a hacer en una transacción: si algo falla, queda la que había.
+ */
+export async function corregirRenovacion(
+  r: RenovacionNueva,
+  eventoVisto: number,
+): Promise<ResultadoEscritura> {
+  await requerirAdministrador();
+  const supabase = await supabaseConSesion();
+  const { data, error } = await supabase.rpc("corregir_renovacion", {
+    ...argumentos(r),
+    p_evento_visto: eventoVisto,
+  });
+  if (error) return falloDeEscritura("Renovaciones", "corregir la renovación", error);
   return { ok: true, ciclo: Number((data as { ciclo: number }).ciclo) };
 }
 

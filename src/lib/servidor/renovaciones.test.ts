@@ -14,6 +14,7 @@ import { validarRenovacion } from "@/lib/renovacion";
 import {
   anularRenovacion,
   aPrestamoParaRenovar,
+  corregirRenovacion,
   leerPrestamoParaRenovar,
   renovarPrestamo,
 } from "./renovaciones";
@@ -64,7 +65,7 @@ const FILA: Parameters<typeof aPrestamoParaRenovar>[0] = {
         desembolso: "2026-12-10",
         entregado: 30000,
         saldo_anterior: 170000,
-        anterior: { ciclo: 1 },
+        anterior: { ciclo: 1, desembolso: "2026-10-25" },
       },
     },
   ],
@@ -81,7 +82,27 @@ describe("R-06: aPrestamoParaRenovar", () => {
     const p = aPrestamoParaRenovar(FILA);
     expect(p.saldo).toBe(220_000);
     expect(p.ciclo).toBe(2);
-    expect(p.deshacer).toEqual({ fecha: "2026-12-10", entregado: 30_000, saldoAnterior: 170_000 });
+    expect(p.deshacer).toEqual({
+      eventoId: 9,
+      fecha: "2026-12-10",
+      entregado: 30_000,
+      saldoAnterior: 170_000,
+      limite: { desde: "2026-11-01", motivo: "abono" },
+      interesTrabajadorArrastrado: 0,
+    });
+  });
+
+  it("R-06 (T-31): renovar se limita por el ciclo vigente; corregir, por el anterior", () => {
+    const p = aPrestamoParaRenovar({ ...FILA, abonos: [], interes_trabajador_arrastrado: "15000" });
+    expect(p.limite).toEqual({ desde: "2026-12-10", motivo: "desembolso" });
+    expect(p.deshacer?.limite).toEqual({ desde: "2026-10-25", motivo: "desembolso" });
+    expect(p.deshacer?.interesTrabajadorArrastrado).toBe(15_000);
+    // El abono del ciclo 1 no limita renovar el ciclo 2; el del ciclo 2, sí.
+    const conAbono = aPrestamoParaRenovar({
+      ...FILA,
+      abonos: [...FILA.abonos, { ciclo: 2, valor: "10000", fecha: "2026-12-11" }],
+    });
+    expect(conAbono.limite).toEqual({ desde: "2026-12-11", motivo: "abono" });
   });
 
   it("R-06: con abonos en el ciclo vigente ya no se ofrece deshacer", () => {
@@ -155,17 +176,23 @@ describe("R-06: leerPrestamoParaRenovar", () => {
   });
 });
 
-describe("R-06: renovarPrestamo", () => {
+describe("R-06: renovarPrestamo y corregirRenovacion", () => {
   const r = validarRenovacion(
     {
       prestamo: ID,
       entregado: "130000",
+      fecha: "2026-12-10",
       meses: "1",
       frecuencia: "semanal",
       tasa: "10",
       tasaDueno: "",
     },
-    { saldo: 170_000, hoy: "2026-12-15", trabajadorId: null },
+    {
+      saldo: 170_000,
+      hoy: "2026-12-15",
+      limite: { desde: "2026-11-25", motivo: "desembolso" },
+      trabajadorId: null,
+    },
   );
   if (!r.ok) throw new Error("la renovación de prueba debe ser válida");
 
@@ -188,9 +215,41 @@ describe("R-06: renovarPrestamo", () => {
           p_tasa_dueno: null,
           p_saldo_visto: 170_000,
           p_total_visto: 330_000,
+          p_fecha: "2026-12-10",
         },
       },
     ]);
+  });
+
+  it("R-06 (T-31): corregir manda lo mismo con el evento que se vio, en una sola llamada", async () => {
+    const llamadas = clienteFalso({ data: { ciclo: 2 }, error: null });
+    expect(await corregirRenovacion(r.valor, 9)).toEqual({ ok: true, ciclo: 2 });
+    expect(requerirAdministrador).toHaveBeenCalled();
+    expect(llamadas).toEqual([
+      {
+        funcion: "corregir_renovacion",
+        args: {
+          p_prestamo_id: ID,
+          p_evento_visto: 9,
+          p_entregado: 130_000,
+          p_meses: 1,
+          p_frecuencia: "semanal",
+          p_tasa: 1000,
+          p_tasa_dueno: null,
+          p_saldo_visto: 170_000,
+          p_total_visto: 330_000,
+          p_fecha: "2026-12-10",
+        },
+      },
+    ]);
+    clienteFalso({
+      data: null,
+      error: { code: "PR001", message: "La renovación ya tiene abonos" },
+    });
+    expect(await corregirRenovacion(r.valor, 9)).toEqual({
+      ok: false,
+      mensaje: "La renovación ya tiene abonos",
+    });
   });
 
   it("R-06: los errores para el usuario (PR001) se muestran; los demás no", async () => {

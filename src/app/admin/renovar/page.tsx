@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { EncabezadoModulo } from "@/components/encabezado-modulo";
+import { cajaParaPrestar } from "@/lib/servidor/caja";
 import { leerPrestamoParaRenovar } from "@/lib/servidor/renovaciones";
 import { Renovar } from "./renovar";
 
@@ -28,7 +29,8 @@ async function Contenido({
       </div>
     );
   }
-  return <Renovar key={prestamo.id} prestamo={prestamo} hoy={hoy} />;
+  // Sin await: la pantalla se muestra ya; el aviso de la caja llega después (use + Suspense).
+  return <Renovar key={prestamo.id} prestamo={prestamo} hoy={hoy} caja={cajaParaPrestar()} />;
 }
 
 export default function PaginaRenovar({ searchParams }: PageProps<"/admin/renovar">) {
