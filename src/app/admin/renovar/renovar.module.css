@@ -129,6 +129,22 @@
   flex: 1 1 160px;
 }
 
+.formulario h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+/* La fecha pasada mueve la caja de esos días: se avisa sin que parezca un error. */
+.avisoCaja {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 4px solid var(--lima-fuerte);
+  border-radius: var(--radio-chico);
+  background: var(--superficie-2);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
 .listo {
   display: grid;
   gap: 12px;
@@ -151,6 +167,10 @@
 
 .deshacer h2 {
   font-size: 1.1rem;
+}
+
+.corregir {
+  margin: 12px 0 4px;
 }
 
 .deshacer summary {

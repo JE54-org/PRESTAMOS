@@ -12,9 +12,12 @@ import {
 import { formatearCedula } from "@/lib/ingreso";
 import { formatearPesos, textoPlazo } from "@/lib/prestamo";
 import { fechaLarga, NOMBRE_FRECUENCIA, textoTasa } from "@/lib/resumen";
+import type { ParaEliminar } from "@/lib/eliminar-prestamo";
 import { leerFichaCliente } from "@/lib/servidor/clientes";
+import { leerParaEliminar } from "@/lib/servidor/eliminar-prestamo";
 import { opcionesTrabajadores } from "@/lib/servidor/trabajadores";
 import { CambiarDueno } from "./cambiar-dueno";
+import { CreditosEliminables, EliminarCredito } from "./eliminar-credito";
 import estilos from "./ficha.module.css";
 
 export const metadata = { title: "Ficha del cliente" };
@@ -26,7 +29,15 @@ function tonoDe(p: PrestamoDeFicha): string | undefined {
 }
 
 /** Un préstamo del cliente: su ciclo vigente, estado, próxima cuota y los atajos que aplican. */
-function TarjetaPrestamo({ p, nombre }: { p: PrestamoDeFicha; nombre: string }) {
+function TarjetaPrestamo({
+  p,
+  nombre,
+  eliminar,
+}: {
+  p: PrestamoDeFicha;
+  nombre: string;
+  eliminar: ParaEliminar | null;
+}) {
   const titulo = `prestamo-${p.id}`;
   return (
     <li className={estilos.prestamo} aria-labelledby={titulo}>
@@ -94,6 +105,13 @@ function TarjetaPrestamo({ p, nombre }: { p: PrestamoDeFicha; nombre: string }) 
           )}
         </div>
       )}
+      <EliminarCredito
+        prestamoId={p.id}
+        capital={p.capital}
+        cliente={nombre}
+        trabajador={p.trabajador}
+        datos={eliminar}
+      />
     </li>
   );
 }
@@ -116,6 +134,7 @@ async function Ficha({ parametros }: { parametros: PageProps<"/admin/clientes/[i
     );
   }
 
+  const eliminables = await leerParaEliminar(ficha.prestamos.map((p) => p.id));
   const { trabajador } = ficha;
   const debe = saldoDelCliente(ficha.prestamos);
   const activos = ficha.prestamos.filter((p) => p.estado === "activo").length;
@@ -187,23 +206,30 @@ async function Ficha({ parametros }: { parametros: PageProps<"/admin/clientes/[i
       </section>
 
       <section className={estilos.prestamos} aria-labelledby="ficha-prestamos">
-        <h2 id="ficha-prestamos">
-          Préstamos{" "}
-          <small>
-            {ficha.prestamos.length === 0
-              ? ""
-              : `${activos} ${activos === 1 ? "activo" : "activos"} de ${ficha.prestamos.length}`}
-          </small>
-        </h2>
-        {ficha.prestamos.length === 0 ? (
-          <p className="panel">Todavía no tiene préstamos.</p>
-        ) : (
-          <ul className={estilos.listaPrestamos}>
-            {ficha.prestamos.map((p) => (
-              <TarjetaPrestamo key={p.id} p={p} nombre={ficha.nombre} />
-            ))}
-          </ul>
-        )}
+        <CreditosEliminables>
+          <h2 id="ficha-prestamos">
+            Préstamos{" "}
+            <small>
+              {ficha.prestamos.length === 0
+                ? ""
+                : `${activos} ${activos === 1 ? "activo" : "activos"} de ${ficha.prestamos.length}`}
+            </small>
+          </h2>
+          {ficha.prestamos.length === 0 ? (
+            <p className="panel">Todavía no tiene préstamos.</p>
+          ) : (
+            <ul className={estilos.listaPrestamos}>
+              {ficha.prestamos.map((p) => (
+                <TarjetaPrestamo
+                  key={p.id}
+                  p={p}
+                  nombre={ficha.nombre}
+                  eliminar={eliminables?.[p.id] ?? null}
+                />
+              ))}
+            </ul>
+          )}
+        </CreditosEliminables>
       </section>
       {/* La llave cambia con el dueño: tras guardar, el formulario vuelve a empezar. */}
       <CambiarDueno

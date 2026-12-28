@@ -1,9 +1,11 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
+import { CifrasCuadre } from "@/components/cuadre-cobros";
 import { EncabezadoModulo } from "@/components/encabezado-modulo";
 import { enlaceTelefono, formatearTelefono } from "@/lib/cliente";
 import { formatearPesos } from "@/lib/prestamo";
 import { listarAccesos } from "@/lib/servidor/accesos";
+import { leerCuadres } from "@/lib/servidor/cobros-trabajador";
 import { listarTrabajadoresConResumen } from "@/lib/servidor/trabajadores";
 import { FormularioAcceso } from "./formulario-acceso";
 import { FormularioTrabajador } from "./formulario-trabajador";
@@ -35,9 +37,10 @@ async function opcional<T>(leer: () => Promise<T>, que: string): Promise<T | nul
 }
 
 async function Trabajadores() {
-  const [trabajadores, accesos] = await Promise.all([
+  const [trabajadores, accesos, cuadres] = await Promise.all([
     listarTrabajadoresConResumen(),
     opcional(listarAccesos, "los accesos"),
+    opcional(leerCuadres, "el cuadre de los pagos"),
   ]);
   if (trabajadores.length === 0) {
     return (
@@ -50,6 +53,7 @@ async function Trabajadores() {
     <ul className={estilos.lista}>
       {trabajadores.map((t) => {
         const r = t.resumen;
+        const cuadre = cuadres?.get(t.id);
         return (
           <li key={t.id} className={`panel ${estilos.tarjeta}`}>
             <div className={estilos.cabezaTarjeta}>
@@ -92,6 +96,16 @@ async function Trabajadores() {
                 ayuda={`${formatearPesos(r.gananciaTrabajadorCobrada)} ya cobrados`}
               />
             </dl>
+            {cuadres === null ? (
+              <p className={estilos.vacio}>No se pudo leer el cuadre de sus pagos.</p>
+            ) : (
+              cuadre && (
+                <section className={estilos.cuadre} aria-label={`Pagos que registró ${t.nombre}`}>
+                  <h3>Pagos que registró</h3>
+                  <CifrasCuadre cuadre={cuadre} vista="dueno" />
+                </section>
+              )
+            )}
             {accesos === null ? (
               <p className={estilos.vacio}>No se pudo leer su acceso. Recarga la página.</p>
             ) : (

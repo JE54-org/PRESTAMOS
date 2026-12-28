@@ -11,6 +11,7 @@ import type { DatosTrabajador } from "@/lib/cuentas-trabajador";
 import { fechaEnColombia, type Cuota, type Frecuencia } from "@/lib/prestamo";
 import type { SolicitudNueva } from "@/lib/solicitud";
 import { leerTodas } from "./caja";
+import { pendientesYResueltas } from "./recientes";
 import { requerirTrabajador } from "./sesion";
 import { supabaseConSesion } from "./supabase";
 
@@ -22,7 +23,13 @@ interface FilaPrestamo {
   interes: Monto;
   interes_dueno: Monto;
   interes_trabajador_arrastrado: Monto;
-  cliente: { nombre: string; telefono: string; barrio: string } | null;
+  cliente: {
+    id: string;
+    trabajador_id: string | null;
+    nombre: string;
+    telefono: string;
+    barrio: string;
+  } | null;
   cuotas: { ciclo: number; numero: number; vence: string; valor: Monto }[];
   abonos: { ciclo: number; valor: Monto; fecha: string }[];
 }
@@ -33,14 +40,14 @@ interface FilaPrestamo {
  */
 export const leerCarteraDelTrabajador = cache(
   async (): Promise<{ hoy: string; cartera: CarteraTrabajador }> => {
-    await requerirTrabajador();
+    const { trabajadorId } = await requerirTrabajador();
     const supabase = await supabaseConSesion();
     const filas = await leerTodas<FilaPrestamo>(
       (desde, hasta) =>
         supabase
           .from("prestamos")
           .select(
-            "id, ciclo, interes, interes_dueno, interes_trabajador_arrastrado, cliente:clientes(nombre, telefono, barrio), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha)",
+            "id, ciclo, interes, interes_dueno, interes_trabajador_arrastrado, cliente:clientes(id, trabajador_id, nombre, telefono, barrio), cuotas(ciclo, numero, vence, valor), abonos(ciclo, valor, fecha)",
             { count: "exact" },
           )
           .eq("estado", "activo")
@@ -68,7 +75,12 @@ export const leerCarteraDelTrabajador = cache(
       return [
         {
           id: f.id,
-          cliente: f.cliente,
+          cliente: {
+            nombre: f.cliente.nombre,
+            telefono: f.cliente.telefono,
+            barrio: f.cliente.barrio,
+          },
+          clienteId: f.cliente.trabajador_id === trabajadorId ? f.cliente.id : null,
           // Con lo que pasó de su interés sin pagar al renovar (T-24), como en ciclos_caja.
           interesTrabajador:
             Number(f.interes) - Number(f.interes_dueno) + Number(f.interes_trabajador_arrastrado),
@@ -137,23 +149,36 @@ interface FilaSolicitud {
   resuelto_en: string | null;
 }
 
-/** Cuántas solicitudes recientes ve el trabajador (las pendientes van primero). */
+/** Cuántas solicitudes ya respondidas ve el trabajador; las pendientes salen todas. */
 export const SOLICITUDES_RECIENTES = 30;
 
-/** Las solicitudes del trabajador: pendientes primero, después las más recientes. */
+/** Las solicitudes del trabajador: todas las pendientes y después las últimas respondidas. */
 export async function listarMisSolicitudes(): Promise<MiSolicitud[]> {
   await requerirTrabajador();
   const supabase = await supabaseConSesion();
-  const { data, error } = await supabase
-    .from("solicitudes_credito")
-    .select(
-      "id, estado, nombre, cliente:clientes(nombre), capital, meses, frecuencia, tasa, nota, motivo_rechazo, creado_en, resuelto_en",
-    )
-    .order("estado")
-    .order("creado_en", { ascending: false })
-    .limit(SOLICITUDES_RECIENTES)
-    .returns<FilaSolicitud[]>();
-  if (error) throw new Error("No se pudieron leer tus solicitudes", { cause: error });
+  const consulta = () =>
+    supabase
+      .from("solicitudes_credito")
+      .select(
+        "id, estado, nombre, cliente:clientes(nombre), capital, meses, frecuencia, tasa, nota, motivo_rechazo, creado_en, resuelto_en",
+        { count: "exact" },
+      );
+  const data = await pendientesYResueltas<FilaSolicitud>(
+    (desde, hasta) =>
+      consulta()
+        .eq("estado", "pendiente")
+        .order("creado_en", { ascending: false })
+        .order("id")
+        .range(desde, hasta)
+        .returns<FilaSolicitud[]>(),
+    () =>
+      consulta()
+        .neq("estado", "pendiente")
+        .order("resuelto_en", { ascending: false })
+        .limit(SOLICITUDES_RECIENTES)
+        .returns<FilaSolicitud[]>(),
+    "tus solicitudes",
+  );
   return data.map((f) => ({
     id: f.id,
     estado: f.estado,

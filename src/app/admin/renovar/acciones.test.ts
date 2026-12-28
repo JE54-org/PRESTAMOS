@@ -5,12 +5,14 @@ import type { PrestamoParaRenovar } from "@/lib/renovacion";
 const {
   leerPrestamoParaRenovar,
   renovarPrestamo,
+  corregirRenovacion,
   anularRenovacion,
   requerirAdministrador,
   refresh,
 } = vi.hoisted(() => ({
   leerPrestamoParaRenovar: vi.fn(),
   renovarPrestamo: vi.fn(),
+  corregirRenovacion: vi.fn(),
   anularRenovacion: vi.fn(),
   requerirAdministrador: vi.fn(),
   refresh: vi.fn(),
@@ -18,12 +20,13 @@ const {
 vi.mock("@/lib/servidor/renovaciones", () => ({
   leerPrestamoParaRenovar,
   renovarPrestamo,
+  corregirRenovacion,
   anularRenovacion,
 }));
 vi.mock("@/lib/servidor/sesion", () => ({ requerirAdministrador }));
 vi.mock("next/cache", () => ({ refresh }));
 
-import { deshacerRenovacionAccion, renovarAccion } from "./acciones";
+import { corregirRenovacionAccion, deshacerRenovacionAccion, renovarAccion } from "./acciones";
 
 const PRESTAMO = "00000000-0000-4000-9000-000000000801";
 const TRABAJADOR = "00000000-0000-4000-b000-000000000081";
@@ -43,6 +46,7 @@ const DEL_DUENO: PrestamoParaRenovar = {
   tasa: 1000,
   tasaDueno: null,
   desembolso: "2026-11-25",
+  limite: { desde: "2026-12-01", motivo: "abono" },
   deshacer: null,
 };
 
@@ -59,6 +63,7 @@ function formulario(cambios: Record<string, string> = {}): FormData {
     prestamo: PRESTAMO,
     saldo: "170000",
     entregado: "130.000",
+    fecha: HOY,
     meses: "1",
     frecuencia: "semanal",
     tasa: "10",
@@ -73,6 +78,7 @@ function formulario(cambios: Record<string, string> = {}): FormData {
 beforeEach(() => {
   leerPrestamoParaRenovar.mockReset();
   renovarPrestamo.mockReset();
+  corregirRenovacion.mockReset();
   anularRenovacion.mockReset();
   requerirAdministrador.mockReset();
   refresh.mockReset();
@@ -80,7 +86,7 @@ beforeEach(() => {
 });
 
 describe("R-06: renovarAccion", () => {
-  it("R-06 (E-01): renueva con la fecha de hoy de la base, refresca y devuelve el ciclo nuevo", async () => {
+  it("R-06 (E-01): renueva con fecha de hoy, refresca y devuelve el ciclo nuevo", async () => {
     renovarPrestamo.mockResolvedValue({ ok: true, ciclo: 2 });
     const r = await renovarAccion(INICIAL, formulario({ prestamo: ` ${PRESTAMO} ` }));
     expect(leerPrestamoParaRenovar).toHaveBeenCalledWith(PRESTAMO);
@@ -91,7 +97,32 @@ describe("R-06: renovarAccion", () => {
     expect(enviado.prestamo.calculo).toMatchObject({ capital: 300_000, total: 330_000 });
     expect(enviado.prestamo.trabajadorId).toBeNull();
     expect(refresh).toHaveBeenCalledOnce();
-    expect(r).toEqual({ estado: "renovado", ciclo: 2, capital: 300_000, total: 330_000 });
+    expect(r).toEqual({
+      estado: "renovado",
+      ciclo: 2,
+      capital: 300_000,
+      total: 330_000,
+      fecha: HOY,
+    });
+  });
+
+  it("R-06 (T-31): renueva con la fecha elegida", async () => {
+    renovarPrestamo.mockResolvedValue({ ok: true, ciclo: 2 });
+    const r = await renovarAccion(INICIAL, formulario({ fecha: "2026-12-01" }));
+    const { prestamo } = renovarPrestamo.mock.calls[0][0];
+    expect(prestamo.desembolso).toBe("2026-12-01");
+    expect(prestamo.cuotas[0].vence).toBe("2026-12-08");
+    expect(r).toMatchObject({ estado: "renovado", fecha: "2026-12-01" });
+  });
+
+  it.each([
+    ["2026-12-16", /después de hoy/],
+    ["2026-11-30", /antes del último abono/],
+    ["", /Elige la fecha/],
+  ])("R-06 (T-31): con fecha «%s» no llega a la base", async (fecha, error) => {
+    const r = await renovarAccion(INICIAL, formulario({ fecha }));
+    expect(r).toMatchObject({ estado: "error", errores: { fecha: expect.stringMatching(error) } });
+    expect(renovarPrestamo).not.toHaveBeenCalled();
   });
 
   it("R-06: un préstamo que ya no está activo no se renueva", async () => {
@@ -166,6 +197,95 @@ describe("R-06: renovarAccion", () => {
     await expect(renovarAccion(INICIAL, formulario())).rejects.toThrow("redirect");
     expect(leerPrestamoParaRenovar).not.toHaveBeenCalled();
     expect(renovarPrestamo).not.toHaveBeenCalled();
+  });
+});
+
+describe("R-06 (T-31): corregirRenovacionAccion", () => {
+  // El ciclo 2 se renovó el 10 con 130.000 cuando debía 170.000; el ciclo 1 tuvo un abono el 5.
+  const RENOVADO: PrestamoParaRenovar = {
+    ...DEL_DUENO,
+    ciclo: 2,
+    saldo: 330_000,
+    desembolso: "2026-12-10",
+    limite: { desde: "2026-12-10", motivo: "desembolso" },
+    deshacer: {
+      eventoId: 9,
+      fecha: "2026-12-10",
+      entregado: 130_000,
+      saldoAnterior: 170_000,
+      limite: { desde: "2026-12-05", motivo: "abono" },
+      interesTrabajadorArrastrado: 0,
+    },
+  };
+  const correccion = (cambios: Record<string, string> = {}) =>
+    formulario({ evento: "9", entregado: "30.000", fecha: "2026-12-05", ...cambios });
+
+  beforeEach(() => {
+    leerPrestamoParaRenovar.mockResolvedValue({ hoy: HOY, prestamo: RENOVADO });
+  });
+
+  it("con la pantalla vieja va el evento que se vio, no el de ahora (la base lo compara)", async () => {
+    corregirRenovacion.mockResolvedValue({ ok: true, ciclo: 2 });
+    await corregirRenovacionAccion(INICIAL, correccion({ evento: "7" }));
+    expect(corregirRenovacion.mock.calls[0][1]).toBe(7);
+  });
+
+  it("corrige monto y fecha con el límite del ciclo anterior, no el del vigente", async () => {
+    corregirRenovacion.mockResolvedValue({ ok: true, ciclo: 2 });
+    const r = await corregirRenovacionAccion(INICIAL, correccion());
+    expect(corregirRenovacion).toHaveBeenCalledOnce();
+    const [enviado, evento] = corregirRenovacion.mock.calls[0];
+    expect(evento).toBe(9);
+    expect(enviado).toMatchObject({ prestamoId: PRESTAMO, entregado: 30_000, saldo: 170_000 });
+    expect(enviado.prestamo.desembolso).toBe("2026-12-05");
+    expect(renovarPrestamo).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(r).toEqual({
+      estado: "corregido",
+      ciclo: 2,
+      capital: 200_000,
+      total: 220_000,
+      fecha: "2026-12-05",
+    });
+  });
+
+  it("una fecha antes del último abono del ciclo anterior no llega a la base", async () => {
+    const r = await corregirRenovacionAccion(INICIAL, correccion({ fecha: "2026-12-04" }));
+    expect(r).toMatchObject({ errores: { fecha: expect.stringMatching(/último abono/) } });
+    expect(corregirRenovacion).not.toHaveBeenCalled();
+  });
+
+  it("si ya no se puede deshacer (tiene abonos) tampoco se corrige", async () => {
+    leerPrestamoParaRenovar.mockResolvedValue({
+      hoy: HOY,
+      prestamo: { ...RENOVADO, deshacer: null },
+    });
+    const r = await corregirRenovacionAccion(INICIAL, correccion());
+    expect(r).toMatchObject({ estado: "error", mensaje: expect.stringMatching(/tiene abonos/) });
+    leerPrestamoParaRenovar.mockResolvedValue({ hoy: HOY, prestamo: null });
+    expect(await corregirRenovacionAccion(INICIAL, correccion())).toMatchObject({
+      mensaje: "Este préstamo ya no está activo.",
+    });
+    expect(corregirRenovacion).not.toHaveBeenCalled();
+  });
+
+  it("el mensaje de la base se muestra; sin mensaje, uno genérico", async () => {
+    corregirRenovacion.mockResolvedValue({ ok: false, mensaje: "La renovación cambió." });
+    expect(await corregirRenovacionAccion(INICIAL, correccion())).toMatchObject({
+      mensaje: "La renovación cambió.",
+    });
+    corregirRenovacion.mockResolvedValue({ ok: false });
+    expect(await corregirRenovacionAccion(INICIAL, correccion())).toMatchObject({
+      mensaje: expect.stringMatching(/No se pudo corregir/),
+    });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("R-12: sin administrador no lee ni corrige", async () => {
+    requerirAdministrador.mockRejectedValue(new Error("redirect"));
+    await expect(corregirRenovacionAccion(INICIAL, correccion())).rejects.toThrow("redirect");
+    expect(leerPrestamoParaRenovar).not.toHaveBeenCalled();
+    expect(corregirRenovacion).not.toHaveBeenCalled();
   });
 });
 

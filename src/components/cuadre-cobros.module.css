@@ -1,0 +1,45 @@
+/* Cuadre de los pagos de un trabajador (R-16, T-14b). Celular (360 px): dos columnas; desde 900 px,
+   cuatro si caben. Las cifras pueden partirse para no desbordar. */
+.cuadre {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: start;
+  margin: 0;
+}
+
+@media (min-width: 900px) {
+  .cuadre {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+}
+
+.cuadre > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cuadre dt {
+  color: var(--tinta-suave);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.cuadre dd {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.cuadre dd :global(.cifra) {
+  font-size: 1.15rem;
+  font-weight: 700;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cuadre dd small {
+  color: var(--tinta-suave);
+  font-size: 0.82rem;
+}

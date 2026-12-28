@@ -18,6 +18,7 @@ function prestamo(
       : ["2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05"];
   return {
     id,
+    clienteId: "c",
     cliente: { nombre, telefono: "3000000000", barrio: "Centro" },
     interesTrabajador: 10_000,
     cuotas: vence.map((v, i) => ({ numero: i + 1, vence: v, valor: 30_000 })),
@@ -81,6 +82,7 @@ describe("R-16 · T-24: cartera con un préstamo renovado con arrastre", () => {
     // Ciclo 2 de 300.000 al 20 % (dueño 10 %): 360.000 en 4 cuotas; 30.000 + 15.000 arrastrados.
     const p: PrestamoTrabajador = {
       id: "r",
+      clienteId: "c",
       cliente: { nombre: "Ana", telefono: "3000000000", barrio: "Centro" },
       interesTrabajador: 45_000,
       cuotas: ["2026-12-17", "2026-12-24", "2026-12-31", "2027-01-07"].map((vence, i) => ({

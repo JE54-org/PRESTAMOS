@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 const { contarSolicitudesPendientes } = vi.hoisted(() => ({
   contarSolicitudesPendientes: vi.fn(),
 }));
+vi.mock("@/lib/servidor/cobros-trabajador", () => ({ contarCobrosPendientes: async () => 0 }));
 vi.mock("@/lib/servidor/solicitudes", () => ({ contarSolicitudesPendientes }));
+vi.mock("@/lib/servidor/solicitudes-cambio", () => ({ contarCambiosPendientes: async () => 0 }));
 
 import { SECCIONES } from "@/lib/secciones-admin";
 import { AvisoSolicitudes } from "./aviso-solicitudes";

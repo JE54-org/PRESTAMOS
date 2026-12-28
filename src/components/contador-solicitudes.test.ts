@@ -2,9 +2,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const { contarSolicitudesPendientes } = vi.hoisted(() => ({
-  contarSolicitudesPendientes: vi.fn(),
-}));
+const { contarSolicitudesPendientes, contarCobrosPendientes, contarCambiosPendientes } = vi.hoisted(
+  () => ({
+    contarCambiosPendientes: vi.fn(),
+    contarSolicitudesPendientes: vi.fn(),
+    contarCobrosPendientes: vi.fn(),
+  }),
+);
+vi.mock("@/lib/servidor/cobros-trabajador", () => ({ contarCobrosPendientes }));
+vi.mock("@/lib/servidor/solicitudes-cambio", () => ({ contarCambiosPendientes }));
 vi.mock("@/lib/servidor/solicitudes", () => ({ contarSolicitudesPendientes }));
 vi.mock("./navegacion-admin.module.css", () => ({ default: { contador: "contador" } }));
 
@@ -12,6 +18,10 @@ import { ContadorSolicitudes } from "./contador-solicitudes";
 
 beforeEach(() => {
   contarSolicitudesPendientes.mockReset();
+  contarCobrosPendientes.mockReset();
+  contarCobrosPendientes.mockResolvedValue(0);
+  contarCambiosPendientes.mockReset();
+  contarCambiosPendientes.mockResolvedValue(0);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -21,6 +31,24 @@ describe("T-30 · R-16: contador de solicitudes del menú", () => {
     const html = renderToStaticMarkup(await ContadorSolicitudes());
     expect(html).toContain("2<span");
     expect(html).toContain("por aprobar");
+  });
+
+  it("T-14b: suma los pagos de los trabajadores, también cuando no hay solicitudes", async () => {
+    contarSolicitudesPendientes.mockResolvedValue(2);
+    contarCobrosPendientes.mockResolvedValue(3);
+    expect(renderToStaticMarkup(await ContadorSolicitudes())).toContain("5<span");
+    contarSolicitudesPendientes.mockResolvedValue(0);
+    expect(renderToStaticMarkup(await ContadorSolicitudes())).toContain("3<span");
+  });
+
+  it("T-32 · R-16: suma los cambios, también cuando son lo único pendiente", async () => {
+    contarSolicitudesPendientes.mockResolvedValue(2);
+    contarCobrosPendientes.mockResolvedValue(3);
+    contarCambiosPendientes.mockResolvedValue(4);
+    expect(renderToStaticMarkup(await ContadorSolicitudes())).toContain("9<span");
+    contarSolicitudesPendientes.mockResolvedValue(0);
+    contarCobrosPendientes.mockResolvedValue(0);
+    expect(renderToStaticMarkup(await ContadorSolicitudes())).toContain("4<span");
   });
 
   it("sin pendientes no muestra nada", async () => {

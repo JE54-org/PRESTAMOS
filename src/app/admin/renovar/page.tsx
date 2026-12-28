@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { EncabezadoModulo } from "@/components/encabezado-modulo";
+import { cajaParaPrestar } from "@/lib/servidor/caja";
 import { leerPrestamoParaRenovar } from "@/lib/servidor/renovaciones";
 import { Renovar } from "./renovar";
 
@@ -13,7 +14,7 @@ async function Contenido({
 }) {
   const sp = await parametros;
   const id = typeof sp.prestamo === "string" ? sp.prestamo : "";
-  const { hoy, prestamo } = await leerPrestamoParaRenovar(id);
+  const { hoy, prestamo, pagosPorAprobar } = await leerPrestamoParaRenovar(id);
   if (!prestamo) {
     return (
       <div className="panel">
@@ -28,7 +29,16 @@ async function Contenido({
       </div>
     );
   }
-  return <Renovar key={prestamo.id} prestamo={prestamo} hoy={hoy} />;
+  // Sin await: la pantalla se muestra ya; el aviso de la caja llega después (use + Suspense).
+  return (
+    <Renovar
+      key={prestamo.id}
+      prestamo={prestamo}
+      hoy={hoy}
+      pagosPorAprobar={pagosPorAprobar}
+      caja={cajaParaPrestar()}
+    />
+  );
 }
 
 export default function PaginaRenovar({ searchParams }: PageProps<"/admin/renovar">) {
